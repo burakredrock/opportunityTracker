@@ -172,15 +172,16 @@
   <main>
     <header>
       <div>
-        <small>UK PROCUREMENT　 /　 V0.2</small>
+        <small>UK PROCUREMENT　 /　 V0.3</small>
         <h1>Contract Hunter</h1>
       </div>
       <div class="line">
-        <button onclick="load('demo')">3 örnek</button
+        <button onclick="load('demo')">3 örnek (yerel)</button
         ><button onclick="load('live')">Son 24 saati çek</button
         ><button onclick="load('history')">Geçmiş</button>
       </div>
     </header>
+    <div id="dataset" role="status">Find a Tender yükleniyor…</div>
     <div class="panel">
       <div class="line">
         <label
@@ -206,6 +207,7 @@
           type="number"
           style="max-width: 85px"
           id="custom"
+          oninput="controls()"
           min="1"
           value="15"
           hidden
@@ -256,7 +258,7 @@
     let rows = [],
       tab = 2,
       busy = false,
-      source = "demo",
+      source = "loading",
       stopped = false,
       selected = new Set(),
       current = [],
@@ -320,13 +322,40 @@
       $("limit").disabled = busy || manual;
       $("custom").hidden = manual || val("limit") !== "custom";
       $("pending").disabled = busy || manual;
+      const limit = Number(
+        val("limit") === "custom" ? val("custom") : val("limit"),
+      );
+      const eligible = rows.filter(
+        (x) => !$("pending").checked || !x.result,
+      ).length;
+      const count = manual
+        ? selected.size
+        : Math.min(limit || rows.length, eligible);
+      const labels = {
+        demo: "Yerel örnekler",
+        live: "Find a Tender · Son 24 saat",
+        history: "Geçmiş",
+        batch: "Kayıtlı çalışma",
+        compare: "Karşılaştırma",
+        loading: "Find a Tender yükleniyor…",
+        failed: "Veri alınamadı. Son 24 saati çek ile tekrar deneyin.",
+      };
+      $("dataset").textContent =
+        labels[source] +
+        (["demo", "live"].includes(source)
+          ? " · " +
+            rows.length +
+            " bildirim · " +
+            eligible +
+            " uygun · " +
+            count +
+            " analiz seçildi"
+          : "");
       $("go").disabled =
-        busy ||
-        !["live", "demo"].includes(source) ||
-        !(manual ? selected.size : rows.length);
+        busy || !["live", "demo"].includes(source) || !(count > 0);
       $("go").textContent = manual
         ? "Seçilenleri analiz et (" + selected.size + ")"
-        : "Analiz et";
+        : "Analiz et (" + count + ")";
     }
     function lock(b) {
       busy = b;
@@ -339,10 +368,11 @@
     async function load(op, batch) {
       if (busy) return;
       lock(true);
-      info("Yükleniyor…");
+      info(op === "live" ? "Find a Tender API sorgulanıyor…" : "Yükleniyor…");
       try {
         rows = await api(op, { batch });
         selected.clear();
+        if (val("method") === "manual") $("method").value = "latest";
         tab = 2;
         source = op;
         pair = null;
@@ -356,6 +386,13 @@
           }[op],
         );
       } catch (err) {
+        if (op === "live") {
+          rows = [];
+          pair = null;
+          current = [];
+          source = "failed";
+          tab = 2;
+        }
         info(err);
       } finally {
         lock(false);
@@ -445,6 +482,9 @@
             .join(", "),
         ) +
         (x.err ? "<p><em>" + e(x.err) + "</em></p>" : "") +
+        (r?.warnings || [])
+          .map((w) => "<p><em>" + e(w) + "</em></p>")
+          .join("") +
         (r
           ? "<p><b>" +
             (r.review ? "Teyit gerekli" : r.cards.length ? "Kabul" : "Ret") +
@@ -487,7 +527,9 @@
             "<small>" +
             e(x.version) +
             "</small>"
-          : "<p>Bekliyor</p>") +
+          : x.err
+            ? "<p>Analiz başarısız</p>"
+            : "<p>Bekliyor</p>") +
         "<details><summary>Ham API kaydı</summary><pre>" +
         e(JSON.stringify(a, null, 2)) +
         "</pre></details>" +
@@ -641,7 +683,13 @@
         if (!count) return info("Uygun kayıt yok.");
         if (
           !confirm(
-            count +
+            (repeat
+              ? "Kayıtlı çalışma"
+              : source === "demo"
+                ? "Yerel örnekler"
+                : "Find a Tender · Son 24 saat") +
+              "\n" +
+              count +
               " ücretli model çağrısı · " +
               val("model") +
               " · " +
@@ -671,6 +719,7 @@
           tab = 2;
         }
         current = [];
+        tab = 2;
         stopped = false;
         $("stop").hidden = false;
         for (let index = 0; index < count && !stopped; index++) {
@@ -679,7 +728,13 @@
           current.push(x);
           rows[rows.findIndex((t) => t.a.id === x.a.id)] = x;
           $("stats").innerHTML = stats(current);
-          if (x.err) break;
+          if (x.metrics?.halt) break;
+        }
+        if (!repeat && i === null) {
+          const done = new Set(current.map((x) => x.a.id));
+          rows = [...current, ...rows.filter((x) => !done.has(x.a.id))];
+          selected.clear();
+          if (manual) $("method").value = "latest";
         }
         await refresh();
         $("right").value = batch;
@@ -692,7 +747,10 @@
             " / " +
             count +
             " çağrı · " +
-            (current.at(-1)?.err || "İstatistikler bu çalışmaya ait."),
+            (current.at(-1)?.metrics?.halt
+              ? "Durduruldu · " + current.at(-1).err
+              : current.filter((x) => x.err).length +
+                " hata · Ayrıntılar Tümü sekmesinde"),
         );
       } catch (err) {
         info(err);
@@ -703,7 +761,7 @@
       }
     }
     refresh()
-      .then(() => load("demo"))
+      .then(() => load("live"))
       .catch(info);
   </script>
 </html>

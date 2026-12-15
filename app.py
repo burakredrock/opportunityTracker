@@ -1,3 +1,4 @@
+import re
 import os, json, sqlite3, threading, secrets, random, time
 from decimal import Decimal
 from ai.context import snapshot, version
@@ -97,13 +98,33 @@ def validate(r, v):
 
     if not v["reason"].strip() or v["review"] and v["cards"]:
         raise ValueError("Karar tutarsız")
-    for x in v["cards"]:
-        if (
-            not all(y.strip() for y in x.values())
-            or x["target"] not in names
-            or not any(x["evidence"] in t for t in strings(r))
-        ):
-            raise ValueError("Firma veya kanıt doğrulanamadı")
+    valid, issues = [], []
+    for number, card in enumerate(v["cards"], 1):
+        prefix = f"Kart {number} · "
+        empty = [k for k, value in card.items() if not value.strip()]
+        if empty:
+            issues.append(prefix + "Boş alan: " + ", ".join(empty))
+            continue
+        matches = [n for n in names if " ".join(n.split()).casefold() ==
+                   " ".join(card["target"].split()).casefold()]
+        if len(matches) != 1:
+            issues.append(prefix + "Firma ilandaki tedarikçilerle eşleşmedi: " + card["target"][:120])
+            continue
+        # Tolerate display whitespace, never substitute a paraphrase for source text.
+        quote = card["evidence"].strip()
+        if (quote[:1],quote[-1:]) in [('"','"'),('“','”'),("'","'")]:
+            quote = quote[1:-1].strip()
+        pattern = re.compile(r"\s+".join(re.escape(word) for word in quote.split()),re.I)
+        match = next((m for t in strings(r) if (m:=pattern.search(t))),None)
+        if not quote or not match:
+            issues.append(prefix + "Alıntı başlık veya açıklamada bulunamadı: " + quote[:180])
+            continue
+        valid.append(card | {"target":matches[0], "evidence":match.group()})
+    if issues and not valid:
+        raise ValueError(" · ".join(issues))
+    v["cards"] = valid
+    if issues:
+        v["warnings"] = issues
 
 
 def migrate():
@@ -296,6 +317,7 @@ def invoke(batch, index):
     res = {}
     error = None
     v = None
+    halt = False
     begin = time.monotonic()
     try:
         with urlopen(req, timeout=120) as f:
@@ -313,11 +335,13 @@ def invoke(batch, index):
         validate(r, candidate)
         v = candidate
     except Exception as exc:
+        # Per-notice output errors are recoverable. Stop on transport/API failures.
+        halt = not bool(res)
         error = str(exc) or "Geçersiz yanıt"
     m = metrics(
         res.get("usage") or {}, json.loads(b["rates"]), time.monotonic() - begin
     )
-    m.update(model=res.get("model", b["model"]), response=res.get("id"))
+    m.update(halt=halt, model=res.get("model", b["model"]), response=res.get("id"))
     with db() as c:
         n = c.execute(
             "insert into runs(notice,ocid,raw,result,version,batch,metrics,error) values(?,?,?,?,?,?,?,?)",

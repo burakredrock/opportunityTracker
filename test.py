@@ -107,4 +107,9 @@ with tempfile.TemporaryDirectory() as t:
         pass
     else:
         raise AssertionError()
+    mixed=dict(reason="test",review=False,cards=[
+        x|dict(target="Restore plc",evidence='“PHYSICAL   files”'),
+        x|dict(target="Another firm"),x|dict(sector=""),x|dict(evidence="not in source")])
+    app.validate(r,mixed)
+    assert len(mixed["warnings"])==3 and mixed["cards"]==[x]
     print("OK")

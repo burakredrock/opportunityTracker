@@ -3,7 +3,9 @@ import app, json, tempfile, threading, os
 from io import BytesIO
 
 
+calls = []
 def mock(req, timeout):
+    calls.append(req)
     body = json.loads(req.data)
     result = dict(cards=[], reason="test", review=True)
     if body["model"] == "gpt-4.1-mini":
@@ -24,6 +26,8 @@ def mock(req, timeout):
                 )
             ],
         )
+    if len(calls)==1:
+        result["cards"][0]["evidence"]="unverifiable text"
     return BytesIO(
         json.dumps(
             dict(
@@ -43,6 +47,9 @@ def mock(req, timeout):
 
 os.environ["OPENAI_API_KEY"] = "fake"
 app.urlopen = mock
+# A live-shaped feed with more notices than the default sample.
+fixtures=app.read("../data/FTS-3.json")
+app.fetch=lambda end: [dict(fixtures[i%3], id=f"test-{i}") for i in range(12)]
 with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     app.DB = d + "/history.db"
     app.init()
@@ -58,12 +65,21 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.on("dialog", lambda d: d.accept())
     t.goto("http://127.0.0.1:8741")
     t.locator("article").first.wait_for()
+    assert "12 bildirim" in t.inner_text("#dataset")
+    t.click("#go")
+    t.wait_for_function("document.getElementById('info').innerText.includes('10 / 10 çağrı')")
+    assert len(calls)==10
+    assert "1 hata" in t.inner_text("#info")
+    assert "Alıntı" in t.inner_text("#items")
+    assert "Kabul · 9" in t.inner_text("#tabs")
+    t.locator("header button").first.click()
+    t.wait_for_function("document.getElementById('dataset').innerText.includes('Yerel örnekler')")
     t.select_option("#limit", "custom")
     t.fill("#custom", "2")
     t.click("#go")
     t.wait_for_selector("#right option", state="attached")
     t.wait_for_function(
-        "document.getElementById('info').innerText.includes('2 / 2 çağrı')"
+        "document.getElementById('info').innerText.includes('#2 · 2 / 2 çağrı')"
     )
     assert "$0.00304" in t.inner_text("#stats")
     t.fill("#n0", "good")
@@ -71,9 +87,10 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.select_option("#model", "gpt-4.1")
     t.select_option("#mode", "full")
     t.click("#compare summary")
+    t.select_option("#left","2")
     t.get_by_text("A’yı tekrarla").click()
     t.wait_for_function(
-        "document.getElementById('info').innerText.includes('#2 · 2 / 2 çağrı')"
+        "document.getElementById('info').innerText.includes('#3 · 2 / 2 çağrı')"
     )
     t.get_by_text("A ve B’yi karşılaştır").click()
     t.wait_for_selector(".cols")
@@ -83,7 +100,7 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.locator("article input[type=checkbox]").last.check()
     t.click("#go")
     t.wait_for_function(
-        "document.getElementById('info').innerText.includes('#3 · 1 / 1 çağrı')"
+        "document.getElementById('info').innerText.includes('#4 · 1 / 1 çağrı')"
     )
     print(t.inner_text("#stats"))
     print("browser OK")
