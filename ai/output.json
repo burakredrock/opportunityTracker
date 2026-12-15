@@ -12,9 +12,6 @@
       "items": {
         "type": "object",
         "properties": {
-          "sector": {
-            "type": "string"
-          },
           "offer": {
             "type": "string"
           },
@@ -39,17 +36,88 @@
               "hypothesis",
               "explicit"
             ]
+          },
+          "sectors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "sale": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "quoted",
+                  "estimate",
+                  "unknown"
+                ]
+              },
+              "period": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "one_off",
+                  "monthly",
+                  "annual",
+                  "contract",
+                  null
+                ]
+              },
+              "quantity": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "low": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "high": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "period",
+              "quantity",
+              "low",
+              "high",
+              "quote",
+              "reason"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
-          "sector",
           "offer",
           "target",
           "supplier_type",
           "evidence",
           "rationale",
           "uncertainty",
-          "basis"
+          "basis",
+          "sectors",
+          "sale"
         ],
         "additionalProperties": false
       }

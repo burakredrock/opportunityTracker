@@ -168,11 +168,15 @@
     #stats small {
       display: block;
     }
+    .industry {display:inline-block;background:#d8eee9;color:#104d46;border-radius:6px;padding:3px 9px;margin:3px 5px 4px 0;font-size:14px;font-weight:600}
+    .sale {background:white;border:1px solid #cee1df;border-radius:8px;padding:12px;margin:12px 0}
+    .sale strong {display:block;font-size:18px;color:#163947}
+    .sale details{margin-bottom:0}
   </style>
   <main>
     <header>
       <div>
-        <small>UK PROCUREMENT　 /　 V0.3</small>
+        <small>UK PROCUREMENT　 /　 V0.4</small>
         <h1>Contract Hunter</h1>
       </div>
       <div class="line">
@@ -449,6 +453,21 @@
       $("method").value = "manual";
       controls();
     }
+    const money = new Intl.NumberFormat("en-GB", {style:"currency",currency:"GBP",minimumFractionDigits:0,maximumFractionDigits:2});
+    function opportunity(card) {
+      const tags = (card.sectors || [card.sector]).map(label => '<span class="industry">'+e(label)+'</span>').join("")
+      const sale=card.sale;
+      const start='<div>Fırsat sunulan sektörler</div>'+tags+'<div class="sale"><small>Potansiyel satış tutarı</small>'
+      if (!sale) return start+"<strong>Eski analiz</strong>Güncel talimatlarla tekrar analiz edin.</div>"
+      if(sale.kind==="unknown") return start+"<strong>Tahmin edilemiyor</strong>"+e(sale.reason)+"</div>"
+      const range=(lo,hi)=> money.format(lo)+(lo===hi?"":" – "+money.format(hi))
+      const period={one_off:"Tek seferlik",monthly:"Aylık",annual:"Yıllık",contract:"Sözleşme boyunca"}[sale.period]
+      const calculation=sale.kind==="estimate"
+        ? "Model tahmini · "+sale.quantity.toLocaleString("en-GB")+" × ("+range(sale.low,sale.high)+")"
+        : "İlanda belirtilen alt alım bedeli"
+      return start+"<strong>"+range(sale.min_gbp,sale.max_gbp)+" · "+period+"</strong>"+
+        calculation+"<br>"+e(sale.reason)+"<details><summary>Tutarın dayanağı</summary>"+e(sale.quote)+"</details></div>"
+    }
     function article(x, i, preview = false) {
       let a = x.a,
         r = x.result;
@@ -495,14 +514,13 @@
               .map(
                 (c) =>
                   "<aside><small>" +
-                  e(c.sector) +
-                  " · " +
                   (c.basis === "explicit"
                     ? "Dış alım belirtilmiş"
                     : "Hipotez") +
                   "</small><h3>" +
                   e(c.offer) +
                   "</h3>" +
+                  opportunity(c) +
                   e(c.supplier_type) +
                   " → " +
                   e(c.target) +

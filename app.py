@@ -2,6 +2,7 @@ import re
 import os, json, sqlite3, threading, secrets, random, time
 from decimal import Decimal
 from ai.context import snapshot, version
+from ai.valuation import sectors, valuation
 from datetime import datetime, timezone, timedelta
 from urllib.request import urlopen, Request
 from urllib.parse import urlsplit
@@ -101,7 +102,12 @@ def validate(r, v):
     valid, issues = [], []
     for number, card in enumerate(v["cards"], 1):
         prefix = f"Kart {number} · "
-        empty = [k for k, value in card.items() if not value.strip()]
+        empty = [k for k, value in card.items() if isinstance(value, str) and not value.strip()]
+        if "sectors" in card:
+            card["sectors"] = sectors(card["sectors"])
+            if not card["sectors"]:
+                empty.append("sectors")
+            card["sale"] = valuation(card["sale"], strings(r), r)
         if empty:
             issues.append(prefix + "Boş alan: " + ", ".join(empty))
             continue

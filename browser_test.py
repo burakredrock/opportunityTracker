@@ -17,7 +17,9 @@ def mock(req, timeout):
                 dict(
                     evidence=notice["tender"]["title"],
                     target=notice["awards"][0]["suppliers"][0]["name"],
-                    sector="Sector",
+                    sectors=["Lojistik","Ambalaj"],
+                    sale=dict(kind="estimate", quantity=500, low=2, high=3, period="annual",
+                              reason="Test varsayımı", quote="500 cartons"),
                     offer="Test",
                     rationale="test",
                     supplier_type="test",
@@ -49,6 +51,8 @@ os.environ["OPENAI_API_KEY"] = "fake"
 app.urlopen = mock
 # A live-shaped feed with more notices than the default sample.
 fixtures=app.read("../data/FTS-3.json")
+for fixture in fixtures:
+    fixture["tender"]["description"] += " 500 cartons"
 app.fetch=lambda end: [dict(fixtures[i%3], id=f"test-{i}") for i in range(12)]
 with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     app.DB = d + "/history.db"
@@ -71,6 +75,10 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     assert len(calls)==10
     assert "1 hata" in t.inner_text("#info")
     assert "Alıntı" in t.inner_text("#items")
+    assert t.locator(".industry").count() == 18
+    assert "£1,000 – £1,500 · Yıllık" in t.inner_text("#items")
+    assert "Eski analiz" in t.evaluate("opportunity({sector:'Old'})")
+    assert "Miktar eksik" in t.evaluate("opportunity({sectors:['A'],sale:{kind:'unknown',reason:'Miktar eksik'}})")
     assert "Kabul · 9" in t.inner_text("#tabs")
     t.locator("header button").first.click()
     t.wait_for_function("document.getElementById('dataset').innerText.includes('Yerel örnekler')")

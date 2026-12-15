@@ -112,4 +112,20 @@ with tempfile.TemporaryDirectory() as t:
         x|dict(target="Another firm"),x|dict(sector=""),x|dict(evidence="not in source")])
     app.validate(r,mixed)
     assert len(mixed["warnings"])==3 and mixed["cards"]==[x]
+    from ai.valuation import valuation
+    sale = dict(kind="estimate", quantity=500, low=2, high=3, period="annual",
+                quote="500 boxes", reason="Adet başına varsayım")
+    notice = r | {"tender": dict(r["tender"], description="physical files in 500 boxes")}
+    card = {k:v for k,v in x.items() if k!="sector"}
+    decision=dict(cards=[card | dict(sectors=["Lojistik"," Ambalaj ","ambalaj"],sale=sale)],reason="test",review=False)
+    app.validate(notice,decision)
+    new=decision["cards"][0]
+    assert new["sectors"] == ["Lojistik","Ambalaj"]
+    assert (new["sale"]["min_gbp"],new["sale"]["max_gbp"])==(1000,1500)
+    for change in [dict(quantity=501),dict(low=None),dict(high=1),dict(period=None),dict(quote="missing")]:
+        assert valuation(sale|change,["500 boxes"],r)["kind"]=="unknown"
+    quoted=sale|dict(kind="quoted",quantity=None,low=4000,high=4000,quote="£4,000")
+    assert valuation(quoted,["£4,000"],r)["max_gbp"]==4000
+    assert valuation(quoted,["£4,000"],{"contracts":[{"value":{"amount":4000,"currency":"GBP"}}]})["kind"]=="unknown"
+    assert valuation(dict(kind="unknown",reason="Eksik"),[],r)["reason"]=="Eksik"
     print("OK")

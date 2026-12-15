@@ -22,3 +22,8 @@ Kaynak Find a Tender, Birleşik Krallık kamu sektörü bilgileri. Open Governme
 6. ai/prices.json içinde model başına bir milyon token için USD cinsinden sırasıyla normal girdi, önbellekli girdi, çıktı fiyatı vardır. Önbellekteki tokenlar çift sayılmaz. Fiyatlar çalışma başında kaydedilir. Güncellemeler için https://developers.openai.com/api/docs/pricing adresini kontrol edin. Bu hesap özel indirimler, vergiler veya ek hizmetleri içermez. Ek model tanımlamak için Responses API ve JSON şemasını destekleyen bir modelin anahtarını ve fiyatlarını ekleyin.
 
 Testler için `python3 test.py` kullanın. İsteğe bağlı tarayıcı testi için Playwright ile Chromium kurulu olmalı. `python3 browser_test.py` geçici bir veritabanı ve simüle edilmiş yanıtlarla çalışır. Test sırasında uygulamanın kendi sunucusunu kapatın.
+
+## v0.4 • Sektörler ve satış tutarı
+Kabul edilen her kart bir satış kalemidir. Birden fazla sektör etiketi aynı kalemi satabilecek alternatifleri gösterir. Tutarı etiket sayısıyla çarpmayın. Ayrı alımlar farklı kartlarda gösterilir. Önceki kayıtları güncel talimat sürümüyle tekrar analiz etmek ücretli bir model çağrısı gerektirir.
+
+Tutar, tek seferlik, aylık, yıllık veya sözleşme boyunca GBP olarak gösterilir. İlanda belirtilen alt alım bedeli ile modelin birim fiyat aralığından hesaplanan satış tahmini ayrı etiketlenir. Miktar ve tutar alıntıları kaynakla karşılaştırılır. İlişkinin ticari doğruluğu, dışarıdan alım ve piyasa fiyatları ayrıca teyit edilmelidir. Fiyat ya da miktar için yeterli bilgi yoksa gerekçe gösterilir. Ana ihale bedeline sabit bir oran uygulanmaz. Satış tutarları için yeni bir dış API çağrısı yapılmaz.
