@@ -168,6 +168,7 @@
     #stats small {
       display: block;
     }
+    .fit:not(:empty){font-weight:600;margin-top:10px;color:#824309}
     .industry {display:inline-block;background:#d8eee9;color:#104d46;border-radius:6px;padding:3px 9px;margin:3px 5px 4px 0;font-size:14px;font-weight:600}
     .sale {background:white;border:1px solid #cee1df;border-radius:8px;padding:12px;margin:12px 0}
     .sale strong {display:block;font-size:18px;color:#163947}
@@ -176,7 +177,7 @@
   <main>
     <header>
       <div>
-        <small>UK PROCUREMENT　 /　 V0.4</small>
+        <small>UK PROCUREMENT　 /　 V0.5</small>
         <h1>Contract Hunter</h1>
       </div>
       <div class="line">
@@ -237,6 +238,16 @@
       </button>
       <span id="info" role="status"></span>
     </div>
+    <details class="panel" id="scope"><summary>Kabul edilen 10 sektör ve kapasite kontrolü</summary>
+      <ol id="allowed"></ol>
+      <div class="line">
+        <label>Azami satış tutarı (£)<input id="capacity" type="number" min="1" placeholder="Örn. 50000" oninput="checkFit()"></label>
+        <label>Kapasite dönemi<select id="horizon" onchange="checkFit()">
+          <option value="one_off">Tek sipariş</option><option value="monthly">Aylık</option><option value="annual">Yıllık</option><option value="contract">Sözleşme boyunca</option>
+        </select></label>
+      </div>
+      <p>Her kart ayrı karşılaştırılır. Teyitsiz senaryolar ve dönem farkları otomatik eşleşme sağlamaz. Geçmişteki eski analizler yalnızca arşivde tutulur.</p>
+    </details>
     <details class="panel" id="compare">
       <summary>Kaydedilen çalışmaları tekrarla veya karşılaştır</summary>
       <p>
@@ -295,6 +306,7 @@
       const c = await api("settings"),
         prev = val("model"),
         skill = val("skill");
+      $("allowed").innerHTML=c.sectors.map(s=>"<li>"+e(s)+"</li>").join("")
       $("model").innerHTML = c.models.map((m) => opt(m, m)).join("");
       $("model").value = prev || c.default;
       $("skill").innerHTML = c.skills
@@ -454,19 +466,35 @@
       controls();
     }
     const money = new Intl.NumberFormat("en-GB", {style:"currency",currency:"GBP",minimumFractionDigits:0,maximumFractionDigits:2});
+    function checkFit(){
+      const cap=Number(val("capacity"))
+      document.querySelectorAll(".fit").forEach(node=>{
+        const {lo,hi,period,kind}=node.dataset
+        let label="Tutar bilinmiyor · teyit gerekli"
+        if(kind!=="unknown"){
+          if(period!==val("horizon")) label="Dönem farklı · teyit gerekli"
+          else {
+            label=Number(lo)>cap?"Kapasiteyi aşıyor":Number(hi)<=cap?"Kapasite içinde":"Aralık sınırı kesiyor · teyit gerekli"
+            if(kind!=="quoted") label+=" · Tahmini, teyit gerekli"
+          }
+        }
+        node.textContent=cap>0?label:""
+      })
+    }
     function opportunity(card) {
       const tags = (card.sectors || [card.sector]).map(label => '<span class="industry">'+e(label)+'</span>').join("")
       const sale=card.sale;
       const start='<div>Fırsat sunulan sektörler</div>'+tags+'<div class="sale"><small>Potansiyel satış tutarı</small>'
       if (!sale) return start+"<strong>Eski analiz</strong>Güncel talimatlarla tekrar analiz edin.</div>"
-      if(sale.kind==="unknown") return start+"<strong>Tahmin edilemiyor</strong>"+e(sale.reason)+"</div>"
+      const fit='<div class="fit" data-kind="'+e(sale.kind)+'" data-period="'+e(sale.period)+'" data-lo="'+e(sale.min_gbp)+'" data-hi="'+e(sale.max_gbp)+'"></div>'
+      if(sale.kind==="unknown") return start+"<strong>Tahmin edilemiyor</strong>"+e(sale.reason)+fit+"</div>"
       const range=(lo,hi)=> money.format(lo)+(lo===hi?"":" – "+money.format(hi))
       const period={one_off:"Tek seferlik",monthly:"Aylık",annual:"Yıllık",contract:"Sözleşme boyunca"}[sale.period]
-      const calculation=sale.kind==="estimate"
-        ? "Model tahmini · "+sale.quantity.toLocaleString("en-GB")+" × ("+range(sale.low,sale.high)+")"
-        : "İlanda belirtilen alt alım bedeli"
+      let calculation="İlanda belirtilen alt alım bedeli"
+      if (sale.kind==="estimate") calculation="Model tahmini · "+sale.quantity.toLocaleString("en-GB")+" × ("+range(sale.low,sale.high)+")"
+      if (sale.kind==="scenario") calculation="Varsayımsal senaryo · "+sale.quantity.toLocaleString("en-GB")+" "+e(sale.driver)+" × ("+sale.units_min+"–"+sale.units_max+" "+e(sale.unit)+") × ("+range(sale.low,sale.high)+")"
       return start+"<strong>"+range(sale.min_gbp,sale.max_gbp)+" · "+period+"</strong>"+
-        calculation+"<br>"+e(sale.reason)+"<details><summary>Tutarın dayanağı</summary>"+e(sale.quote)+"</details></div>"
+        calculation+"<br>"+e(sale.reason)+fit+"<details><summary>Tutarın dayanağı</summary>"+e(sale.quote)+"</details></div>"
     }
     function article(x, i, preview = false) {
       let a = x.a,
@@ -508,7 +536,7 @@
           ? "<p><b>" +
             (r.review ? "Teyit gerekli" : r.cards.length ? "Kabul" : "Ret") +
             "</b> · " +
-            e(r.reason) +
+            (r.policy?"":"<b>Eski sektör kuralları · </b>") + e(r.reason) +
             "</p>" +
             r.cards
               .map(
@@ -590,6 +618,7 @@
       $("items").innerHTML =
         sets[tab].map((x) => article(x, rows.indexOf(x))).join("") ||
         "<p>Bu görünümde kayıt yok.</p>";
+      checkFit();
       lock(busy);
     }
     async function save(i, b) {
@@ -657,6 +686,7 @@
                 "</div>",
             )
             .join("");
+        checkFit();
         info(
           "Karşılaştırılan " +
             pairs.length +

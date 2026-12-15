@@ -8,14 +8,20 @@ def read(f):
     return json.loads((P / f).read_text())
 
 
+ALLOWED = read("sectors.json")
+
+
 def snapshot():
+    schema = read("output.json")
+    schema["properties"]["cards"]["items"]["properties"]["sectors"]["items"]["enum"] = list(ALLOWED.values())
     return dict(
         skills=[f.read_text() for f in sorted((P / "skills").glob("*.md"))],
         examples={
-            d["name"]: read("examples/" + d["code"] + ".json")
-            for d in read("annual.json")[:10]
+            name: read("examples/" + code + ".json")
+            for code, name in ALLOWED.items()
         },
-        schema=read("output.json"),
+        schema=schema,
+        policy="fixed-sectors-v1",
     )
 
 

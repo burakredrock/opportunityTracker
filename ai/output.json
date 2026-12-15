@@ -52,7 +52,8 @@
                 "enum": [
                   "quoted",
                   "estimate",
-                  "unknown"
+                  "unknown",
+                  "scenario"
                 ]
               },
               "period": {
@@ -94,6 +95,30 @@
               },
               "reason": {
                 "type": "string"
+              },
+              "units_min": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "units_max": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "driver": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -103,7 +128,11 @@
               "low",
               "high",
               "quote",
-              "reason"
+              "reason",
+              "units_min",
+              "units_max",
+              "driver",
+              "unit"
             ],
             "additionalProperties": false
           }

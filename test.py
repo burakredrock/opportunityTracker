@@ -16,7 +16,8 @@ with tempfile.TemporaryDirectory() as t:
     assert app.build(r, [])[0] != app.build(r, [], "full")[0]
     x = dict(
         offer="Test",
-        sector="Deneme",
+        sectors=[app.ALLOWED["l"]],
+        sale=dict(kind="unknown",reason="Miktar eksik"),
         target="RESTORE PLC",
         supplier_type="Test",
         evidence="physical files",
@@ -109,7 +110,7 @@ with tempfile.TemporaryDirectory() as t:
         raise AssertionError()
     mixed=dict(reason="test",review=False,cards=[
         x|dict(target="Restore plc",evidence='“PHYSICAL   files”'),
-        x|dict(target="Another firm"),x|dict(sector=""),x|dict(evidence="not in source")])
+        x|dict(target="Another firm"),x|dict(offer=""),x|dict(evidence="not in source")])
     app.validate(r,mixed)
     assert len(mixed["warnings"])==3 and mixed["cards"]==[x]
     from ai.valuation import valuation
@@ -117,10 +118,10 @@ with tempfile.TemporaryDirectory() as t:
                 quote="500 boxes", reason="Adet başına varsayım")
     notice = r | {"tender": dict(r["tender"], description="physical files in 500 boxes")}
     card = {k:v for k,v in x.items() if k!="sector"}
-    decision=dict(cards=[card | dict(sectors=["Lojistik"," Ambalaj ","ambalaj"],sale=sale)],reason="test",review=False)
+    decision=dict(cards=[card | dict(sectors=[app.ALLOWED["l"],app.ALLOWED["w"],app.ALLOWED["l"],"Enerji altyapısı"],sale=sale)],reason="test",review=False)
     app.validate(notice,decision)
     new=decision["cards"][0]
-    assert new["sectors"] == ["Lojistik","Ambalaj"]
+    assert new["sectors"] == [app.ALLOWED["l"],app.ALLOWED["w"]]
     assert (new["sale"]["min_gbp"],new["sale"]["max_gbp"])==(1000,1500)
     for change in [dict(quantity=501),dict(low=None),dict(high=1),dict(period=None),dict(quote="missing")]:
         assert valuation(sale|change,["500 boxes"],r)["kind"]=="unknown"
@@ -128,4 +129,15 @@ with tempfile.TemporaryDirectory() as t:
     assert valuation(quoted,["£4,000"],r)["max_gbp"]==4000
     assert valuation(quoted,["£4,000"],{"contracts":[{"value":{"amount":4000,"currency":"GBP"}}]})["kind"]=="unknown"
     assert valuation(dict(kind="unknown",reason="Eksik"),[],r)["reason"]=="Eksik"
+    enum=app.snapshot()["schema"]["properties"]["cards"]["items"]["properties"]["sectors"]["items"]["enum"]
+    assert len(enum)==10 and set(enum)==set(app.ALLOWED.values())
+    rejected=dict(cards=[x|dict(sectors=["Kültürel miras koruma","Mühendislik hizmetleri"])],reason="test",review=False)
+    app.validate(r,rejected)
+    assert rejected["cards"]==[] and not rejected["review"]
+    scenario=dict(kind="scenario",quantity=2000,driver="m²",unit="m² zemin",units_min=1.05,units_max=1.1,low=8,high=12,period="one_off",reason="fire",quote="2,000 m²")
+    price=valuation(scenario,["2,000 m²"],r)
+    assert (price["min_gbp"],price["max_gbp"])==(16800,26400)
+    for quote in ("£2,000","2,000 months","200 m²"):
+        assert valuation(scenario|dict(quote=quote),[quote],r)["kind"]=="unknown"
+    assert valuation(scenario|dict(units_min=2),["2,000 m²"],r)["kind"]=="unknown"
     print("OK")

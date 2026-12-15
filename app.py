@@ -1,7 +1,7 @@
 import re
 import os, json, sqlite3, threading, secrets, random, time
 from decimal import Decimal
-from ai.context import snapshot, version
+from ai.context import snapshot, version, ALLOWED
 from ai.valuation import sectors, valuation
 from datetime import datetime, timezone, timedelta
 from urllib.request import urlopen, Request
@@ -100,14 +100,16 @@ def validate(r, v):
     if not v["reason"].strip() or v["review"] and v["cards"]:
         raise ValueError("Karar tutarsız")
     valid, issues = [], []
+    excluded = 0
     for number, card in enumerate(v["cards"], 1):
         prefix = f"Kart {number} · "
         empty = [k for k, value in card.items() if isinstance(value, str) and not value.strip()]
-        if "sectors" in card:
-            card["sectors"] = sectors(card["sectors"])
-            if not card["sectors"]:
-                empty.append("sectors")
-            card["sale"] = valuation(card["sale"], strings(r), r)
+        tags = sectors(card.get("sectors", []))
+        card["sectors"] = [tag for tag in tags if tag in ALLOWED.values()]
+        if not card["sectors"]:
+            excluded += 1
+            continue
+        card["sale"] = valuation(card["sale"], strings(r), r)
         if empty:
             issues.append(prefix + "Boş alan: " + ", ".join(empty))
             continue
@@ -128,7 +130,10 @@ def validate(r, v):
         valid.append(card | {"target":matches[0], "evidence":match.group()})
     if issues and not valid:
         raise ValueError(" · ".join(issues))
+    if excluded and not valid:
+        v.update(reason="İzinli 10 sektöre uyan satış kalemi bulunamadı.", review=False)
     v["cards"] = valid
+    v["policy"] = "fixed-sectors-v1"
     if issues:
         v["warnings"] = issues
 
@@ -198,7 +203,11 @@ def settings():
         c.execute(
             "insert or ignore into skills values(?,?)", (version(cfg), json.dumps(cfg))
         )
-        ids = [r[0] for r in c.execute("select id from skills order by rowid desc")]
+        ids = [
+            key for key, raw in c.execute("select id,config from skills order by rowid desc")
+            if json.loads(raw).get("policy") == cfg["policy"]
+            and json.loads(raw)["schema"] == cfg["schema"]
+        ]
         batches = [
             dict(r)
             for r in c.execute(
@@ -210,6 +219,7 @@ def settings():
         default=default,
         current=version(cfg),
         skills=ids,
+        sectors=list(ALLOWED.values()),
         batches=batches,
     )
 
@@ -227,7 +237,7 @@ def prepare(d):
             done = {
                 x[0]
                 for x in c.execute(
-                    "select distinct notice from runs where result is not null"
+                    "select distinct notice from runs where json_extract(result,'$.policy')='fixed-sectors-v1'"
                 )
             }
             candidates = [a for a in candidates if a["id"] not in done]
@@ -310,7 +320,10 @@ def invoke(batch, index):
             return row(old)
     r = project(a)
     r["as_of"] = item["as_of"]
-    ver, body = build(r, item["notes"], b["mode"], json.loads(b["settings"]))
+    config = json.loads(b["settings"])
+    if config.get("policy") != "fixed-sectors-v1":
+        raise ValueError("Eski çalışma. Güncel talimatla tekrar başlatın.")
+    ver, body = build(r, item["notes"], b["mode"], config)
     body["model"] = b["model"]
     req = Request(
         "https://api.openai.com/v1/responses",
@@ -426,7 +439,7 @@ def action(d):
         for a in data:
             cache[a["id"]] = a
             old = c.execute(
-                "select * from runs where notice=? and result is not null order by n desc limit 1",
+                "select * from runs where notice=? and json_extract(result,'$.policy')='fixed-sectors-v1' order by n desc limit 1",
                 (a["id"],),
             ).fetchone()
             out.append(

@@ -17,8 +17,8 @@ def mock(req, timeout):
                 dict(
                     evidence=notice["tender"]["title"],
                     target=notice["awards"][0]["suppliers"][0]["name"],
-                    sectors=["Lojistik","Ambalaj"],
-                    sale=dict(kind="estimate", quantity=500, low=2, high=3, period="annual",
+                    sectors=[app.ALLOWED["l"],app.ALLOWED["w"]],
+                    sale=dict(kind="scenario", quantity=500, low=2, high=3, period="annual", units_min=1, units_max=2,driver="kutu",unit="etiket",
                               reason="Test varsayımı", quote="500 cartons"),
                     offer="Test",
                     rationale="test",
@@ -76,10 +76,22 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     assert "1 hata" in t.inner_text("#info")
     assert "Alıntı" in t.inner_text("#items")
     assert t.locator(".industry").count() == 18
-    assert "£1,000 – £1,500 · Yıllık" in t.inner_text("#items")
+    assert "£1,000 – £3,000 · Yıllık" in t.inner_text("#items")
     assert "Eski analiz" in t.evaluate("opportunity({sector:'Old'})")
     assert "Miktar eksik" in t.evaluate("opportunity({sectors:['A'],sale:{kind:'unknown',reason:'Miktar eksik'}})")
     assert "Kabul · 9" in t.inner_text("#tabs")
+    t.click("#scope summary")
+    assert t.locator("#allowed li").count()==10
+    t.fill("#capacity","50000")
+    assert "Dönem farklı" in t.locator(".fit").first.inner_text()
+    t.fill("#capacity","2000")
+    assert "Dönem farklı" in t.locator(".fit").first.inner_text()
+    t.select_option("#horizon","annual")
+    assert "sınırı kesiyor" in t.locator(".fit").first.inner_text()
+    t.fill("#capacity","4000")
+    assert "Kapasite içinde" in t.locator(".fit").first.inner_text()
+    t.fill("#capacity","500")
+    assert "Kapasiteyi aşıyor" in t.locator(".fit").first.inner_text()
     t.locator("header button").first.click()
     t.wait_for_function("document.getElementById('dataset').innerText.includes('Yerel örnekler')")
     t.select_option("#limit", "custom")
