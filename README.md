@@ -33,3 +33,20 @@ Tutar, tek seferlik, aylık, yıllık veya sözleşme boyunca GBP olarak göster
 - Önceki sürümlerin kayıtları geçmişte kalır. Güncel akışta eski kurallarla işlenen kayıtlar tekrar bekleyen sayılır. “A’yı tekrarla” eski grubu seçili güncel kurallarla yeniden işler ve yeni analiz ücreti doğurur.
 - Doğrudan birim adedi bulunmuyorsa model ölçülebilir iş hacmi üzerinden varsayımsal bir senaryo önerebilir. Alt ve üst sınır ayrı ayrı hacim × tüketim katsayısı × birim fiyat ile hesaplanır. Alıntı ve sayının varlığı yazılımla kontrol edilir. Bu kontrol miktarın neyi ifade ettiğini, katsayıyı veya fiyatları bağımsız olarak doğrulamaz. Tutarlar gerçekleşmiş satışlar değildir.
 - “Kabul edilen 10 sektör ve kapasite kontrolü” bölümünde tedarikçinin üst sınırını ve dönemini girin. Kartın dönemi aynıysa aralık üst sınırla karşılaştırılır. Bu yerel önizleme e-posta göndermez, firma profiline kaydetmez ve ana sözleşme tutarını müşteri kapasitesi olarak kullanmaz. Teyit gereken durumlarda otomatik gönderim kararı vermeyin.
+
+## v0.6 — English commercial assessments
+
+New analyses use English instructions, examples, labels and output. Original notices, legal names, user notes and historical results keep their original wording. Replay an earlier batch with the new instruction version to get new assessments. Replays are chargeable.
+
+Each opportunity includes a GBP range or a size band, time basis, qualitative confidence and rationale. Direct pricing, quantity-based estimates, operational estimates and commercial estimates use progressively weaker evidence. An award value may inform a commercial judgement even without explicit quantities. The range is indicative, not a statistical interval. Unit prices and assumed cost shares are not market-verified. Unmatched evidence and contractor names generate warnings. Python keeps the card and the model's totals. External buying without a supporting excerpt is labelled as a hypothesis. The ten sectors remain enforced by the response schema.
+
+| Band | GBP lower bound inclusive | GBP upper bound exclusive |
+|---|---:|---:|
+| Micro | 0 | 2,000 |
+| Small | 2,000 | 10,000 |
+| Medium | 10,000 | 50,000 |
+| Large | 50,000 | 250,000 |
+| Enterprise | 250,000 | 1,000,000 |
+| Major | 1,000,000 | open |
+
+The website review checkbox is on by default. For an initially accepted notice the app reads up to four public HTTPS pages from matching supplier domains in the notice. This requires local DNS and outbound HTTPS. No general web search or independent price lookup is performed. If text is available, one additional paid Responses API call reassesses the draft using those excerpts. That assessment can revise the pricing or reject the initial opportunity. A site or review failure retains the draft. Review both the evidence and the supplied links before relying on a result. Website content can change between replays. Model costs and token counts include both stages when reported, with details under Model calls.

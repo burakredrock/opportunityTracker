@@ -4,59 +4,59 @@
     "source": "historical",
     "notice": "003030-2026",
     "title": "Supply & Installation of Air Source Heat Pumps",
-    "hypothesis": "Hava kaynaklı ısı pompası"
+    "hypothesis": "Heat pumps"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "033997-2026",
     "title": "HW Wilson - Old Sim Suite Drainage works",
-    "hypothesis": "Drenaj bağlantı elemanları"
+    "hypothesis": "Drainage fittings"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "062245-2026",
     "title": "UKRI-5619 Chiller and Air Source Heat Pump (ASHP) Maintenance",
-    "hypothesis": "Soğutma cihazı bakım sarfları"
+    "hypothesis": "Chiller consumables"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "071125-2026",
     "title": "Grassbanks Health Centre - Boiler Plant Replacement C-DEL-BLM_260023",
-    "hypothesis": "Kazan ve bağlantı seti"
+    "hypothesis": "Boiler kits"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "084121-2026",
     "title": "TDC 039073 - Domestic and District Gas Servicing and Maintenance (ITT)",
-    "hypothesis": "Gaz tesisatı bakım parçaları"
+    "hypothesis": "Gas service parts"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Enerji tarifesi değişimi → kombi"
+    "case": "Tariff change → boiler"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Sadece uzaktan izleme → yeni kazan"
+    "case": "Remote monitoring → replacement boiler"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Boru hattı masa başı etüdü → boru"
+    "case": "Desk study → pipes"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Bakım yalnızca kontrol mü?"
+    "case": "Inspection only?"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Isı pompası değişim opsiyonu kesinleşti mi?"
+    "case": "Is replacement confirmed?"
   }
 ]

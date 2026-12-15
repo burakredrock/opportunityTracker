@@ -2,7 +2,8 @@ import re
 import os, json, sqlite3, threading, secrets, random, time
 from decimal import Decimal
 from ai.context import snapshot, version, ALLOWED
-from ai.valuation import sectors, valuation
+from ai.valuation import valuation
+from ai.research import research
 from datetime import datetime, timezone, timedelta
 from urllib.request import urlopen, Request
 from urllib.parse import urlsplit
@@ -44,7 +45,7 @@ def fetch(end):
             or urlsplit(url).netloc != "www.find-tender.service.gov.uk"
             or not url.startswith("https://")
         ):
-            raise ValueError("Sayfalama hatası")
+            raise ValueError("Pagination error")
         seen.add(url)
         with urlopen(url, timeout=60) as f:
             j = json.load(f)
@@ -78,7 +79,7 @@ def project(a):
     return r
 
 
-def validate(r, v):
+def validate(r, v, pages=()):
     names = {
         s["name"]
         for x in r.get("awards") or []
@@ -97,45 +98,46 @@ def validate(r, v):
             for t in x:
                 yield from strings(t)
 
-    if not v["reason"].strip() or v["review"] and v["cards"]:
-        raise ValueError("Karar tutarsız")
-    valid, issues = [], []
-    excluded = 0
-    for number, card in enumerate(v["cards"], 1):
-        prefix = f"Kart {number} · "
-        empty = [k for k, value in card.items() if isinstance(value, str) and not value.strip()]
-        tags = sectors(card.get("sectors", []))
-        card["sectors"] = [tag for tag in tags if tag in ALLOWED.values()]
-        if not card["sectors"]:
-            excluded += 1
-            continue
+    def normal(text):
+        return " ".join((text or "").split()).casefold()
+
+    def present(quote):
+        return bool(normal(quote)) and any(
+            normal(quote) in normal(text) for text in strings(r)
+        )
+
+    warnings = []
+    for i, card in enumerate(v["cards"], 1):
+        prefix = f"Card {i} · "
+        card["sectors"] = list(dict.fromkeys(card["sectors"]))
         card["sale"] = valuation(card["sale"], strings(r), r)
-        if empty:
-            issues.append(prefix + "Boş alan: " + ", ".join(empty))
-            continue
-        matches = [n for n in names if " ".join(n.split()).casefold() ==
-                   " ".join(card["target"].split()).casefold()]
-        if len(matches) != 1:
-            issues.append(prefix + "Firma ilandaki tedarikçilerle eşleşmedi: " + card["target"][:120])
-            continue
-        # Tolerate display whitespace, never substitute a paraphrase for source text.
-        quote = card["evidence"].strip()
-        if (quote[:1],quote[-1:]) in [('"','"'),('“','”'),("'","'")]:
-            quote = quote[1:-1].strip()
-        pattern = re.compile(r"\s+".join(re.escape(word) for word in quote.split()),re.I)
-        match = next((m for t in strings(r) if (m:=pattern.search(t))),None)
-        if not quote or not match:
-            issues.append(prefix + "Alıntı başlık veya açıklamada bulunamadı: " + quote[:180])
-            continue
-        valid.append(card | {"target":matches[0], "evidence":match.group()})
-    if issues and not valid:
-        raise ValueError(" · ".join(issues))
-    if excluded and not valid:
-        v.update(reason="İzinli 10 sektöre uyan satış kalemi bulunamadı.", review=False)
-    v["cards"] = valid
-    v["policy"] = "fixed-sectors-v1"
-    if issues:
-        v["warnings"] = issues
+        if not any(normal(card["target"]) == normal(n) for n in names):
+            warnings.append(prefix + "Check contractor name against the notice.")
+        if not present(card["evidence"]):
+            warnings.append(prefix + "Scope excerpt not verified. Check the notice.")
+        if card["basis"] == "explicit" and not present(
+            card.get("outsourcing_evidence")
+        ):
+            card["basis"] = "hypothesis"
+            warnings.append(prefix + "External purchasing is unconfirmed.")
+        evidence = normal(card.get("capability_evidence"))
+        if evidence:
+            source = next(
+                (
+                    p["url"]
+                    for p in pages
+                    if normal(p["company"]) == normal(card["target"])
+                    and evidence in normal(p["text"])
+                ),
+                None,
+            )
+            if source:
+                card["capability_url"] = source
+            else:
+                warnings.append(prefix + "Company capability excerpt not verified.")
+    v["policy"] = "english-commercial-v2"
+    if warnings:
+        v["warnings"] = warnings
 
 
 def migrate():
@@ -182,9 +184,9 @@ def select(rows, method, limit, checked):
             if i < len(v)
         ]
     elif method != "latest":
-        raise ValueError("Seçim yöntemi geçersiz")
+        raise ValueError("Invalid selection method")
     if limit < 0:
-        raise ValueError("Sınır geçersiz")
+        raise ValueError("Invalid limit")
     return rows[: limit or None]
 
 
@@ -204,7 +206,10 @@ def settings():
             "insert or ignore into skills values(?,?)", (version(cfg), json.dumps(cfg))
         )
         ids = [
-            key for key, raw in c.execute("select id,config from skills order by rowid desc")
+            key
+            for key, raw in c.execute(
+                "select id,config from skills order by rowid desc"
+            )
             if json.loads(raw).get("policy") == cfg["policy"]
             and json.loads(raw)["schema"] == cfg["schema"]
         ]
@@ -237,7 +242,7 @@ def prepare(d):
             done = {
                 x[0]
                 for x in c.execute(
-                    "select distinct notice from runs where json_extract(result,'$.policy')='fixed-sectors-v1'"
+                    "select distinct notice from runs where json_extract(result,'$.policy')='english-commercial-v2'"
                 )
             }
             candidates = [a for a in candidates if a["id"] not in done]
@@ -257,21 +262,24 @@ def prepare(d):
 
 def start(d):
     if not os.getenv("OPENAI_API_KEY"):
-        raise ValueError("OPENAI_API_KEY tanımlı değil")
+        raise ValueError("OPENAI_API_KEY is not set")
     cfg = settings()
     if (
         d["model"] not in cfg["models"]
         or d["mode"] not in ("compact", "full")
         or d["skill"] not in cfg["skills"]
     ):
-        raise ValueError("Ayarlar geçersiz")
+        raise ValueError("Invalid configuration")
     source = prepare(d)
     if not source or len(source) != d["count"]:
-        raise ValueError("Seçim değişti, tekrar deneyin")
+        raise ValueError("Selection changed. Please try again.")
     with db() as c:
         config = c.execute(
             "select config from skills where id=?", (d["skill"],)
         ).fetchone()[0]
+        config = json.dumps(
+            json.loads(config) | {"research": bool(d.get("research", False))}
+        )
         return c.execute(
             "insert into batches(created,model,mode,skill,settings,source,rates) values(?,?,?,?,?,?,?)",
             (
@@ -321,46 +329,106 @@ def invoke(batch, index):
     r = project(a)
     r["as_of"] = item["as_of"]
     config = json.loads(b["settings"])
-    if config.get("policy") != "fixed-sectors-v1":
-        raise ValueError("Eski çalışma. Güncel talimatla tekrar başlatın.")
+    if config.get("policy") != "english-commercial-v2":
+        raise ValueError("Replay with the current instructions.")
     ver, body = build(r, item["notes"], b["mode"], config)
     body["model"] = b["model"]
-    req = Request(
-        "https://api.openai.com/v1/responses",
-        json.dumps(body).encode(),
-        {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + os.environ["OPENAI_API_KEY"],
-        },
-    )
-    res = {}
+    rates = json.loads(b["rates"])
+    calls = []
+
+    def request(payload, phase):
+        req = Request(
+            "https://api.openai.com/v1/responses",
+            json.dumps(payload).encode(),
+            {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + os.environ["OPENAI_API_KEY"],
+            },
+        )
+        started = time.monotonic()
+        res = {}
+        try:
+            with urlopen(req, timeout=120) as f:
+                res = json.load(f)
+            if res.get("status") != "completed":
+                raise ValueError("Incomplete response")
+            return json.loads(
+                next(
+                    block["text"]
+                    for p in res["output"]
+                    for block in p.get("content", [])
+                    if block["type"] == "output_text"
+                )
+            )
+        finally:
+            calls.append(
+                metrics(res.get("usage") or {}, rates, time.monotonic() - started)
+                | dict(
+                    phase=phase,
+                    model=res.get("model", b["model"]),
+                    response=res.get("id"),
+                )
+            )
+
     error = None
     v = None
     halt = False
     begin = time.monotonic()
     try:
-        with urlopen(req, timeout=120) as f:
-            res = json.load(f)
-        if res.get("status") != "completed":
-            raise ValueError("Yanıt tamamlanamadı")
-        candidate = json.loads(
-            next(
-                block["text"]
-                for p in res["output"]
-                for block in p.get("content", [])
-                if block["type"] == "output_text"
-            )
-        )
+        draft = request(body, "initial")
+        candidate = json.loads(json.dumps(draft))
         validate(r, candidate)
         v = candidate
+        if v["cards"]:
+            v["research"] = "Website review disabled."
+            if config.get("research"):
+                v["research"] = (
+                    "No readable supplier site in the notice. Initial assessment retained."
+                )
+                try:
+                    pages = research(a, v["cards"])
+                except (ValueError, OSError):
+                    pages = []
+                if pages:
+                    payload = body | {
+                        "input": json.dumps(
+                            dict(
+                                notice=r,
+                                notes=item["notes"],
+                                draft=draft,
+                                company_pages=pages,
+                            ),
+                            ensure_ascii=False,
+                        )
+                    }
+                    revised = request(payload, "website")
+                    validate(r, revised, pages)
+                    revised["research"] = "Reassessed using supplier website text."
+                    revised["sources"] = [p["url"] for p in pages]
+                    v = revised
     except Exception as exc:
-        # Per-notice output errors are recoverable. Stop on transport/API failures.
-        halt = not bool(res)
-        error = str(exc) or "Geçersiz yanıt"
-    m = metrics(
-        res.get("usage") or {}, json.loads(b["rates"]), time.monotonic() - begin
+        halt = isinstance(exc, OSError)
+        if v is None:
+            error = str(exc) or "Invalid response"
+        else:
+            v["research"] = "Website review failed. Initial assessment retained."
+            v.setdefault("warnings", []).append(
+                str(exc) or "Website review unavailable."
+            )
+    m = {
+        k: (
+            sum(c[k] for c in calls)
+            if calls and all(c[k] is not None for c in calls)
+            else None
+        )
+        for k in ("input", "output", "cached", "usd")
+    }
+    m.update(
+        halt=halt,
+        model=b["model"],
+        calls=calls,
+        seconds=round(time.monotonic() - begin, 3),
     )
-    m.update(halt=halt, model=res.get("model", b["model"]), response=res.get("id"))
     with db() as c:
         n = c.execute(
             "insert into runs(notice,ocid,raw,result,version,batch,metrics,error) values(?,?,?,?,?,?,?,?)",
@@ -434,12 +502,12 @@ def action(d):
         elif op == "demo":
             data = read("../data/FTS-3.json")
         else:
-            raise ValueError("Geçersiz işlem")
+            raise ValueError("Invalid action")
         out = []
         for a in data:
             cache[a["id"]] = a
             old = c.execute(
-                "select * from runs where notice=? and json_extract(result,'$.policy')='fixed-sectors-v1' order by n desc limit 1",
+                "select * from runs where notice=? and json_extract(result,'$.policy')='english-commercial-v2' order by n desc limit 1",
                 (a["id"],),
             ).fetchone()
             out.append(
@@ -470,7 +538,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             v = action(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
         except Exception as e:
-            v = {"error": str(e) or "Beklenmeyen yanıt"}
+            v = {"error": str(e) or "Unexpected response"}
         self.send(json.dumps(v), "application/json")
 
 

@@ -4,59 +4,59 @@
     "source": "historical",
     "notice": "082681-2025",
     "title": "Primary School Catering - Delivered In Hot Meals",
-    "hypothesis": "Sıcak yemek taşıma kapları"
+    "hypothesis": "Hot meal containers"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "017496-2026",
     "title": "Holiday Activities and Food (HAF) Programme 2026",
-    "hypothesis": "Tatil programı için porsiyonlu gıda"
+    "hypothesis": "Portioned food"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "038246-2026",
     "title": "Catering Services Contract for Cressex Community School",
-    "hypothesis": "Okul mutfağına taze gıda"
+    "hypothesis": "Fresh produce"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "052704-2026",
     "title": "The Fenland Cluster - Catering Tender",
-    "hypothesis": "Toplu yemek için kuru gıda"
+    "hypothesis": "Dry ingredients"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "075160-2026",
     "title": "Sheen Mount Primary School ~ Catering Tender",
-    "hypothesis": "Okul menüsü için sebze tedariki"
+    "hypothesis": "Vegetables"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Öğün ödeme sistemi → meyve"
+    "case": "Payment software → fruit"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Mutfak tasarım raporu → et"
+    "case": "Kitchen design report → meat"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Gıda yardımı yalnız nakit → yemek"
+    "case": "Cash aid → meals"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Kupon mu yoksa sıcak yemek mi?"
+    "case": "Vouchers or meals?"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Gıdayı okul merkezi olarak mı sağlıyor?"
+    "case": "Central supply?"
   }
 ]

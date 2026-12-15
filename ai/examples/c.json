@@ -4,59 +4,59 @@
     "source": "historical",
     "notice": "011569-2026",
     "title": "Cleaning Tender - Sussex Schools - Award Decision",
-    "hypothesis": "Okul temizliğine uygun sarf malzemesi"
+    "hypothesis": "School cleaning supplies"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "057273-2026",
     "title": "Housing Estates Cleaning and Window Cleaning Services 2027",
-    "hypothesis": "Cam temizleme aparatları"
+    "hypothesis": "Window cleaning tools"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "063806-2026",
     "title": "003152 - Provision of Cleaning Services at Durham County Council Bus Stations",
-    "hypothesis": "Zemin temizleme kimyasalları"
+    "hypothesis": "Floor chemicals"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "074846-2026",
     "title": "EA0785 Void Clearance and Property Cleaning Services",
-    "hypothesis": "Boş konut temizliği için sarf"
+    "hypothesis": "Vacant property cleaning supplies"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "040973-2026",
     "title": "PP-10171 Roxeth Primary School and Vaughan Primary School Cluster Cleaning",
-    "hypothesis": "Mikrofiber bez ve mop başlığı"
+    "hypothesis": "Mop heads"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Çamaşırhane elektrik tesisatı → deterjan"
+    "case": "Laundry rewiring → detergent"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Temizlik denetim yazılımı → mop"
+    "case": "Audit software → mops"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Hijyen eğitimi sunumu → temizlik personeli"
+    "case": "Hygiene lecture → cleaners"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Sarfı okul mu alacak?"
+    "case": "Who supplies consumables?"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Opsiyonel derin temizlik çağrısı yapılmış mı?"
+    "case": "Is deep cleaning ordered?"
   }
 ]

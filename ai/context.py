@@ -13,15 +13,16 @@ ALLOWED = read("sectors.json")
 
 def snapshot():
     schema = read("output.json")
-    schema["properties"]["cards"]["items"]["properties"]["sectors"]["items"]["enum"] = list(ALLOWED.values())
+    schema["properties"]["cards"]["items"]["properties"]["sectors"]["items"]["enum"] = (
+        list(ALLOWED.values())
+    )
     return dict(
         skills=[f.read_text() for f in sorted((P / "skills").glob("*.md"))],
         examples={
-            name: read("examples/" + code + ".json")
-            for code, name in ALLOWED.items()
+            name: read("examples/" + code + ".json") for code, name in ALLOWED.items()
         },
         schema=schema,
-        policy="fixed-sectors-v1",
+        policy="english-commercial-v2",
     )
 
 
@@ -37,7 +38,7 @@ def build(record, feedback, mode="compact", config=None):
             cases = [cases[0], cases[5], cases[8]]
         lines = [
             (
-                c["title"] + " → " + c["hypothesis"]
+                "Possible: " + c["title"] + " → " + c["hypothesis"]
                 if c["type"] == "candidate"
                 else c["type"] + " " + c["case"]
             )

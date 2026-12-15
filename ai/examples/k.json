@@ -4,59 +4,59 @@
     "source": "historical",
     "notice": "082498-2025",
     "title": "Lift servicing, maintenance and associated works",
-    "hypothesis": "Asansör bakım yedek parçaları"
+    "hypothesis": "Lift parts"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "005382-2026",
     "title": "Appointment of a Supply & Installation Label Applicator, Service and Maintenance",
-    "hypothesis": "Etiket aplikatörü bileşenleri"
+    "hypothesis": "Applicator components"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "080124-2026",
     "title": "DfI TRAM - Provision of Maintenance for Small Horticultural Equipment",
-    "hypothesis": "Bahçe makineleri servis parçaları"
+    "hypothesis": "Garden machinery spares"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "095183-2026",
     "title": "Workshop Equipment Service, Maintenance and Repairs",
-    "hypothesis": "Uzman kalibrasyon hizmeti"
+    "hypothesis": "Calibration"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "106025-2026",
     "title": "Laundry Replacement of the PLC Controlling",
-    "hypothesis": "Çamaşır hattı için uyumlu PLC"
+    "hypothesis": "PLC"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Makine envanter yazılımı → makine"
+    "case": "Inventory software → machinery"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Sadece operatör sınavı → yeni forklift"
+    "case": "Operator exam → forklift"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Kapanan atölye envanter sayımı → bakım"
+    "case": "Stocktake → servicing"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Üretici garantisi parçaları kapsıyor mu?"
+    "case": "Warranty coverage?"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Hangi cihaz modeli devrede?"
+    "case": "Which device model?"
   }
 ]

@@ -2,8 +2,9 @@ from playwright.sync_api import sync_playwright
 import app, json, tempfile, threading, os
 from io import BytesIO
 
-
 calls = []
+
+
 def mock(req, timeout):
     calls.append(req)
     body = json.loads(req.data)
@@ -17,9 +18,19 @@ def mock(req, timeout):
                 dict(
                     evidence=notice["tender"]["title"],
                     target=notice["awards"][0]["suppliers"][0]["name"],
-                    sectors=[app.ALLOWED["l"],app.ALLOWED["w"]],
-                    sale=dict(kind="scenario", quantity=500, low=2, high=3, period="annual", units_min=1, units_max=2,driver="kutu",unit="etiket",
-                              reason="Test varsayımı", quote="500 cartons"),
+                    sectors=[app.ALLOWED["l"], app.ALLOWED["w"]],
+                    sale=dict(
+                        kind="commercial",
+                        low=1000,
+                        high=3000,
+                        period="annual",
+                        confidence="low",
+                        band="Micro",
+                        reason="Indicative range",
+                        quote=None,
+                    ),
+                    capability_evidence=None,
+                    outsourcing_evidence=None,
                     offer="Test",
                     rationale="test",
                     supplier_type="test",
@@ -28,8 +39,8 @@ def mock(req, timeout):
                 )
             ],
         )
-    if len(calls)==1:
-        result["cards"][0]["evidence"]="unverifiable text"
+    if len(calls) == 1:
+        result["cards"][0]["evidence"] = "unverifiable text"
     return BytesIO(
         json.dumps(
             dict(
@@ -49,11 +60,12 @@ def mock(req, timeout):
 
 os.environ["OPENAI_API_KEY"] = "fake"
 app.urlopen = mock
+app.research = lambda a, c: []
 # A live-shaped feed with more notices than the default sample.
-fixtures=app.read("../data/FTS-3.json")
+fixtures = app.read("../data/FTS-3.json")
 for fixture in fixtures:
     fixture["tender"]["description"] += " 500 cartons"
-app.fetch=lambda end: [dict(fixtures[i%3], id=f"test-{i}") for i in range(12)]
+app.fetch = lambda end: [dict(fixtures[i % 3], id=f"test-{i}") for i in range(12)]
 with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     app.DB = d + "/history.db"
     app.init()
@@ -69,37 +81,45 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.on("dialog", lambda d: d.accept())
     t.goto("http://127.0.0.1:8741")
     t.locator("article").first.wait_for()
-    assert "12 bildirim" in t.inner_text("#dataset")
+    assert "12 notices" in t.inner_text("#dataset")
     t.click("#go")
-    t.wait_for_function("document.getElementById('info').innerText.includes('10 / 10 çağrı')")
-    assert len(calls)==10
-    assert "1 hata" in t.inner_text("#info")
-    assert "Alıntı" in t.inner_text("#items")
-    assert t.locator(".industry").count() == 18
-    assert "£1,000 – £3,000 · Yıllık" in t.inner_text("#items")
-    assert "Eski analiz" in t.evaluate("opportunity({sector:'Old'})")
-    assert "Miktar eksik" in t.evaluate("opportunity({sectors:['A'],sale:{kind:'unknown',reason:'Miktar eksik'}})")
-    assert "Kabul · 9" in t.inner_text("#tabs")
+    t.wait_for_function(
+        "document.getElementById('info').innerText.includes('10 / 10 notices')"
+    )
+    assert len(calls) == 10
+    assert "Micro – Small" in t.inner_text("#items")
+    assert "Commercial estimate" in t.inner_text("#items")
+    assert "0 errors" in t.inner_text("#info")
+    assert "Scope excerpt" in t.inner_text("#items")
+    assert t.locator(".industry").count() == 20
+    assert "£1,000 – £3,000 · Annual" in t.inner_text("#items")
+    assert "Previous analysis" in t.evaluate("opportunity({sector:'Old'})")
+    assert "No quantity" in t.evaluate(
+        "opportunity({sectors:['A'],sale:{kind:'unknown',band:'Unknown',confidence:'unknown',reason:'No quantity'}})"
+    )
+    assert "Accepted · 10" in t.inner_text("#tabs")
     t.click("#scope summary")
-    assert t.locator("#allowed li").count()==10
-    t.fill("#capacity","50000")
-    assert "Dönem farklı" in t.locator(".fit").first.inner_text()
-    t.fill("#capacity","2000")
-    assert "Dönem farklı" in t.locator(".fit").first.inner_text()
-    t.select_option("#horizon","annual")
-    assert "sınırı kesiyor" in t.locator(".fit").first.inner_text()
-    t.fill("#capacity","4000")
-    assert "Kapasite içinde" in t.locator(".fit").first.inner_text()
-    t.fill("#capacity","500")
-    assert "Kapasiteyi aşıyor" in t.locator(".fit").first.inner_text()
+    assert t.locator("#allowed li").count() == 10
+    t.fill("#capacity", "50000")
+    assert "Different periods" in t.locator(".fit").first.inner_text()
+    t.fill("#capacity", "2000")
+    assert "Different periods" in t.locator(".fit").first.inner_text()
+    t.select_option("#horizon", "annual")
+    assert "crosses capacity" in t.locator(".fit").first.inner_text()
+    t.fill("#capacity", "4000")
+    assert "Within capacity" in t.locator(".fit").first.inner_text()
+    t.fill("#capacity", "500")
+    assert "Above capacity" in t.locator(".fit").first.inner_text()
     t.locator("header button").first.click()
-    t.wait_for_function("document.getElementById('dataset').innerText.includes('Yerel örnekler')")
+    t.wait_for_function(
+        "document.getElementById('dataset').innerText.includes('Local examples')"
+    )
     t.select_option("#limit", "custom")
     t.fill("#custom", "2")
     t.click("#go")
     t.wait_for_selector("#right option", state="attached")
     t.wait_for_function(
-        "document.getElementById('info').innerText.includes('#2 · 2 / 2 çağrı')"
+        "document.getElementById('info').innerText.includes('#2 · 2 / 2 notices')"
     )
     assert "$0.00304" in t.inner_text("#stats")
     t.fill("#n0", "good")
@@ -107,20 +127,20 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.select_option("#model", "gpt-4.1")
     t.select_option("#mode", "full")
     t.click("#compare summary")
-    t.select_option("#left","2")
-    t.get_by_text("A’yı tekrarla").click()
+    t.select_option("#left", "2")
+    t.get_by_text("Replay A").click()
     t.wait_for_function(
-        "document.getElementById('info').innerText.includes('#3 · 2 / 2 çağrı')"
+        "document.getElementById('info').innerText.includes('#3 · 2 / 2 notices')"
     )
-    t.get_by_text("A ve B’yi karşılaştır").click()
+    t.get_by_text("Compare A and B").click()
     t.wait_for_selector(".cols")
     assert len(t.query_selector_all("article")) == 4
-    t.get_by_text("3 örnek").click()
+    t.get_by_text("3 local examples").click()
     t.wait_for_selector("article input[type=checkbox]")
     t.locator("article input[type=checkbox]").last.check()
     t.click("#go")
     t.wait_for_function(
-        "document.getElementById('info').innerText.includes('#4 · 1 / 1 çağrı')"
+        "document.getElementById('info').innerText.includes('#4 · 1 / 1 notices')"
     )
     print(t.inner_text("#stats"))
     print("browser OK")

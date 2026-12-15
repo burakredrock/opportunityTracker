@@ -53,7 +53,8 @@
                   "quoted",
                   "estimate",
                   "unknown",
-                  "scenario"
+                  "scenario",
+                  "commercial"
                 ]
               },
               "period": {
@@ -67,12 +68,6 @@
                   "annual",
                   "contract",
                   null
-                ]
-              },
-              "quantity": {
-                "type": [
-                  "number",
-                  "null"
                 ]
               },
               "low": {
@@ -96,45 +91,51 @@
               "reason": {
                 "type": "string"
               },
-              "units_min": {
-                "type": [
-                  "number",
-                  "null"
+              "band": {
+                "type": "string",
+                "enum": [
+                  "Micro",
+                  "Small",
+                  "Medium",
+                  "Large",
+                  "Enterprise",
+                  "Major",
+                  "Unknown"
                 ]
               },
-              "units_max": {
-                "type": [
-                  "number",
-                  "null"
-                ]
-              },
-              "driver": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "unit": {
-                "type": [
-                  "string",
-                  "null"
+              "confidence": {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high",
+                  "unknown"
                 ]
               }
             },
             "required": [
               "kind",
               "period",
-              "quantity",
               "low",
               "high",
               "quote",
               "reason",
-              "units_min",
-              "units_max",
-              "driver",
-              "unit"
+              "band",
+              "confidence"
             ],
             "additionalProperties": false
+          },
+          "outsourcing_evidence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capability_evidence": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -146,7 +147,9 @@
           "uncertainty",
           "basis",
           "sectors",
-          "sale"
+          "sale",
+          "outsourcing_evidence",
+          "capability_evidence"
         ],
         "additionalProperties": false
       }

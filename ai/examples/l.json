@@ -4,59 +4,59 @@
     "source": "historical",
     "notice": "082413-2025",
     "title": "ET147 - International Cold Chain Shipping Services",
-    "hypothesis": "Isı kontrollü taşıma ambalajı"
+    "hypothesis": "Cold chain packaging"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "044316-2026",
     "title": "Waste Tankering and Cleaning Services",
-    "hypothesis": "Yoğun dönem için tanker kapasitesi"
+    "hypothesis": "Peak tanker capacity"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "088024-2026",
     "title": "WCC Inert waste collection, haulage and reprocessing",
-    "hypothesis": "Dökme yük için damperli araç kapasitesi"
+    "hypothesis": "Tipper capacity"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "012129-2026",
     "title": "Wood Waste Collection and Recycling",
-    "hypothesis": "Ahşap atık nakliye kapasitesi"
+    "hypothesis": "Wood haulage"
   },
   {
     "type": "candidate",
     "source": "historical",
     "notice": "104417-2026",
     "title": "Provision of Class 360 Maintenance/Refurbishment Moves",
-    "hypothesis": "Tren seti transferi için uzman lojistik"
+    "hypothesis": "Rail transfer logistics"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Dijital dosya transferi → kurye"
+    "case": "Digital transfer → courier"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Yolculuk anketi → depo"
+    "case": "Travel survey → warehouse"
   },
   {
     "type": "reject",
     "source": "synthetic",
-    "case": "Yalnız rota yazılımı → kamyon"
+    "case": "Route software → lorry"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Fiziksel evrak teslimi gerekecek mi?"
+    "case": "Physical delivery required?"
   },
   {
     "type": "check",
     "source": "synthetic",
-    "case": "Ek araç kullanımına izin var mı?"
+    "case": "Are extra vehicles allowed?"
   }
 ]

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
@@ -168,47 +168,72 @@
     #stats small {
       display: block;
     }
-    .fit:not(:empty){font-weight:600;margin-top:10px;color:#824309}
-    .industry {display:inline-block;background:#d8eee9;color:#104d46;border-radius:6px;padding:3px 9px;margin:3px 5px 4px 0;font-size:14px;font-weight:600}
-    .sale {background:white;border:1px solid #cee1df;border-radius:8px;padding:12px;margin:12px 0}
-    .sale strong {display:block;font-size:18px;color:#163947}
-    .sale details{margin-bottom:0}
+    .fit:not(:empty) {
+      font-weight: 600;
+      margin-top: 10px;
+      color: #824309;
+    }
+    .industry {
+      display: inline-block;
+      background: #d8eee9;
+      color: #104d46;
+      border-radius: 6px;
+      padding: 3px 9px;
+      margin: 3px 5px 4px 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .sale {
+      background: white;
+      border: 1px solid #cee1df;
+      border-radius: 8px;
+      padding: 12px;
+      margin: 12px 0;
+    }
+    .sale strong {
+      display: block;
+      font-size: 18px;
+      color: #163947;
+    }
+    .sale details {
+      margin-bottom: 0;
+    }
   </style>
   <main>
     <header>
       <div>
-        <small>UK PROCUREMENT　 /　 V0.5</small>
+        <small>UK PROCUREMENT　 /　 V0.6</small>
         <h1>Contract Hunter</h1>
       </div>
       <div class="line">
-        <button onclick="load('demo')">3 örnek (yerel)</button
-        ><button onclick="load('live')">Son 24 saati çek</button
-        ><button onclick="load('history')">Geçmiş</button>
+        <button onclick="load('demo')">3 local examples</button
+        ><button onclick="load('live')">Load last 24 hours</button
+        ><button onclick="load('history')">History</button>
       </div>
     </header>
-    <div id="dataset" role="status">Find a Tender yükleniyor…</div>
+    <div id="dataset" role="status">Loading Find a Tender…</div>
     <div class="panel">
       <div class="line">
         <label
-          >Seçim<select id="method" onchange="controls()">
-            <option value="latest">En yeni</option>
-            <option value="random">Rastgele</option>
-            <option value="diverse">Farklı CPV grupları</option>
-            <option value="manual">Elle seç</option>
+          >Selection<select id="method" onchange="controls()">
+            <option value="latest">Latest</option>
+            <option value="random">Random</option>
+            <option value="diverse">Different CPV divisions</option>
+            <option value="manual">Manual</option>
           </select></label
         >
         <label
-          >Adet<select id="limit" onchange="controls()">
+          >Count<select id="limit" onchange="controls()">
             <option>10</option>
             <option>20</option>
             <option>50</option>
             <option>100</option>
-            <option value="0">Tümü</option>
-            <option value="custom">Özel</option>
+            <option value="0">All</option>
+            <option value="custom">Custom</option>
           </select></label
         >
         <input
-          aria-label="Özel adet"
+          aria-label="Custom count"
           type="number"
           style="max-width: 85px"
           id="custom"
@@ -219,50 +244,75 @@
         />
         <label>Model<select id="model"></select></label>
         <label
-          >Örnekler<select id="mode">
-            <option value="compact">Kısa · 30</option>
-            <option value="full">Tam · 100</option>
+          >Examples<select id="mode">
+            <option value="compact">Compact · 30</option>
+            <option value="full">Full · 100</option>
           </select></label
         >
-        <label>Talimat sürümü<select id="skill"></select></label>
+        <label>Instruction version<select id="skill"></select></label>
       </div>
       <p>
         <label
           ><input id="pending" type="checkbox" checked onchange="controls()" />
-          Sadece bekleyenler</label
+          Pending only</label
         >
       </p>
-      <button id="go" onclick="run()">Analiz et</button>
+      <p>
+        <label
+          ><input type="checkbox" id="research" checked /> Review contractor
+          websites for accepted notices</label
+        ><br /><small
+          >Reads public pages linked by suppliers and sends excerpts for one
+          additional paid AI review per notice when available.</small
+        >
+      </p>
+      <button id="go" onclick="run()">Analyse</button>
       <button id="stop" hidden onclick="stopped = true">
-        Bu çağrıdan sonra dur
+        Stop after this notice
       </button>
       <span id="info" role="status"></span>
     </div>
-    <details class="panel" id="scope"><summary>Kabul edilen 10 sektör ve kapasite kontrolü</summary>
+    <details class="panel" id="scope">
+      <summary>Ten eligible sectors and capacity check</summary>
       <ol id="allowed"></ol>
       <div class="line">
-        <label>Azami satış tutarı (£)<input id="capacity" type="number" min="1" placeholder="Örn. 50000" oninput="checkFit()"></label>
-        <label>Kapasite dönemi<select id="horizon" onchange="checkFit()">
-          <option value="one_off">Tek sipariş</option><option value="monthly">Aylık</option><option value="annual">Yıllık</option><option value="contract">Sözleşme boyunca</option>
-        </select></label>
+        <label
+          >Maximum sale (£)<input
+            id="capacity"
+            type="number"
+            min="1"
+            placeholder="e.g. 50000"
+            oninput="checkFit()"
+        /></label>
+        <label
+          >Capacity period<select id="horizon" onchange="checkFit()">
+            <option value="one_off">Per order</option>
+            <option value="monthly">Monthly</option>
+            <option value="annual">Annual</option>
+            <option value="contract">Whole contract</option>
+          </select></label
+        >
       </div>
-      <p>Her kart ayrı karşılaştırılır. Teyitsiz senaryolar ve dönem farkları otomatik eşleşme sağlamaz. Geçmişteki eski analizler yalnızca arşivde tutulur.</p>
+      <p>
+        Each card is checked separately. Review estimates and mismatched periods
+        before matching. Historical results retain their original language.
+      </p>
     </details>
     <details class="panel" id="compare">
-      <summary>Kaydedilen çalışmaları tekrarla veya karşılaştır</summary>
+      <summary>Replay or compare saved runs</summary>
       <p>
-        Tekrar çalıştırma, A grubunun aynı kayıtlarını ilk tarih ve notlarla,
-        yukarıdaki model ve talimatlarla işler.
+        Replay uses the original notices, date and notes with the selected model
+        and instructions. Website content is fetched again when enabled.
       </p>
       <div class="line">
-        <label>A çalışması<select id="left"></select></label
-        ><button onclick="openBatch()">A’yı aç</button
-        ><button onclick="run(null, true)">A’yı tekrarla</button>
+        <label>Run A<select id="left"></select></label
+        ><button onclick="openBatch()">Open A</button
+        ><button onclick="run(null, true)">Replay A</button>
       </div>
       <br />
       <div class="line">
-        <label>B çalışması<select id="right"></select></label
-        ><button onclick="compareRuns()">A ve B’yi karşılaştır</button>
+        <label>Run B<select id="right"></select></label
+        ><button onclick="compareRuns()">Compare A and B</button>
       </div>
     </details>
     <div id="stats"></div>
@@ -306,11 +356,13 @@
       const c = await api("settings"),
         prev = val("model"),
         skill = val("skill");
-      $("allowed").innerHTML=c.sectors.map(s=>"<li>"+e(s)+"</li>").join("")
+      $("allowed").innerHTML = c.sectors
+        .map((s) => "<li>" + e(s) + "</li>")
+        .join("");
       $("model").innerHTML = c.models.map((m) => opt(m, m)).join("");
       $("model").value = prev || c.default;
       $("skill").innerHTML = c.skills
-        .map((m) => opt(m, m + (m === c.current ? " · güncel" : "")))
+        .map((m) => opt(m, m + (m === c.current ? " · current" : "")))
         .join("");
       $("skill").value = skill || c.current;
       for (let key of ["left", "right"])
@@ -348,30 +400,30 @@
         ? selected.size
         : Math.min(limit || rows.length, eligible);
       const labels = {
-        demo: "Yerel örnekler",
-        live: "Find a Tender · Son 24 saat",
-        history: "Geçmiş",
-        batch: "Kayıtlı çalışma",
-        compare: "Karşılaştırma",
-        loading: "Find a Tender yükleniyor…",
-        failed: "Veri alınamadı. Son 24 saati çek ile tekrar deneyin.",
+        demo: "Local examples",
+        live: "Find a Tender · Last 24 hours",
+        history: "History",
+        batch: "Saved run",
+        compare: "Comparison",
+        loading: "Loading Find a Tender…",
+        failed: "Could not load notices. Please try again.",
       };
       $("dataset").textContent =
         labels[source] +
         (["demo", "live"].includes(source)
           ? " · " +
             rows.length +
-            " bildirim · " +
+            " notices · " +
             eligible +
-            " uygun · " +
+            " eligible · " +
             count +
-            " analiz seçildi"
+            " selected"
           : "");
       $("go").disabled =
         busy || !["live", "demo"].includes(source) || !(count > 0);
       $("go").textContent = manual
-        ? "Seçilenleri analiz et (" + selected.size + ")"
-        : "Analiz et (" + count + ")";
+        ? "Analyse selected (" + selected.size + ")"
+        : "Analyse (" + count + ")";
     }
     function lock(b) {
       busy = b;
@@ -384,7 +436,7 @@
     async function load(op, batch) {
       if (busy) return;
       lock(true);
-      info(op === "live" ? "Find a Tender API sorgulanıyor…" : "Yükleniyor…");
+      info(op === "live" ? "Querying Find a Tender…" : "Loading…");
       try {
         rows = await api(op, { batch });
         selected.clear();
@@ -395,10 +447,10 @@
         current = op === "history" || op === "batch" ? rows : [];
         info(
           {
-            demo: "11 Aralık 2026 · örnek kayıtlar",
-            live: "Son 24 saat · UTC",
-            history: "Son 300 çağrı",
-            batch: "Çalışma #" + batch,
+            demo: "11 December 2026 · Local examples",
+            live: "Last 24 hours · UTC",
+            history: "Last 300 results",
+            batch: "Run #" + batch,
           }[op],
         );
       } catch (err) {
@@ -424,17 +476,21 @@
         dur = group.filter((x) => x.metrics?.seconds != null),
         sec = dur.reduce((s, x) => s + x.metrics.seconds, 0);
       return [
-        ["Çağrı", n],
-        ["Kabul", good.filter((x) => x.result.cards.length).length],
-        ["Ret", good.filter((x) => !x.result.cards.length).length],
-        ["Kart", cards],
-        ["Hata", n - good.length],
-        ["Tahmini USD", priced.length ? usd(sum) : "—"],
-        ["Çağrı başına", n && priced.length === n ? usd(sum / n) : "—"],
-        ["Kart başına", cards && priced.length === n ? usd(sum / cards) : "—"],
-        ["Toplam süre", dur.length ? sec.toFixed(1) + " sn" : "—"],
-        ["Ort. süre", dur.length ? (sec / dur.length).toFixed(2) + " sn" : "—"],
-        ["Fiyatı eksik", n - priced.length],
+        ["Notices", n],
+        [
+          "API calls",
+          group.reduce((sum, x) => sum + (x.metrics?.calls?.length ?? 1), 0),
+        ],
+        ["Accepted", good.filter((x) => x.result.cards.length).length],
+        ["Rejected", good.filter((x) => !x.result.cards.length).length],
+        ["Cards", cards],
+        ["Errors", n - good.length],
+        ["Estimated USD", priced.length ? usd(sum) : "—"],
+        ["Per notice", n && priced.length === n ? usd(sum / n) : "—"],
+        ["Per card", cards && priced.length === n ? usd(sum / cards) : "—"],
+        ["Total time", dur.length ? sec.toFixed(1) + " s" : "—"],
+        ["Avg time", dur.length ? (sec / dur.length).toFixed(2) + " s" : "—"],
+        ["Missing price", n - priced.length],
       ]
         .map(([k, v]) => "<div>" + k + "<strong>" + v + "</strong></div>")
         .join("");
@@ -446,17 +502,37 @@
             x.batch +
             " · " +
             e(m.model) +
-            "　 Girdi " +
+            "　 Input " +
             (m.input ?? "—") +
-            "　 Önbellek " +
+            "　 Cached " +
             (m.cached ?? "—") +
-            "　 Çıktı " +
+            "　 Output " +
             (m.output ?? "—") +
             "　 " +
             m.seconds +
-            " sn　<b>" +
+            " s　<b>" +
             usd(m.usd) +
-            "</b></small></p>"
+            "</b></small></p>" +
+            (m.calls?.length > 1
+              ? "<details><summary>Model calls</summary>" +
+                m.calls
+                  .map(
+                    (c) =>
+                      e(c.phase) +
+                      " · " +
+                      usd(c.usd) +
+                      " · " +
+                      c.seconds +
+                      " s · Input " +
+                      (c.input ?? "—") +
+                      " / Cached " +
+                      (c.cached ?? "—") +
+                      " / Output " +
+                      (c.output ?? "—"),
+                  )
+                  .join("<br>") +
+                "</details>"
+              : "")
         : "";
     }
     function choose(id, checked) {
@@ -465,36 +541,117 @@
       $("method").value = "manual";
       controls();
     }
-    const money = new Intl.NumberFormat("en-GB", {style:"currency",currency:"GBP",minimumFractionDigits:0,maximumFractionDigits:2});
-    function checkFit(){
-      const cap=Number(val("capacity"))
-      document.querySelectorAll(".fit").forEach(node=>{
-        const {lo,hi,period,kind}=node.dataset
-        let label="Tutar bilinmiyor · teyit gerekli"
-        if(kind!=="unknown"){
-          if(period!==val("horizon")) label="Dönem farklı · teyit gerekli"
+    const money = new Intl.NumberFormat("en-GB", {
+      style: "currency",
+      currency: "GBP",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    });
+    function checkFit() {
+      const cap = Number(val("capacity"));
+      document.querySelectorAll(".fit").forEach((node) => {
+        const { lo, hi, period, confidence } = node.dataset;
+        let label = "No numeric range · check capacity manually";
+        if (lo && hi) {
+          if (period !== val("horizon"))
+            label = "Different periods · check manually";
           else {
-            label=Number(lo)>cap?"Kapasiteyi aşıyor":Number(hi)<=cap?"Kapasite içinde":"Aralık sınırı kesiyor · teyit gerekli"
-            if(kind!=="quoted") label+=" · Tahmini, teyit gerekli"
+            label =
+              Number(lo) > cap
+                ? "Above capacity"
+                : Number(hi) <= cap
+                  ? "Within capacity"
+                  : "Range crosses capacity";
+            if (confidence !== "high") label += " · Verify before matching";
           }
         }
-        node.textContent=cap>0?label:""
-      })
+        node.textContent = cap > 0 ? label : "";
+      });
     }
     function opportunity(card) {
-      const tags = (card.sectors || [card.sector]).map(label => '<span class="industry">'+e(label)+'</span>').join("")
-      const sale=card.sale;
-      const start='<div>Fırsat sunulan sektörler</div>'+tags+'<div class="sale"><small>Potansiyel satış tutarı</small>'
-      if (!sale) return start+"<strong>Eski analiz</strong>Güncel talimatlarla tekrar analiz edin.</div>"
-      const fit='<div class="fit" data-kind="'+e(sale.kind)+'" data-period="'+e(sale.period)+'" data-lo="'+e(sale.min_gbp)+'" data-hi="'+e(sale.max_gbp)+'"></div>'
-      if(sale.kind==="unknown") return start+"<strong>Tahmin edilemiyor</strong>"+e(sale.reason)+fit+"</div>"
-      const range=(lo,hi)=> money.format(lo)+(lo===hi?"":" – "+money.format(hi))
-      const period={one_off:"Tek seferlik",monthly:"Aylık",annual:"Yıllık",contract:"Sözleşme boyunca"}[sale.period]
-      let calculation="İlanda belirtilen alt alım bedeli"
-      if (sale.kind==="estimate") calculation="Model tahmini · "+sale.quantity.toLocaleString("en-GB")+" × ("+range(sale.low,sale.high)+")"
-      if (sale.kind==="scenario") calculation="Varsayımsal senaryo · "+sale.quantity.toLocaleString("en-GB")+" "+e(sale.driver)+" × ("+sale.units_min+"–"+sale.units_max+" "+e(sale.unit)+") × ("+range(sale.low,sale.high)+")"
-      return start+"<strong>"+range(sale.min_gbp,sale.max_gbp)+" · "+period+"</strong>"+
-        calculation+"<br>"+e(sale.reason)+fit+"<details><summary>Tutarın dayanağı</summary>"+e(sale.quote)+"</details></div>"
+      const tags = (card.sectors || [card.sector])
+        .map((label) => '<span class="industry">' + e(label) + "</span>")
+        .join("");
+      const sale = card.sale;
+      const start =
+        "<div>Supplier sectors</div>" +
+        tags +
+        '<div class="sale"><small>Potential sale · GBP</small>';
+      if (!sale?.confidence)
+        return (
+          start +
+          "<strong>Previous analysis</strong>Run again with the current instructions.</div>"
+        );
+      const fit =
+        '<div class="fit" data-confidence="' +
+        e(sale.confidence) +
+        '" data-period="' +
+        e(sale.period) +
+        '" data-lo="' +
+        e(sale.min_gbp ?? "") +
+        '" data-hi="' +
+        e(sale.max_gbp ?? "") +
+        '"></div>';
+      const bands = {
+        Micro: "Under £2,000",
+        Small: "£2,000 to under £10,000",
+        Medium: "£10,000 to under £50,000",
+        Large: "£50,000 to under £250,000",
+        Enterprise: "£250,000 to under £1m",
+        Major: "£1m or more",
+        Unknown: "Insufficient data",
+      };
+      const range =
+        sale.min_gbp != null
+          ? money.format(sale.min_gbp) +
+            (sale.min_gbp === sale.max_gbp
+              ? ""
+              : " – " + money.format(sale.max_gbp))
+          : bands[sale.band] || "Indicative band only";
+      const period =
+        {
+          one_off: "Per order",
+          monthly: "Monthly",
+          annual: "Annual",
+          contract: "Whole contract",
+        }[sale.period] || "Period unknown";
+      const method = {
+        quoted: "Direct pricing",
+        estimate: "Quantity based",
+        scenario: "Operational estimate",
+        commercial: "Commercial estimate",
+        unknown: "Unknown",
+      }[sale.kind];
+      return (
+        start +
+        "<strong>" +
+        e(range) +
+        " · " +
+        period +
+        "</strong><b>" +
+        e(sale.band) +
+        "</b> · " +
+        method +
+        " · Confidence " +
+        e(sale.confidence) +
+        "<p>" +
+        e(sale.reason) +
+        "</p>" +
+        fit +
+        (sale.warnings || []).map((w) => "<em>" + e(w) + "</em>").join(" ") +
+        (sale.quote
+          ? "<details><summary>Pricing evidence</summary>" +
+            e(sale.quote) +
+            "</details>"
+          : "") +
+        "</div>" +
+        (card.capability_evidence
+          ? "<p>Company capability · " + e(card.capability_evidence) + "</p>"
+          : "") +
+        (card.basis === "explicit" && card.outsourcing_evidence
+          ? "<p>External purchase · " + e(card.outsourcing_evidence) + "</p>"
+          : "")
+      );
     }
     function article(x, i, preview = false) {
       let a = x.a,
@@ -506,7 +663,7 @@
             i +
             '].a.id,this.checked)" ' +
             (selected.has(a.id) ? "checked" : "") +
-            "> Seç　</label>"
+            "> Select　</label>"
           : "") +
         metrics(x) +
         "<small>" +
@@ -529,22 +686,41 @@
             .join(", "),
         ) +
         (x.err ? "<p><em>" + e(x.err) + "</em></p>" : "") +
+        (r?.research ? "<p>" + e(r.research) + "</p>" : "") +
+        (r?.sources || [])
+          .filter((u) => /^https:\/\//.test(u))
+          .map(
+            (u) =>
+              '<a rel="noopener noreferrer" target="_blank" href="' +
+              e(u) +
+              '">' +
+              e(u) +
+              "</a><br>",
+          )
+          .join("") +
         (r?.warnings || [])
           .map((w) => "<p><em>" + e(w) + "</em></p>")
           .join("") +
         (r
           ? "<p><b>" +
-            (r.review ? "Teyit gerekli" : r.cards.length ? "Kabul" : "Ret") +
+            (r.review
+              ? "Needs review"
+              : r.cards.length
+                ? "Accepted"
+                : "Rejected") +
             "</b> · " +
-            (r.policy?"":"<b>Eski sektör kuralları · </b>") + e(r.reason) +
+            (r.policy === "english-commercial-v2"
+              ? ""
+              : "<b>Previous rules · </b>") +
+            e(r.reason) +
             "</p>" +
             r.cards
               .map(
                 (c) =>
                   "<aside><small>" +
                   (c.basis === "explicit"
-                    ? "Dış alım belirtilmiş"
-                    : "Hipotez") +
+                    ? "External purchase stated"
+                    : "Hypothesis") +
                   "</small><h3>" +
                   e(c.offer) +
                   "</h3>" +
@@ -556,7 +732,7 @@
                   e(c.rationale) +
                   "</p><i>" +
                   e(c.evidence) +
-                  "</i><p>Belirsizlik · " +
+                  "</i><p>Uncertainty · " +
                   e(c.uncertainty) +
                   "</p></aside>",
               )
@@ -565,18 +741,18 @@
               ? e(x.note)
               : '<div class="line"><input id="n' +
                 i +
-                '" maxlength="1200" placeholder="Düzeltme veya değerlendirme" value="' +
+                '" maxlength="1200" placeholder="Correction or feedback" value="' +
                 e(x.note) +
                 '"><button onclick="save(' +
                 i +
-                ',this)">Notu kaydet</button></div>') +
+                ',this)">Save note</button></div>') +
             "<small>" +
             e(x.version) +
             "</small>"
           : x.err
-            ? "<p>Analiz başarısız</p>"
-            : "<p>Bekliyor</p>") +
-        "<details><summary>Ham API kaydı</summary><pre>" +
+            ? "<p>Analysis failed</p>"
+            : "<p>Pending</p>") +
+        "<details><summary>Raw notice</summary><pre>" +
         e(JSON.stringify(a, null, 2)) +
         "</pre></details>" +
         (preview || source === "history" || source === "batch"
@@ -584,7 +760,7 @@
           : '<button onclick="run(' +
             i +
             ')">' +
-            (r ? "Tekrar analiz et" : "Bu kaydı analiz et") +
+            (r ? "Reanalyse" : "Analyse notice") +
             "</button>") +
         "</article>"
       );
@@ -598,7 +774,7 @@
         rows,
       ];
       $("tabs").innerHTML =
-        ["Kabul", "Ret", "Tümü"]
+        ["Accepted", "Rejected", "All"]
           .map(
             (t, i) =>
               '<button class="' +
@@ -612,12 +788,12 @@
               "</button>",
           )
           .join("") +
-        "<small>Liste · " +
+        "<small>List · " +
         rows.reduce((s, r) => s + (r.result?.cards.length || 0), 0) +
-        " kart</small>";
+        " cards</small>";
       $("items").innerHTML =
         sets[tab].map((x) => article(x, rows.indexOf(x))).join("") ||
-        "<p>Bu görünümde kayıt yok.</p>";
+        "<p>No results in this view.</p>";
       checkFit();
       lock(busy);
     }
@@ -626,7 +802,7 @@
         let note = $("n" + i).value;
         await api("note", { n: rows[i].n, note });
         rows[i].note = note;
-        b.textContent = "Kaydedildi";
+        b.textContent = "Saved";
       } catch (err) {
         alert(err);
       }
@@ -637,7 +813,7 @@
     async function compareRuns() {
       let A = +val("left"),
         B = +val("right");
-      if (!A || !B || A === B) return info("İki farklı çalışma seçin.");
+      if (!A || !B || A === B) return info("Select two different runs.");
       lock(true);
       try {
         const [a, b] = await Promise.all(
@@ -646,7 +822,7 @@
         let pairs = a
           .map((x) => [x, b.find((y) => y.a.id === x.a.id)])
           .filter((p) => p[1]);
-        if (!pairs.length) return info("Ortak kayıt yok.");
+        if (!pairs.length) return info("No common notices.");
         pair = pairs;
         source = "compare";
         $("tabs").innerHTML = "";
@@ -658,15 +834,15 @@
           e(group[0].version) +
           "</b><p>" +
           group.length +
-          " ortak kayıt · " +
+          " shared notices · " +
           group.reduce((s, x) => s + (x.result?.cards.length || 0), 0) +
-          " kart · " +
+          " cards · " +
           (group.every((x) => x.metrics?.usd != null)
             ? usd(group.reduce((s, x) => s + x.metrics.usd, 0))
-            : "Eksik maliyet") +
+            : "Missing cost") +
           " · " +
           group.reduce((s, x) => s + (x.metrics?.seconds || 0), 0).toFixed(2) +
-          " sn</p></div>";
+          " s</p></div>";
         $("items").innerHTML =
           '<div class="cols">' +
           title(
@@ -688,9 +864,9 @@
             .join("");
         checkFit();
         info(
-          "Karşılaştırılan " +
+          "Comparing " +
             pairs.length +
-            " ortak kayıt · A " +
+            " shared notices · A " +
             a.length +
             " / B " +
             b.length,
@@ -714,7 +890,7 @@
           limit < 0 ||
           (val("limit") === "custom" && !limit))
       )
-        return info("Pozitif bir adet girin.");
+        return info("Enter a positive count.");
       let original = +val("left");
       if (repeat && !original) return;
       let pending = !manual && $("pending").checked;
@@ -728,27 +904,32 @@
       try {
         let frozen = repeat ? await api("source", { batch: original }) : null;
         if (repeat) count = frozen.length;
-        if (!count) return info("Uygun kayıt yok.");
+        if (!count) return info("No eligible notices.");
         if (
           !confirm(
             (repeat
-              ? "Kayıtlı çalışma"
+              ? "Saved run"
               : source === "demo"
-                ? "Yerel örnekler"
-                : "Find a Tender · Son 24 saat") +
+                ? "Local examples"
+                : "Find a Tender · Last 24 hours") +
               "\n" +
               count +
-              " ücretli model çağrısı · " +
+              " initial calls" +
+              ($("research").checked
+                ? " + up to " + count + " paid website reviews"
+                : "") +
+              " · " +
               val("model") +
               " · " +
               val("mode") +
               " · " +
               val("skill") +
-              "\nDevam edilsin mi?",
+              "\nContinue?",
           )
         )
           return;
         let { batch } = await api("start", {
+          research: $("research").checked,
           repeat: repeat ? original : null,
           ids: repeat ? [] : rows.map((x) => x.a.id),
           count,
@@ -788,17 +969,20 @@
         $("right").value = batch;
         if (repeat) $("left").value = original;
         info(
-          "Son çalışma #" +
+          "Latest run #" +
             batch +
             " · " +
             current.length +
             " / " +
             count +
-            " çağrı · " +
+            " notices · " +
             (current.at(-1)?.metrics?.halt
-              ? "Durduruldu · " + current.at(-1).err
+              ? "Stopped · " +
+                (current.at(-1).err ||
+                  current.at(-1).result?.research ||
+                  "Connection error")
               : current.filter((x) => x.err).length +
-                " hata · Ayrıntılar Tümü sekmesinde"),
+                " errors · See All for details"),
         );
       } catch (err) {
         info(err);

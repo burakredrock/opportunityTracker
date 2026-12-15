@@ -17,7 +17,18 @@ with tempfile.TemporaryDirectory() as t:
     x = dict(
         offer="Test",
         sectors=[app.ALLOWED["l"]],
-        sale=dict(kind="unknown",reason="Miktar eksik"),
+        sale=dict(
+            kind="unknown",
+            reason="No volume",
+            band="Unknown",
+            low=None,
+            high=None,
+            period=None,
+            quote=None,
+            confidence="unknown",
+        ),
+        capability_evidence=None,
+        outsourcing_evidence=None,
         target="RESTORE PLC",
         supplier_type="Test",
         evidence="physical files",
@@ -38,6 +49,11 @@ with tempfile.TemporaryDirectory() as t:
             json.dumps(
                 dict(
                     status="completed",
+                    usage=dict(
+                        input_tokens=3500,
+                        input_tokens_details=dict(cached_tokens=2000),
+                        output_tokens=450,
+                    ),
                     output=[
                         dict(
                             content=[
@@ -99,45 +115,101 @@ with tempfile.TemporaryDirectory() as t:
     assert len(app.select([a, b, c], "random", 2, [])) == 2
     assert app.select([a, b, c], "diverse", 0, []) == [a, b, c]
     assert app.select([a, a, b], "diverse", 2, []) == [a, b]
-    try:
-        app.validate(
-            r,
-            dict(cards=[x | dict(evidence="NONEXISTENT")], reason="test", review=False),
+    from ai.valuation import valuation, band
+    from ai.research import research, fetch_page
+
+    cfg = app.snapshot()
+    assert len(app.ALLOWED) == 10
+    assert "English" in app.build(r, [], "full")[1]["instructions"]
+    assert cfg["schema"]["properties"]["cards"]["items"]["properties"]["sectors"][
+        "items"
+    ]["enum"] == list(app.ALLOWED.values())
+    assert [band(n) for n in [1999, 2000, 10000, 50000, 250000, 1000000]] == [
+        "Micro",
+        "Small",
+        "Medium",
+        "Large",
+        "Enterprise",
+        "Major",
+    ]
+    commercial = dict(
+        kind="commercial",
+        low=2000,
+        high=6000,
+        period="contract",
+        confidence="high",
+        band="Small",
+        reason="Fabrication and labour reduce the material share",
+        quote=None,
+    )
+    card = x | dict(
+        sale=commercial,
+        evidence="Unmatched excerpt",
+        target="Unmatched name",
+        basis="explicit",
+    )
+    v = dict(reason="Test", review=False, cards=[card])
+    app.validate(r, v)
+    assert len(v["cards"]) == 1 and len(v["warnings"]) == 3
+    assert card["basis"] == "hypothesis" and card["sale"]["confidence"] == "low"
+    assert card["sale"]["max_gbp"] == 6000 and card["sale"]["band"] == "Small"
+    assert valuation(commercial | dict(high=12000), [], r)["band"] == "Small – Medium"
+    assert valuation(commercial | dict(kind="estimate"), [], r)["min_gbp"] == 2000
+    assert valuation(commercial | dict(low=None, high=None), [], r)["band"] == "Small"
+    company = dict(
+        name="RESTORE PLC",
+        roles=["supplier"],
+        details=dict(url="http://www.example.org"),
+    )
+    with patch(
+        "ai.research.fetch_page",
+        side_effect=[
+            ("About us", ["https://www.example.org/services", "https://other.net/"]),
+            ("We do assembly", []),
+        ],
+    ):
+        pages = research({"parties": [company]}, [x])
+        assert len(pages) == 2
+    with patch(
+        "socket.getaddrinfo",
+        return_value=[(None, None, None, None, ("127.0.0.1", 443))],
+    ):
+        try:
+            fetch_page("https://example.org/", "example.org")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError()
+    with patch.dict(os.environ, OPENAI_API_KEY="test"), patch.object(
+        app, "urlopen", fake
+    ), patch.object(app, "research", return_value=pages) as lookup:
+        results.extend(
+            [
+                dict(cards=[x], reason="Draft", review=False),
+                dict(
+                    cards=[
+                        x | dict(capability_evidence="We do assembly", sale=commercial)
+                    ],
+                    reason="Revised",
+                    review=False,
+                ),
+                dict(cards=[], reason="Rejected", review=False),
+            ]
         )
-    except ValueError:
-        pass
-    else:
-        raise AssertionError()
-    mixed=dict(reason="test",review=False,cards=[
-        x|dict(target="Restore plc",evidence='“PHYSICAL   files”'),
-        x|dict(target="Another firm"),x|dict(offer=""),x|dict(evidence="not in source")])
-    app.validate(r,mixed)
-    assert len(mixed["warnings"])==3 and mixed["cards"]==[x]
-    from ai.valuation import valuation
-    sale = dict(kind="estimate", quantity=500, low=2, high=3, period="annual",
-                quote="500 boxes", reason="Adet başına varsayım")
-    notice = r | {"tender": dict(r["tender"], description="physical files in 500 boxes")}
-    card = {k:v for k,v in x.items() if k!="sector"}
-    decision=dict(cards=[card | dict(sectors=[app.ALLOWED["l"],app.ALLOWED["w"],app.ALLOWED["l"],"Enerji altyapısı"],sale=sale)],reason="test",review=False)
-    app.validate(notice,decision)
-    new=decision["cards"][0]
-    assert new["sectors"] == [app.ALLOWED["l"],app.ALLOWED["w"]]
-    assert (new["sale"]["min_gbp"],new["sale"]["max_gbp"])==(1000,1500)
-    for change in [dict(quantity=501),dict(low=None),dict(high=1),dict(period=None),dict(quote="missing")]:
-        assert valuation(sale|change,["500 boxes"],r)["kind"]=="unknown"
-    quoted=sale|dict(kind="quoted",quantity=None,low=4000,high=4000,quote="£4,000")
-    assert valuation(quoted,["£4,000"],r)["max_gbp"]==4000
-    assert valuation(quoted,["£4,000"],{"contracts":[{"value":{"amount":4000,"currency":"GBP"}}]})["kind"]=="unknown"
-    assert valuation(dict(kind="unknown",reason="Eksik"),[],r)["reason"]=="Eksik"
-    enum=app.snapshot()["schema"]["properties"]["cards"]["items"]["properties"]["sectors"]["items"]["enum"]
-    assert len(enum)==10 and set(enum)==set(app.ALLOWED.values())
-    rejected=dict(cards=[x|dict(sectors=["Kültürel miras koruma","Mühendislik hizmetleri"])],reason="test",review=False)
-    app.validate(r,rejected)
-    assert rejected["cards"]==[] and not rejected["review"]
-    scenario=dict(kind="scenario",quantity=2000,driver="m²",unit="m² zemin",units_min=1.05,units_max=1.1,low=8,high=12,period="one_off",reason="fire",quote="2,000 m²")
-    price=valuation(scenario,["2,000 m²"],r)
-    assert (price["min_gbp"],price["max_gbp"])==(16800,26400)
-    for quote in ("£2,000","2,000 months","200 m²"):
-        assert valuation(scenario|dict(quote=quote),[quote],r)["kind"]=="unknown"
-    assert valuation(scenario|dict(units_min=2),["2,000 m²"],r)["kind"]=="unknown"
+        bid = app.start(opt | dict(research=True))
+        reviewed = app.invoke(bid, 0)
+        assert reviewed["result"]["cards"][0]["capability_url"] == pages[1]["url"]
+        assert reviewed["result"]["reason"] == "Revised"
+        assert (
+            len(reviewed["metrics"]["calls"]) == 2
+            and round(reviewed["metrics"]["usd"], 6) == 0.00304
+        )
+        app.invoke(bid, 1)
+        assert lookup.call_count == 1
+        results.append(dict(cards=[x], reason="Keep me", review=False))
+        lookup.return_value = []
+        kept = app.invoke(bid, 2)
+        assert (
+            kept["result"]["reason"] == "Keep me" and len(kept["metrics"]["calls"]) == 1
+        )
     print("OK")
