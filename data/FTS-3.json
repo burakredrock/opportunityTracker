@@ -1,0 +1,566 @@
+[
+        {
+            "ocid": "ocds-h6vhtk-07d103",
+            "buyerID": [],
+            "id": "117814-2026",
+            "tag": [
+                "award",
+                "contract"
+            ],
+            "date": "2026-12-11T16:03:03Z",
+            "initiationType": "tender",
+            "parties": [
+                {
+                    "name": "Lancashire County Council",
+                    "id": "GB-PPON-PBBJ-2179-TNXM",
+                    "identifier": {
+                        "scheme": "GB-PPON",
+                        "id": "PBBJ-2179-TNXM"
+                    },
+                    "address": {
+                        "streetAddress": "PO Box 100, County Hall",
+                        "locality": "Preston",
+                        "postalCode": "PR1 0LD",
+                        "country": "GB",
+                        "countryName": "United Kingdom",
+                        "region": "UKD45"
+                    },
+                    "contactPoint": {
+                        "email": "digitalprocurement@lancashire.gov.uk"
+                    },
+                    "roles": [
+                        "buyer"
+                    ],
+                    "details": {
+                        "url": "https://www.lancashire.gov.uk/",
+                        "classifications": [
+                            {
+                                "scheme": "UK_CA_TYPE",
+                                "id": "publicAuthoritySubCentralGovernment",
+                                "description": "Public authority - sub-central government"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "RESTORE PLC",
+                    "id": "GB-COH-05169780",
+                    "identifier": {
+                        "scheme": "GB-COH",
+                        "id": "05169780"
+                    },
+                    "additionalIdentifiers": [
+                        {
+                            "scheme": "GB-PPON",
+                            "id": "PPRW-9527-JMTM"
+                        }
+                    ],
+                    "address": {
+                        "streetAddress": "8 Beam Reach",
+                        "locality": "Rainham",
+                        "postalCode": "RM13 9YB",
+                        "country": "GB",
+                        "countryName": "United Kingdom",
+                        "region": "UKI52"
+                    },
+                    "contactPoint": {
+                        "email": "bids@restoredigital.co.uk"
+                    },
+                    "roles": [
+                        "supplier"
+                    ],
+                    "details": {
+                        "url": "http://www.restore.co.uk/",
+                        "scale": "large",
+                        "vcse": false,
+                        "publicServiceMissionOrganization": false,
+                        "shelteredWorkshop": false
+                    }
+                }
+            ],
+            "buyer": {
+                "id": "GB-PPON-PBBJ-2179-TNXM",
+                "name": "Lancashire County Council"
+            },
+            "tender": {
+                "id": "JH/ICT/LCC/26/R1242",
+                "legalBasis": {
+                    "id": "2023/54",
+                    "scheme": "UKPGA",
+                    "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+                },
+                "title": "IRMS Burst Capacity Scanning Partner",
+                "description": "IRMS burst capacity scanning partner to work with LCC on adhoc digitisation projects. Including but not limited to, the collection, transport and secure storage of physical files, digitisation of physical files, and return or destruction of physical files.",
+                "status": "complete",
+                "procurementMethod": "selective",
+                "procurementMethodDetails": "Award under framework",
+                "competitive": true,
+                "lots": [
+                    {
+                        "id": "1",
+                        "status": "complete",
+                        "description": null
+                    }
+                ]
+            },
+            "awards": [
+                {
+                    "id": "1",
+                    "status": "pending",
+                    "date": "2026-12-11T00:00:00Z",
+                    "value": {
+                        "amountGross": 1000000,
+                        "currency": "GBP"
+                    },
+                    "mainProcurementCategory": "services",
+                    "aboveThreshold": true,
+                    "suppliers": [
+                        {
+                            "id": "GB-COH-05169780",
+                            "name": "RESTORE PLC"
+                        }
+                    ],
+                    "items": [
+                        {
+                            "id": "1",
+                            "additionalClassifications": [
+                                {
+                                    "scheme": "CPV",
+                                    "id": "79999100",
+                                    "description": "Scanning services"
+                                }
+                            ],
+                            "deliveryAddresses": [
+                                {
+                                    "region": "UKD4",
+                                    "country": "GB",
+                                    "countryName": "United Kingdom"
+                                }
+                            ],
+                            "relatedLot": "1"
+                        }
+                    ],
+                    "standstillPeriod": {
+                        "endDate": "2026-12-22T23:59:59Z"
+                    },
+                    "contractPeriod": {
+                        "startDate": "2027-01-11T00:00:00Z",
+                        "endDate": "2029-01-10T23:59:59Z",
+                        "maxExtentDate": "2030-01-10T23:59:59Z"
+                    },
+                    "hasRenewal": true,
+                    "renewal": {
+                        "description": "1 x 12 month extension available should there be a requirement for further digitisation projects."
+                    },
+                    "relatedLots": [
+                        "1"
+                    ],
+                    "documents": [
+                        {
+                            "id": "117814-2026",
+                            "documentType": "awardNotice",
+                            "noticeType": "UK6",
+                            "description": "Contract award notice on Find a Tender",
+                            "url": "https://www.find-tender.service.gov.uk/Notice/117814-2026",
+                            "datePublished": "2026-12-11T16:03:03Z",
+                            "format": "text/html"
+                        }
+                    ],
+                    "milestones": [
+                        {
+                            "id": "1",
+                            "type": "futureSignatureDate",
+                            "dueDate": "2027-01-08T23:59:59Z",
+                            "status": "scheduled"
+                        }
+                    ]
+                }
+            ],
+            "relatedProcesses": [
+                {
+                    "id": "framework",
+                    "relationship": [
+                        "framework"
+                    ],
+                    "scheme": "ocid",
+                    "identifier": "ocds-h6vhtk-0503c8",
+                    "relatedLots": [
+                        "1"
+                    ],
+                    "uri": "https://www.find-tender.service.gov.uk/api/1.0/ocdsReleasePackages/ocds-h6vhtk-0503c8"
+                }
+            ],
+            "language": "en"
+        },
+        {
+            "ocid": "ocds-h6vhtk-07d0f8",
+            "buyerID": [],
+            "id": "117792-2026",
+            "tag": [
+                "award",
+                "contract"
+            ],
+            "date": "2026-12-11T15:44:37Z",
+            "initiationType": "tender",
+            "parties": [
+                {
+                    "name": "UK Research and Innovation",
+                    "id": "GB-PPON-PDQJ-7126-JDHG",
+                    "identifier": {
+                        "scheme": "GB-PPON",
+                        "id": "PDQJ-7126-JDHG"
+                    },
+                    "address": {
+                        "streetAddress": "Polaris House, North Star Avenue",
+                        "locality": "Swindon",
+                        "postalCode": "SN2 1FL",
+                        "country": "GB",
+                        "countryName": "United Kingdom",
+                        "region": "UKK14"
+                    },
+                    "contactPoint": {
+                        "email": "commercial@ukri.org"
+                    },
+                    "roles": [
+                        "buyer"
+                    ],
+                    "details": {
+                        "classifications": [
+                            {
+                                "scheme": "UK_CA_TYPE",
+                                "id": "publicAuthorityCentralGovernment",
+                                "description": "Public authority - central government"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "UK Shared Business Services Ltd",
+                    "id": "GB-PPON-PMPN-7535-GNTG",
+                    "identifier": {
+                        "scheme": "GB-PPON",
+                        "id": "PMPN-7535-GNTG"
+                    },
+                    "address": {
+                        "streetAddress": "Polaris House, North Star Avenue",
+                        "locality": "Swindon",
+                        "postalCode": "SN2 1FF",
+                        "country": "GB",
+                        "countryName": "United Kingdom",
+                        "region": "UKK14"
+                    },
+                    "contactPoint": {
+                        "email": "ddatprocurement@uksbs.co.uk"
+                    },
+                    "roles": [
+                        "procuringEntity",
+                        "processContactPoint"
+                    ],
+                    "roleDetails": "Shared Service Provider"
+                },
+                {
+                    "name": "LENOVO GLOBAL TECHNOLOGY UK LIMITED",
+                    "id": "GB-COH-10219781",
+                    "identifier": {
+                        "scheme": "GB-COH",
+                        "id": "10219781"
+                    },
+                    "additionalIdentifiers": [
+                        {
+                            "scheme": "GB-PPON",
+                            "id": "PHBP-2269-WWVV"
+                        }
+                    ],
+                    "address": {
+                        "streetAddress": "Third Floor, 25 Templer Avenue",
+                        "locality": "Farnborough",
+                        "postalCode": "GU14 6FE",
+                        "country": "GB",
+                        "countryName": "United Kingdom",
+                        "region": "UKJ37"
+                    },
+                    "contactPoint": {
+                        "email": "sssna@lenovo.com"
+                    },
+                    "roles": [
+                        "supplier"
+                    ],
+                    "details": {
+                        "url": "http://www.lenovo.com/uk",
+                        "scale": "large",
+                        "vcse": false
+                    }
+                }
+            ],
+            "buyer": {
+                "id": "GB-PPON-PDQJ-7126-JDHG",
+                "name": "UK Research and Innovation"
+            },
+            "tender": {
+                "id": "DDaT26577",
+                "legalBasis": {
+                    "id": "2023/54",
+                    "scheme": "UKPGA",
+                    "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+                },
+                "title": "ICT Support - Media Tape Library Disposal Service",
+                "description": "****THIS IS A CONTRACT DETAILS NOTICE, NOT A CALL FOR COMPETITION****\nThis Procurement is being concluded following a limited competition procurement exercise.\nBrief Description of Requirement.\nUKRI had the requirement for the provision of a secure media tape library disposal service.",
+                "status": "complete",
+                "procurementMethod": "limited",
+                "procurementMethodDetails": "Below threshold - limited competition",
+                "lots": [
+                    {
+                        "id": "1",
+                        "status": "complete",
+                        "description": null
+                    }
+                ]
+            },
+            "awards": [
+                {
+                    "id": "1",
+                    "status": "active",
+                    "mainProcurementCategory": "services",
+                    "suppliers": [
+                        {
+                            "id": "GB-COH-10219781",
+                            "name": "LENOVO GLOBAL TECHNOLOGY UK LIMITED"
+                        }
+                    ],
+                    "items": [
+                        {
+                            "id": "1",
+                            "additionalClassifications": [
+                                {
+                                    "scheme": "CPV",
+                                    "id": "72500000",
+                                    "description": "Computer-related services"
+                                }
+                            ],
+                            "deliveryAddresses": [
+                                {
+                                    "region": "UK",
+                                    "country": "GB",
+                                    "countryName": "United Kingdom"
+                                }
+                            ],
+                            "relatedLot": "1"
+                        }
+                    ],
+                    "relatedLots": [
+                        "1"
+                    ]
+                }
+            ],
+            "contracts": [
+                {
+                    "id": "1",
+                    "awardID": "1",
+                    "status": "active",
+                    "period": {
+                        "startDate": "2027-01-29T00:00:00Z",
+                        "endDate": "2027-02-26T23:59:59Z"
+                    },
+                    "value": {
+                        "amountGross": 25757.76,
+                        "amount": 21464.80,
+                        "currency": "GBP"
+                    },
+                    "aboveThreshold": false,
+                    "dateSigned": "2026-12-07T00:00:00Z",
+                    "statusDetails": null,
+                    "documents": [
+                        {
+                            "id": "117792-2026",
+                            "documentType": "contractNotice",
+                            "noticeType": "UK7",
+                            "description": "Contract details notice on Find a Tender",
+                            "url": "https://www.find-tender.service.gov.uk/Notice/117792-2026",
+                            "datePublished": "2026-12-11T15:44:37Z",
+                            "format": "text/html"
+                        }
+                    ]
+                }
+            ],
+            "language": "en"
+        },
+        {
+            "buyerID": [],
+            "id": "117785-2026",
+            "tag": [
+                "award",
+                "contract"
+            ],
+            "date": "2026-12-11T15:41:53Z",
+            "initiationType": "tender",
+            "ocid": "ocds-h6vhtk-079172",
+            "parties": [
+                {
+                    "name": "Hartlepool Borough Council",
+                    "id": "GB-PPON-PTCQ-5564-CHJP",
+                    "identifier": {
+                        "scheme": "GB-PPON",
+                        "id": "PTCQ-5564-CHJP"
+                    },
+                    "address": {
+                        "streetAddress": "Civic Centre, Victoria Road",
+                        "locality": "Hartlepool",
+                        "postalCode": "TS24 8AY",
+                        "country": "GB",
+                        "countryName": "United Kingdom",
+                        "region": "UKC11"
+                    },
+                    "contactPoint": {
+                        "email": "procurement@hartlepool.gov.uk"
+                    },
+                    "roles": [
+                        "buyer"
+                    ],
+                    "details": {
+                        "classifications": [
+                            {
+                                "scheme": "UK_CA_TYPE",
+                                "id": "publicAuthoritySubCentralGovernment",
+                                "description": "Public authority - sub-central government"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "MALMIN ORTHODONTIC GROUP LTD",
+                    "id": "GB-COH-11390981",
+                    "identifier": {
+                        "scheme": "GB-COH",
+                        "id": "11390981"
+                    },
+                    "additionalIdentifiers": [
+                        {
+                            "scheme": "GB-PPON",
+                            "id": "PJQT-4317-TYNW"
+                        }
+                    ],
+                    "address": {
+                        "streetAddress": "47 Farringdon Road Malmin Dental Building",
+                        "locality": "London",
+                        "postalCode": "EC1M 3JP",
+                        "country": "GB",
+                        "countryName": "United Kingdom",
+                        "region": "UKI31"
+                    },
+                    "contactPoint": {
+                        "email": "accounts@malmin.co.uk"
+                    },
+                    "roles": [
+                        "supplier"
+                    ],
+                    "details": {
+                        "url": "http://www.dentalink.co.uk",
+                        "scale": "sme",
+                        "vcse": false
+                    }
+                }
+            ],
+            "buyer": {
+                "id": "GB-PPON-PTCQ-5564-CHJP",
+                "name": "Hartlepool Borough Council"
+            },
+            "tender": {
+                "id": "OPEN-CR-27102026141309033",
+                "legalBasis": {
+                    "id": "2023/54",
+                    "scheme": "UKPGA",
+                    "uri": "https://www.legislation.gov.uk/ukpga/2023/54/contents"
+                },
+                "title": "Fluoride Varnish Programme in Hartlepool Schools",
+                "description": "Hartlepool Borough Council are seeking to commission a Dental provider to pilot and lead the development, implementation and delivery of a targeted Fluoride Varnish Programme in Hartlepool Schools that provides appropriate, evidence-based support for children.",
+                "status": "complete",
+                "procurementMethod": "open",
+                "procurementMethodDetails": "Below threshold - open competition",
+                "lots": [
+                    {
+                        "id": "1",
+                        "status": "complete",
+                        "description": null
+                    }
+                ]
+            },
+            "awards": [
+                {
+                    "id": "1",
+                    "status": "active",
+                    "mainProcurementCategory": "services",
+                    "suppliers": [
+                        {
+                            "id": "GB-COH-11390981",
+                            "name": "MALMIN ORTHODONTIC GROUP LTD"
+                        }
+                    ],
+                    "items": [
+                        {
+                            "id": "1",
+                            "additionalClassifications": [
+                                {
+                                    "scheme": "CPV",
+                                    "id": "33711700",
+                                    "description": "Articles and preparations for oral or dental hygiene"
+                                },
+                                {
+                                    "scheme": "CPV",
+                                    "id": "80410000",
+                                    "description": "Various school services"
+                                },
+                                {
+                                    "scheme": "CPV",
+                                    "id": "85100000",
+                                    "description": "Health services"
+                                }
+                            ],
+                            "deliveryAddresses": [
+                                {
+                                    "region": "UKC11",
+                                    "country": "GB",
+                                    "countryName": "United Kingdom"
+                                }
+                            ],
+                            "relatedLot": "1"
+                        }
+                    ],
+                    "relatedLots": [
+                        "1"
+                    ]
+                }
+            ],
+            "contracts": [
+                {
+                    "id": "1",
+                    "awardID": "1",
+                    "title": "Fluoride Varnish Programme in Hartlepool Schools",
+                    "status": "active",
+                    "period": {
+                        "startDate": "2027-01-04T00:00:00Z",
+                        "endDate": "2028-12-31T23:59:59Z"
+                    },
+                    "value": {
+                        "amountGross": 53642.40,
+                        "amount": 44702,
+                        "currency": "GBP"
+                    },
+                    "aboveThreshold": false,
+                    "dateSigned": "2026-11-25T00:00:00Z",
+                    "statusDetails": null,
+                    "documents": [
+                        {
+                            "id": "117785-2026",
+                            "documentType": "contractNotice",
+                            "noticeType": "UK7",
+                            "description": "Contract details notice on Find a Tender",
+                            "url": "https://www.find-tender.service.gov.uk/Notice/117785-2026",
+                            "datePublished": "2026-12-11T15:41:53Z",
+                            "format": "text/html"
+                        }
+                    ]
+                }
+            ],
+            "language": "en"
+        }
+]

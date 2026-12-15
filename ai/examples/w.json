@@ -1,0 +1,62 @@
+[
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "006142-2026",
+    "title": "Collection, treatment and recycling of Mixed Wood",
+    "hypothesis": "Ahşap geri dönüşüm tesisi kapasitesi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "021946-2026",
+    "title": "Gas and Aerosol Recycling and Processing Services",
+    "hypothesis": "Aerosol atığı kabul eden işleme tesisi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "037183-2026",
+    "title": "UKRI-5294 Integrated Waste Management & Recycling BGS",
+    "hypothesis": "Atık ayrıştırma konteynerleri"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "057624-2026",
+    "title": "Disposal of Residual Waste - Hanford Shutdown",
+    "hypothesis": "Kalan atık için kabul kapasitesi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "084531-2026",
+    "title": "Healthcare Waste Collection, Treatment and Disposal Services",
+    "hypothesis": "Klinik atık toplama kapları"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Geri dönüşüm anketi → atık taşıma"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Sıfır atık strateji raporu → konteyner"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Arşiv iadesi zorunlu → imha hizmeti"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Atık türü ve kabul kriteri ne?"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Bertaraf tesisi önceden belirlenmiş mi?"
+  }
+]

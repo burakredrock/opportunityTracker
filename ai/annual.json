@@ -1,0 +1,110 @@
+[
+  {
+    "code": "b",
+    "name": "İnşaat, tadilat ve altyapı",
+    "processes": 1245,
+    "groups": 1231
+  },
+  {
+    "code": "e",
+    "name": "Elektrik, aydınlatma ve güvenlik sistemleri",
+    "processes": 611,
+    "groups": 606
+  },
+  {
+    "code": "h",
+    "name": "Isıtma, soğutma ve sıhhi tesisat",
+    "processes": 455,
+    "groups": 452
+  },
+  {
+    "code": "c",
+    "name": "Temizlik ve hijyen",
+    "processes": 329,
+    "groups": 329
+  },
+  {
+    "code": "w",
+    "name": "Atık ve geri dönüşüm",
+    "processes": 304,
+    "groups": 304
+  },
+  {
+    "code": "k",
+    "name": "Makine, asansör ve teknik ekipman",
+    "processes": 259,
+    "groups": 257
+  },
+  {
+    "code": "l",
+    "name": "Yük nakliyesi, dağıtım ve depolama",
+    "processes": 202,
+    "groups": 201
+  },
+  {
+    "code": "g",
+    "name": "Gıda, içecek ve mutfak sarfı",
+    "processes": 196,
+    "groups": 195
+  },
+  {
+    "code": "z",
+    "name": "Peyzaj ve bahçecilik",
+    "processes": 196,
+    "groups": 195
+  },
+  {
+    "code": "f",
+    "name": "Mobilya, tekstil ve oyun ekipmanı",
+    "processes": 186,
+    "groups": 185
+  },
+  {
+    "code": "r",
+    "name": "Baskı, tabela ve etkinlik",
+    "processes": 141,
+    "groups": 141
+  },
+  {
+    "code": "d",
+    "name": "Bilişim, ağ ve görüntü sistemleri",
+    "processes": 79,
+    "groups": 79
+  },
+  {
+    "code": "v",
+    "name": "Araç parçaları ve donanımı",
+    "processes": 52,
+    "groups": 50
+  },
+  {
+    "code": "m",
+    "name": "Tıbbi ve laboratuvar malzemeleri",
+    "processes": 38,
+    "groups": 38
+  },
+  {
+    "code": "t",
+    "name": "Haşere kontrolü",
+    "processes": 27,
+    "groups": 27
+  },
+  {
+    "code": "a",
+    "name": "Cenaze hizmetleri",
+    "processes": 8,
+    "groups": 8
+  },
+  {
+    "code": "n",
+    "name": "Hayvan bakım malzemeleri",
+    "processes": 6,
+    "groups": 6
+  },
+  {
+    "code": "p",
+    "name": "Personel ve mesleki eğitim",
+    "processes": 279,
+    "groups": 5
+  }
+]

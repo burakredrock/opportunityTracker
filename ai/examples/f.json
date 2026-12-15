@@ -1,0 +1,62 @@
+[
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "082277-2025",
+    "title": "Malvern Theatres Auditorium Seat Procurement",
+    "hypothesis": "Oditoryum koltuğu bileşenleri"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "085545-2025",
+    "title": "MBC - Play area surfacing repairs at various sites in Maidstone, Kent",
+    "hypothesis": "Oyun alanı güvenlik kaplaması"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "007052-2026",
+    "title": "Main 3G pitch and shock pad replacement at Ebbw Vale Sports Centre",
+    "hypothesis": "Sentetik saha halısı ve şok pedi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "052804-2026",
+    "title": "RHUL-26017 Supply, Delivery and Installation of Furniture at Pinewood Studios",
+    "hypothesis": "Stüdyo mobilyası bileşenleri"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "064512-2026",
+    "title": "HDC South Holmes Play Area Renewal",
+    "hypothesis": "Oyun alanı ekipmanları"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Sadece oyun alanı denetimi → salıncak"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Ofis kira uzatması → masa"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Koltuk rezervasyon uygulaması → koltuk"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Mobilya yeniden mi kullanılacak?"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Oyun alanı yenilemesi sadece boya mı?"
+  }
+]

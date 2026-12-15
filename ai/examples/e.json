@@ -1,0 +1,62 @@
+[
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "021030-2026",
+    "title": "Fire Alarm Upgrades to 14 Supported & Sheltered Housing Schemes",
+    "hypothesis": "Uyumlu yangın algılama bileşenleri"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "034813-2026",
+    "title": "Award of MTCBC Maintenance and Repair of CCTV 2026",
+    "hypothesis": "Arızalı kameralar için yedek parçalar"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "056789-2026",
+    "title": "Lunts Heath Primary School Electrical Works",
+    "hypothesis": "Elektrik tesisatı kabloları"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "063689-2026",
+    "title": "Electric Vehicle Charge Points and Ancillary Services",
+    "hypothesis": "Şarj noktası donanımı"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "073104-2026",
+    "title": "Supply, Installations and Maintenance of CCTV at Oxfordshire County Council's HWRCs",
+    "hypothesis": "CCTV kameraları"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Bulut tabanlı kamera lisansı yenileme → kamera"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Sadece enerji faturası denetimi → kablo"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Kullanıcı eğitimi → yeni yangın paneli"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Bakım fiyatına yedek parça dahil mi?"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Panolar işveren tarafından mı verilecek?"
+  }
+]

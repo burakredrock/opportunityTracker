@@ -1,0 +1,64 @@
+{
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string"
+    },
+    "review": {
+      "type": "boolean"
+    },
+    "cards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "sector": {
+            "type": "string"
+          },
+          "offer": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "supplier_type": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "uncertainty": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "hypothesis",
+              "explicit"
+            ]
+          }
+        },
+        "required": [
+          "sector",
+          "offer",
+          "target",
+          "supplier_type",
+          "evidence",
+          "rationale",
+          "uncertainty",
+          "basis"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "reason",
+    "review",
+    "cards"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "003812-2026",
+    "title": "Installation of insulated rendered panelling",
+    "hypothesis": "Yalıtımlı cephe paneli"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "071217-2026",
+    "title": "Repairs to the Northern Boundary Wall at the Trinity Arts Centre",
+    "hypothesis": "Duvar onarım harcı"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "085445-2026",
+    "title": "Flooring Works to Low to Mid Rise Communal Areas",
+    "hypothesis": "Kaymaz zemin kaplaması"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "061083-2026",
+    "title": "Kingsley Primary School Toilet refurbishments",
+    "hypothesis": "Islak hacim kaplama malzemesi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "042779-2026",
+    "title": "Cullompton Town Centre Relief Road",
+    "hypothesis": "Yol temel agregası"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Yalnızca bina değerlemesi → beton"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Bitmiş binanın kiralanması → çatı imalatı"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Malzemenin tamamını idare sağlıyor → aynı malzeme"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Tadilat opsiyonu kullanılacak mı?"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Belirli bir iş emri var mı?"
+  }
+]

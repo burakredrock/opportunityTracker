@@ -1,0 +1,89 @@
+from playwright.sync_api import sync_playwright
+import app, json, tempfile, threading, os
+from io import BytesIO
+
+
+def mock(req, timeout):
+    body = json.loads(req.data)
+    result = dict(cards=[], reason="test", review=True)
+    if body["model"] == "gpt-4.1-mini":
+        notice = json.loads(body["input"])["notice"]
+        result = dict(
+            reason="test",
+            review=False,
+            cards=[
+                dict(
+                    evidence=notice["tender"]["title"],
+                    target=notice["awards"][0]["suppliers"][0]["name"],
+                    sector="Sector",
+                    offer="Test",
+                    rationale="test",
+                    supplier_type="test",
+                    basis="hypothesis",
+                    uncertainty="test",
+                )
+            ],
+        )
+    return BytesIO(
+        json.dumps(
+            dict(
+                status="completed",
+                usage=dict(
+                    input_tokens=3500,
+                    input_tokens_details=dict(cached_tokens=2000),
+                    output_tokens=450,
+                ),
+                output=[
+                    dict(content=[dict(type="output_text", text=json.dumps(result))])
+                ],
+            )
+        ).encode()
+    )
+
+
+os.environ["OPENAI_API_KEY"] = "fake"
+app.urlopen = mock
+with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
+    app.DB = d + "/history.db"
+    app.init()
+    server = app.ThreadingHTTPServer(("127.0.0.1", 8741), app.Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    b = p.chromium.launch(
+        executable_path=os.getenv("CHROMIUM_PATH"),
+        args=["--no-sandbox", "--disable-gpu"],
+    )
+    t = b.new_page()
+    t.set_default_timeout(5000)
+    t.on("pageerror", lambda e: print(e))
+    t.on("dialog", lambda d: d.accept())
+    t.goto("http://127.0.0.1:8741")
+    t.locator("article").first.wait_for()
+    t.select_option("#limit", "custom")
+    t.fill("#custom", "2")
+    t.click("#go")
+    t.wait_for_selector("#right option", state="attached")
+    t.wait_for_function(
+        "document.getElementById('info').innerText.includes('2 / 2 çağrı')"
+    )
+    assert "$0.00304" in t.inner_text("#stats")
+    t.fill("#n0", "good")
+    t.locator("article button").first.click()
+    t.select_option("#model", "gpt-4.1")
+    t.select_option("#mode", "full")
+    t.click("#compare summary")
+    t.get_by_text("A’yı tekrarla").click()
+    t.wait_for_function(
+        "document.getElementById('info').innerText.includes('#2 · 2 / 2 çağrı')"
+    )
+    t.get_by_text("A ve B’yi karşılaştır").click()
+    t.wait_for_selector(".cols")
+    assert len(t.query_selector_all("article")) == 4
+    t.get_by_text("3 örnek").click()
+    t.wait_for_selector("article input[type=checkbox]")
+    t.locator("article input[type=checkbox]").last.check()
+    t.click("#go")
+    t.wait_for_function(
+        "document.getElementById('info').innerText.includes('#3 · 1 / 1 çağrı')"
+    )
+    print(t.inner_text("#stats"))
+    print("browser OK")

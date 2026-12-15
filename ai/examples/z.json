@@ -1,0 +1,62 @@
+[
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "005444-2026",
+    "title": "Tree Supply and Tree Planting Services – Wandsworth and Richmond",
+    "hypothesis": "Fidan ve dikim desteği"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "027836-2026",
+    "title": "Ash Dieback Management in Leeds April 2026 - March 2030",
+    "hypothesis": "Ağaç işleri için uzman saha ekibi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "050163-2026",
+    "title": "Term Service Contract to Supply and Install Fencing",
+    "hypothesis": "Ahşap ve metal çit elemanları"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "068405-2026",
+    "title": "Tree Surgery & Invasive Species Services",
+    "hypothesis": "İstilacı tür kontrolünde saha hizmeti"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "082711-2025",
+    "title": "LDC & EBC - Grounds Maintenance Services",
+    "hypothesis": "Peyzaj bakım sarfları"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Ağaç masa başı envanter analizi → fidan"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Park otopark tahsilatı → çim"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Sadece fotoğraflama → budama"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Yeniden dikim kapsamda mı?"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Mevsimsel ek ekip gerekli mi?"
+  }
+]

@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Contract Hunter</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2f5f6;
+      color: #152e3a;
+      font: 15px/1.55 system-ui;
+    }
+    main {
+      width: min(1040px, 94%);
+      margin: 36px auto;
+    }
+    header,
+    nav,
+    .line {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    header {
+      justify-content: space-between;
+    }
+    small,
+    summary,
+    a {
+      color: #14695f;
+    }
+    h1 {
+      letter-spacing: -1px;
+      margin: 0;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      border: 1px solid #cad6da;
+      background: white;
+      border-radius: 8px;
+      padding: 9px 13px;
+      color: inherit;
+    }
+    button,
+    summary {
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #118570;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+    .on,
+    #go {
+      color: white;
+      background: #153642;
+    }
+    #go {
+      background: #087965;
+    }
+    section {
+      margin: 22px 0;
+    }
+    article {
+      background: white;
+      border: 1px solid #dce4e7;
+      border-radius: 14px;
+      padding: 22px;
+      margin: 15px 0;
+      overflow-wrap: anywhere;
+    }
+    h3 {
+      margin: 6px 0;
+    }
+    aside {
+      border-left: 3px solid #209680;
+      background: #f1faf7;
+      padding: 14px;
+      margin: 14px 0;
+    }
+    pre {
+      white-space: pre-wrap;
+      max-height: 350px;
+      overflow: auto;
+    }
+    input {
+      flex: 1;
+      min-width: 150px;
+    }
+    details {
+      margin: 12px 0;
+    }
+    #info {
+      color: #55666f;
+    }
+    em {
+      color: #a14325;
+    }
+    .panel {
+      background: white;
+      border-radius: 14px;
+      padding: 18px;
+      border: 1px solid #dce4e7;
+      margin: 15px 0;
+    }
+    #stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+      gap: 8px;
+      margin: 15px 0;
+    }
+    #stats div {
+      background: #e2ecec;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+    #stats strong {
+      display: block;
+      font-size: 17px;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+      gap: 12px;
+    }
+    select,
+    input {
+      max-width: 100%;
+      min-width: 0;
+    }
+    label {
+      font-size: 13px;
+      color: #415562;
+    }
+    label select {
+      display: block;
+    }
+    input[type="checkbox"] {
+      accent-color: #087965;
+    }
+    .line {
+      align-items: end;
+    }
+    button {
+      font-size: 14px;
+    }
+    #info {
+      display: block;
+      margin: 12px 0;
+    }
+    details.panel > summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #stop {
+      color: #ac3824;
+    }
+    #stats small {
+      display: block;
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <small>UK PROCUREMENT　 /　 V0.2</small>
+        <h1>Contract Hunter</h1>
+      </div>
+      <div class="line">
+        <button onclick="load('demo')">3 örnek</button
+        ><button onclick="load('live')">Son 24 saati çek</button
+        ><button onclick="load('history')">Geçmiş</button>
+      </div>
+    </header>
+    <div class="panel">
+      <div class="line">
+        <label
+          >Seçim<select id="method" onchange="controls()">
+            <option value="latest">En yeni</option>
+            <option value="random">Rastgele</option>
+            <option value="diverse">Farklı CPV grupları</option>
+            <option value="manual">Elle seç</option>
+          </select></label
+        >
+        <label
+          >Adet<select id="limit" onchange="controls()">
+            <option>10</option>
+            <option>20</option>
+            <option>50</option>
+            <option>100</option>
+            <option value="0">Tümü</option>
+            <option value="custom">Özel</option>
+          </select></label
+        >
+        <input
+          aria-label="Özel adet"
+          type="number"
+          style="max-width: 85px"
+          id="custom"
+          min="1"
+          value="15"
+          hidden
+        />
+        <label>Model<select id="model"></select></label>
+        <label
+          >Örnekler<select id="mode">
+            <option value="compact">Kısa · 30</option>
+            <option value="full">Tam · 100</option>
+          </select></label
+        >
+        <label>Talimat sürümü<select id="skill"></select></label>
+      </div>
+      <p>
+        <label
+          ><input id="pending" type="checkbox" checked onchange="controls()" />
+          Sadece bekleyenler</label
+        >
+      </p>
+      <button id="go" onclick="run()">Analiz et</button>
+      <button id="stop" hidden onclick="stopped = true">
+        Bu çağrıdan sonra dur
+      </button>
+      <span id="info" role="status"></span>
+    </div>
+    <details class="panel" id="compare">
+      <summary>Kaydedilen çalışmaları tekrarla veya karşılaştır</summary>
+      <p>
+        Tekrar çalıştırma, A grubunun aynı kayıtlarını ilk tarih ve notlarla,
+        yukarıdaki model ve talimatlarla işler.
+      </p>
+      <div class="line">
+        <label>A çalışması<select id="left"></select></label
+        ><button onclick="openBatch()">A’yı aç</button
+        ><button onclick="run(null, true)">A’yı tekrarla</button>
+      </div>
+      <br />
+      <div class="line">
+        <label>B çalışması<select id="right"></select></label
+        ><button onclick="compareRuns()">A ve B’yi karşılaştır</button>
+      </div>
+    </details>
+    <div id="stats"></div>
+    <nav id="tabs"></nav>
+    <div id="items"></div>
+  </main>
+  <script>
+    let rows = [],
+      tab = 2,
+      busy = false,
+      source = "demo",
+      stopped = false,
+      selected = new Set(),
+      current = [],
+      pair = null;
+    const $ = (id) => document.getElementById(id),
+      e = (x) =>
+        String(x ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+    async function api(op, d = {}) {
+      let a = await (
+        await fetch("/", {
+          method: "POST",
+          headers: { "X-Local": "__TOKEN__" },
+          body: JSON.stringify({ op, ...d }),
+        })
+      ).json();
+      if (a.error) throw Error(a.error);
+      return a;
+    }
+    const val = (id) => $(id).value,
+      info = (s) => ($("info").textContent = s);
+    const usd = (n) =>
+      n == null ? "—" : "$" + n.toFixed(7).replace(/0{1,2}$/, "");
+    const opt = (id, name) =>
+      '<option value="' + e(id) + '">' + e(name) + "</option>";
+    async function refresh() {
+      const c = await api("settings"),
+        prev = val("model"),
+        skill = val("skill");
+      $("model").innerHTML = c.models.map((m) => opt(m, m)).join("");
+      $("model").value = prev || c.default;
+      $("skill").innerHTML = c.skills
+        .map((m) => opt(m, m + (m === c.current ? " · güncel" : "")))
+        .join("");
+      $("skill").value = skill || c.current;
+      for (let key of ["left", "right"])
+        $("" + key).innerHTML = c.batches
+          .map((b) =>
+            opt(
+              b.id,
+              "#" +
+                b.id +
+                " · " +
+                b.model +
+                " · " +
+                b.mode +
+                " · " +
+                b.skill.slice(0, 6) +
+                " · " +
+                b.created.slice(0, 16),
+            ),
+          )
+          .join("");
+      if (c.batches.length > 1) $("left").selectedIndex = 1;
+    }
+    function controls() {
+      const manual = val("method") === "manual";
+      $("limit").disabled = busy || manual;
+      $("custom").hidden = manual || val("limit") !== "custom";
+      $("pending").disabled = busy || manual;
+      $("go").disabled =
+        busy ||
+        !["live", "demo"].includes(source) ||
+        !(manual ? selected.size : rows.length);
+      $("go").textContent = manual
+        ? "Seçilenleri analiz et (" + selected.size + ")"
+        : "Analiz et";
+    }
+    function lock(b) {
+      busy = b;
+      document
+        .querySelectorAll("button,select,input")
+        .forEach((x) => (x.disabled = b));
+      $("stop").disabled = false;
+      controls();
+    }
+    async function load(op, batch) {
+      if (busy) return;
+      lock(true);
+      info("Yükleniyor…");
+      try {
+        rows = await api(op, { batch });
+        selected.clear();
+        tab = 2;
+        source = op;
+        pair = null;
+        current = op === "history" || op === "batch" ? rows : [];
+        info(
+          {
+            demo: "11 Aralık 2026 · örnek kayıtlar",
+            live: "Son 24 saat · UTC",
+            history: "Son 300 çağrı",
+            batch: "Çalışma #" + batch,
+          }[op],
+        );
+      } catch (err) {
+        info(err);
+      } finally {
+        lock(false);
+        draw();
+      }
+    }
+    function stats(group) {
+      let n = group.length,
+        good = group.filter((x) => x.result),
+        cards = good.reduce((s, x) => s + x.result.cards.length, 0),
+        priced = group.filter((x) => x.metrics?.usd != null),
+        sum = priced.reduce((s, x) => s + x.metrics.usd, 0),
+        dur = group.filter((x) => x.metrics?.seconds != null),
+        sec = dur.reduce((s, x) => s + x.metrics.seconds, 0);
+      return [
+        ["Çağrı", n],
+        ["Kabul", good.filter((x) => x.result.cards.length).length],
+        ["Ret", good.filter((x) => !x.result.cards.length).length],
+        ["Kart", cards],
+        ["Hata", n - good.length],
+        ["Tahmini USD", priced.length ? usd(sum) : "—"],
+        ["Çağrı başına", n && priced.length === n ? usd(sum / n) : "—"],
+        ["Kart başına", cards && priced.length === n ? usd(sum / cards) : "—"],
+        ["Toplam süre", dur.length ? sec.toFixed(1) + " sn" : "—"],
+        ["Ort. süre", dur.length ? (sec / dur.length).toFixed(2) + " sn" : "—"],
+        ["Fiyatı eksik", n - priced.length],
+      ]
+        .map(([k, v]) => "<div>" + k + "<strong>" + v + "</strong></div>")
+        .join("");
+    }
+    function metrics(x) {
+      let m = x.metrics;
+      return m
+        ? "<p><small>#" +
+            x.batch +
+            " · " +
+            e(m.model) +
+            "　 Girdi " +
+            (m.input ?? "—") +
+            "　 Önbellek " +
+            (m.cached ?? "—") +
+            "　 Çıktı " +
+            (m.output ?? "—") +
+            "　 " +
+            m.seconds +
+            " sn　<b>" +
+            usd(m.usd) +
+            "</b></small></p>"
+        : "";
+    }
+    function choose(id, checked) {
+      if (checked) selected.add(id);
+      else selected.delete(id);
+      $("method").value = "manual";
+      controls();
+    }
+    function article(x, i, preview = false) {
+      let a = x.a,
+        r = x.result;
+      return (
+        "<article>" +
+        (!preview && ["demo", "live"].includes(source)
+          ? '<label><input type="checkbox" onchange="choose(rows[' +
+            i +
+            '].a.id,this.checked)" ' +
+            (selected.has(a.id) ? "checked" : "") +
+            "> Seç　</label>"
+          : "") +
+        metrics(x) +
+        "<small>" +
+        e(x.stage) +
+        "　" +
+        e(a.date) +
+        '　·　<a target="_blank" rel="noopener" href="https://www.find-tender.service.gov.uk/Notice/' +
+        encodeURIComponent(a.id) +
+        '">' +
+        e(a.id) +
+        "</a></small><h3>" +
+        e(a.tender?.title) +
+        "</h3>" +
+        e(a.buyer?.name) +
+        "　→　" +
+        e(
+          (a.awards || [])
+            .flatMap((t) => t.suppliers || [])
+            .map((s) => s.name)
+            .join(", "),
+        ) +
+        (x.err ? "<p><em>" + e(x.err) + "</em></p>" : "") +
+        (r
+          ? "<p><b>" +
+            (r.review ? "Teyit gerekli" : r.cards.length ? "Kabul" : "Ret") +
+            "</b> · " +
+            e(r.reason) +
+            "</p>" +
+            r.cards
+              .map(
+                (c) =>
+                  "<aside><small>" +
+                  e(c.sector) +
+                  " · " +
+                  (c.basis === "explicit"
+                    ? "Dış alım belirtilmiş"
+                    : "Hipotez") +
+                  "</small><h3>" +
+                  e(c.offer) +
+                  "</h3>" +
+                  e(c.supplier_type) +
+                  " → " +
+                  e(c.target) +
+                  "<p>" +
+                  e(c.rationale) +
+                  "</p><i>" +
+                  e(c.evidence) +
+                  "</i><p>Belirsizlik · " +
+                  e(c.uncertainty) +
+                  "</p></aside>",
+              )
+              .join("") +
+            (preview
+              ? e(x.note)
+              : '<div class="line"><input id="n' +
+                i +
+                '" maxlength="1200" placeholder="Düzeltme veya değerlendirme" value="' +
+                e(x.note) +
+                '"><button onclick="save(' +
+                i +
+                ',this)">Notu kaydet</button></div>') +
+            "<small>" +
+            e(x.version) +
+            "</small>"
+          : "<p>Bekliyor</p>") +
+        "<details><summary>Ham API kaydı</summary><pre>" +
+        e(JSON.stringify(a, null, 2)) +
+        "</pre></details>" +
+        (preview || source === "history" || source === "batch"
+          ? ""
+          : '<button onclick="run(' +
+            i +
+            ')">' +
+            (r ? "Tekrar analiz et" : "Bu kaydı analiz et") +
+            "</button>") +
+        "</article>"
+      );
+    }
+    function draw() {
+      if (pair) return;
+      $("stats").innerHTML = current.length ? stats(current) : "";
+      let sets = [
+        rows.filter((x) => x.result?.cards.length),
+        rows.filter((x) => x.result && !x.result.cards.length),
+        rows,
+      ];
+      $("tabs").innerHTML =
+        ["Kabul", "Ret", "Tümü"]
+          .map(
+            (t, i) =>
+              '<button class="' +
+              (tab === i ? "on" : "") +
+              '" onclick="tab=' +
+              i +
+              ';draw()">' +
+              t +
+              " · " +
+              sets[i].length +
+              "</button>",
+          )
+          .join("") +
+        "<small>Liste · " +
+        rows.reduce((s, r) => s + (r.result?.cards.length || 0), 0) +
+        " kart</small>";
+      $("items").innerHTML =
+        sets[tab].map((x) => article(x, rows.indexOf(x))).join("") ||
+        "<p>Bu görünümde kayıt yok.</p>";
+      lock(busy);
+    }
+    async function save(i, b) {
+      try {
+        let note = $("n" + i).value;
+        await api("note", { n: rows[i].n, note });
+        rows[i].note = note;
+        b.textContent = "Kaydedildi";
+      } catch (err) {
+        alert(err);
+      }
+    }
+    function openBatch() {
+      if (val("left")) load("batch", +val("left"));
+    }
+    async function compareRuns() {
+      let A = +val("left"),
+        B = +val("right");
+      if (!A || !B || A === B) return info("İki farklı çalışma seçin.");
+      lock(true);
+      try {
+        const [a, b] = await Promise.all(
+          [A, B].map((batch) => api("batch", { batch })),
+        );
+        let pairs = a
+          .map((x) => [x, b.find((y) => y.a.id === x.a.id)])
+          .filter((p) => p[1]);
+        if (!pairs.length) return info("Ortak kayıt yok.");
+        pair = pairs;
+        source = "compare";
+        $("tabs").innerHTML = "";
+        $("stats").innerHTML = "";
+        let title = (id, group) =>
+          "<div><b>#" +
+          id +
+          " · " +
+          e(group[0].version) +
+          "</b><p>" +
+          group.length +
+          " ortak kayıt · " +
+          group.reduce((s, x) => s + (x.result?.cards.length || 0), 0) +
+          " kart · " +
+          (group.every((x) => x.metrics?.usd != null)
+            ? usd(group.reduce((s, x) => s + x.metrics.usd, 0))
+            : "Eksik maliyet") +
+          " · " +
+          group.reduce((s, x) => s + (x.metrics?.seconds || 0), 0).toFixed(2) +
+          " sn</p></div>";
+        $("items").innerHTML =
+          '<div class="cols">' +
+          title(
+            A,
+            pairs.map((p) => p[0]),
+          ) +
+          title(
+            B,
+            pairs.map((p) => p[1]),
+          ) +
+          "</div>" +
+          pairs
+            .map(
+              (p) =>
+                '<div class="cols">' +
+                p.map((x) => article(x, 0, true)).join("") +
+                "</div>",
+            )
+            .join("");
+        info(
+          "Karşılaştırılan " +
+            pairs.length +
+            " ortak kayıt · A " +
+            a.length +
+            " / B " +
+            b.length,
+        );
+      } catch (err) {
+        info(err);
+      } finally {
+        lock(false);
+      }
+    }
+    async function run(i = null, repeat = false) {
+      if (busy) return;
+      let manual = i !== null || val("method") === "manual",
+        checked = i !== null ? [rows[i].a.id] : [...selected],
+        limit =
+          val("limit") === "custom" ? Number(val("custom")) : +val("limit");
+      if (
+        !repeat &&
+        !manual &&
+        (!Number.isInteger(limit) ||
+          limit < 0 ||
+          (val("limit") === "custom" && !limit))
+      )
+        return info("Pozitif bir adet girin.");
+      let original = +val("left");
+      if (repeat && !original) return;
+      let pending = !manual && $("pending").checked;
+      let count = manual
+        ? checked.length
+        : Math.min(
+            limit || rows.length,
+            rows.filter((x) => !pending || !x.result).length,
+          );
+      lock(true);
+      try {
+        let frozen = repeat ? await api("source", { batch: original }) : null;
+        if (repeat) count = frozen.length;
+        if (!count) return info("Uygun kayıt yok.");
+        if (
+          !confirm(
+            count +
+              " ücretli model çağrısı · " +
+              val("model") +
+              " · " +
+              val("mode") +
+              " · " +
+              val("skill") +
+              "\nDevam edilsin mi?",
+          )
+        )
+          return;
+        let { batch } = await api("start", {
+          repeat: repeat ? original : null,
+          ids: repeat ? [] : rows.map((x) => x.a.id),
+          count,
+          method: manual ? "manual" : val("method"),
+          checked,
+          limit,
+          pending,
+          model: val("model"),
+          mode: val("mode"),
+          skill: val("skill"),
+        });
+        if (repeat) {
+          rows = frozen;
+          source = "batch";
+          pair = null;
+          tab = 2;
+        }
+        current = [];
+        stopped = false;
+        $("stop").hidden = false;
+        for (let index = 0; index < count && !stopped; index++) {
+          info("#" + batch + " · " + (index + 1) + " / " + count);
+          let x = await api("run", { batch, index });
+          current.push(x);
+          rows[rows.findIndex((t) => t.a.id === x.a.id)] = x;
+          $("stats").innerHTML = stats(current);
+          if (x.err) break;
+        }
+        await refresh();
+        $("right").value = batch;
+        if (repeat) $("left").value = original;
+        info(
+          "Son çalışma #" +
+            batch +
+            " · " +
+            current.length +
+            " / " +
+            count +
+            " çağrı · " +
+            (current.at(-1)?.err || "İstatistikler bu çalışmaya ait."),
+        );
+      } catch (err) {
+        info(err);
+      } finally {
+        $("stop").hidden = true;
+        lock(false);
+        draw();
+      }
+    }
+    refresh()
+      .then(() => load("demo"))
+      .catch(info);
+  </script>
+</html>

@@ -1,0 +1,62 @@
+[
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "082413-2025",
+    "title": "ET147 - International Cold Chain Shipping Services",
+    "hypothesis": "Isı kontrollü taşıma ambalajı"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "044316-2026",
+    "title": "Waste Tankering and Cleaning Services",
+    "hypothesis": "Yoğun dönem için tanker kapasitesi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "088024-2026",
+    "title": "WCC Inert waste collection, haulage and reprocessing",
+    "hypothesis": "Dökme yük için damperli araç kapasitesi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "012129-2026",
+    "title": "Wood Waste Collection and Recycling",
+    "hypothesis": "Ahşap atık nakliye kapasitesi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "104417-2026",
+    "title": "Provision of Class 360 Maintenance/Refurbishment Moves",
+    "hypothesis": "Tren seti transferi için uzman lojistik"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Dijital dosya transferi → kurye"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Yolculuk anketi → depo"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Yalnız rota yazılımı → kamyon"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Fiziksel evrak teslimi gerekecek mi?"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Ek araç kullanımına izin var mı?"
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "011569-2026",
+    "title": "Cleaning Tender - Sussex Schools - Award Decision",
+    "hypothesis": "Okul temizliğine uygun sarf malzemesi"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "057273-2026",
+    "title": "Housing Estates Cleaning and Window Cleaning Services 2027",
+    "hypothesis": "Cam temizleme aparatları"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "063806-2026",
+    "title": "003152 - Provision of Cleaning Services at Durham County Council Bus Stations",
+    "hypothesis": "Zemin temizleme kimyasalları"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "074846-2026",
+    "title": "EA0785 Void Clearance and Property Cleaning Services",
+    "hypothesis": "Boş konut temizliği için sarf"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "040973-2026",
+    "title": "PP-10171 Roxeth Primary School and Vaughan Primary School Cluster Cleaning",
+    "hypothesis": "Mikrofiber bez ve mop başlığı"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Çamaşırhane elektrik tesisatı → deterjan"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Temizlik denetim yazılımı → mop"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Hijyen eğitimi sunumu → temizlik personeli"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Sarfı okul mu alacak?"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Opsiyonel derin temizlik çağrısı yapılmış mı?"
+  }
+]

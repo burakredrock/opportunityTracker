@@ -1,0 +1,62 @@
+[
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "003030-2026",
+    "title": "Supply & Installation of Air Source Heat Pumps",
+    "hypothesis": "Hava kaynaklı ısı pompası"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "033997-2026",
+    "title": "HW Wilson - Old Sim Suite Drainage works",
+    "hypothesis": "Drenaj bağlantı elemanları"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "062245-2026",
+    "title": "UKRI-5619 Chiller and Air Source Heat Pump (ASHP) Maintenance",
+    "hypothesis": "Soğutma cihazı bakım sarfları"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "071125-2026",
+    "title": "Grassbanks Health Centre - Boiler Plant Replacement C-DEL-BLM_260023",
+    "hypothesis": "Kazan ve bağlantı seti"
+  },
+  {
+    "type": "candidate",
+    "source": "historical",
+    "notice": "084121-2026",
+    "title": "TDC 039073 - Domestic and District Gas Servicing and Maintenance (ITT)",
+    "hypothesis": "Gaz tesisatı bakım parçaları"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Enerji tarifesi değişimi → kombi"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Sadece uzaktan izleme → yeni kazan"
+  },
+  {
+    "type": "reject",
+    "source": "synthetic",
+    "case": "Boru hattı masa başı etüdü → boru"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Bakım yalnızca kontrol mü?"
+  },
+  {
+    "type": "check",
+    "source": "synthetic",
+    "case": "Isı pompası değişim opsiyonu kesinleşti mi?"
+  }
+]
