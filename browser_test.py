@@ -92,7 +92,24 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     assert "0 errors" in t.inner_text("#info")
     assert "Scope excerpt" in t.inner_text("#items")
     assert t.locator(".industry").count() == 20
-    assert "£1,000 – £3,000 · Annual" in t.inner_text("#items")
+    first = t.locator("article").first
+    assert "£1,000 – £3,000" in first.locator(".sale strong").inner_text()
+    assert "Micro – Small · Annual" in first.locator(".sale").inner_text()
+    assert first.locator(".badge").get_attribute("data-level") == "low"
+    assert first.locator("aside .decision").is_visible()
+    assert first.locator(".scope").inner_text().endswith("500 cartons")
+    assert "£1,000,000" in t.inner_text("#items")
+    assert "11 Jan 2027" in t.inner_text("#items")
+    assert "£21,464.8" in t.inner_text("#items")
+    assert "29 Jan 2027" in t.inner_text("#items")
+    assert t.evaluate("workDate('2026-10-22T00:00:00+01:00')") == "22 Oct 2026"
+    assert t.evaluate("contractFacts({contracts:[{id:1},{id:2}]})").count("Not provided") == 4
+    first.locator(".raw summary").click()
+    assert json.loads(first.locator("pre").inner_text())["tender"]["description"].endswith("500 cartons")
+    first.locator(".raw summary").click()
+    t.set_viewport_size({"width": 390, "height": 840})
+    assert first.evaluate("el => el.scrollWidth <= el.clientWidth")
+    t.set_viewport_size({"width": 1280, "height": 900})
     assert "Previous analysis" in t.evaluate("opportunity({sector:'Old'})")
     assert "No quantity" in t.evaluate(
         "opportunity({sectors:['A'],sale:{kind:'unknown',band:'Unknown',confidence:'unknown',reason:'No quantity'}})"

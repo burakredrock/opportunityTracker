@@ -183,20 +183,109 @@
       font-size: 14px;
       font-weight: 600;
     }
+    article {
+      container-type: inline-size;
+    }
+    article h4 {
+      margin: 0 0 6px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #506573;
+    }
+    .heading {
+      margin: 16px 0;
+    }
+    .heading h3 {
+      font-size: 21px;
+      line-height: 1.3;
+    }
+    .scope {
+      white-space: pre-line;
+      max-height: 12em;
+      overflow: auto;
+    }
+    .facts + b {
+      display: block;
+      margin-top: 12px;
+    }
+    .facts,
     .sale {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .sale {
+      grid-template-columns: 1.15fr 1.4fr 0.85fr;
+    }
+    .field,
+    .decision,
+    .raw {
+      background: #f3f6f8;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .field strong {
+      font-size: 18px;
+      display: block;
+    }
+    .sale .field {
       background: white;
-      border: 1px solid #cee1df;
-      border-radius: 8px;
-      padding: 12px;
-      margin: 12px 0;
+      border: 1px solid #d6e9e3;
     }
     .sale strong {
-      display: block;
-      font-size: 18px;
-      color: #163947;
+      color: #0a6658;
     }
-    .sale details {
-      margin-bottom: 0;
+    .decision {
+      margin: 14px 0;
+      background: #edf3fa;
+    }
+    .raw {
+      border: 1px solid #dce4e7;
+      background: white;
+    }
+    .raw summary,
+    aside summary {
+      font-weight: 600;
+    }
+    aside {
+      border-radius: 0 12px 12px 0;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 14px;
+      border-radius: 20px;
+      font-weight: 650;
+      background: #e8edf1;
+      padding: 3px 12px;
+      text-transform: capitalize;
+    }
+    .badge[data-level="low"] {
+      background: #ffe6da;
+      color: #913c1c;
+    }
+    .badge[data-level="medium"] {
+      background: #fff0bf;
+      color: #764d02;
+    }
+    .badge[data-level="high"] {
+      background: #d6f4e5;
+      color: #075944;
+    }
+    @container (max-width: 680px) {
+      .sale {
+        grid-template-columns: 1fr 1fr;
+      }
+      .sale .field:first-child {
+        grid-column: 1 / -1;
+      }
+    }
+    @container (max-width: 440px) {
+      .facts,
+      .sale {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
   <main>
@@ -568,19 +657,102 @@
         node.textContent = cap > 0 ? label : "";
       });
     }
+    function field(label, html) {
+      return '<div class="field"><h4>' + e(label) + "</h4>" + html + "</div>";
+    }
+    function workDate(value) {
+      // Preserve the local calendar date even for midnight BST timestamps.
+      const day = value?.split("T")[0];
+      const date = new Date(day + "T00:00:00Z");
+      return isNaN(date)
+        ? "Not provided"
+        : date.toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+          });
+    }
+    function noticeValue(value) {
+      const amount = value?.amount ?? value?.amountGross;
+      if (!Number.isFinite(amount)) return "<strong>Not provided</strong>";
+      const formatted =
+        value.currency === "GBP"
+          ? money.format(amount)
+          : amount.toLocaleString("en-GB") +
+            " " +
+            (value.currency || "currency unknown");
+      return (
+        "<strong>" +
+        e(formatted) +
+        "</strong>" +
+        (value.amount == null ? "Including VAT" : "Excluding VAT")
+      );
+    }
+    function contractFacts(a) {
+      const contracts = a.contracts || [],
+        awards = a.awards || [];
+      const rows = contracts.length
+        ? contracts
+        : awards.length
+          ? awards
+          : [a.tender || {}];
+      return rows
+        .map((row, i) => {
+          const award =
+            contracts.length && row.awardID != null
+              ? awards.find((v) => v.id === row.awardID)
+              : null;
+          const start =
+            row.period?.startDate ||
+            row.contractPeriod?.startDate ||
+            award?.contractPeriod?.startDate;
+          const label =
+            rows.length > 1
+              ? "<b>" +
+                (contracts.length ? "Contract " : "Award ") +
+                e(row.id ?? i + 1) +
+                (row.title ? " · " + e(row.title) : "") +
+                "</b>"
+              : "";
+          const hasValue =
+            row.value?.amount != null || row.value?.amountGross != null;
+          const value = hasValue
+            ? noticeValue(row.value)
+            : award?.value
+              ? noticeValue(award.value) + " · Award total"
+              : noticeValue(null);
+          return (
+            label +
+            '<div class="facts">' +
+            field("Tender value", value) +
+            field(
+              "Work start date",
+              "<strong>" + workDate(start) + "</strong>",
+            ) +
+            "</div>"
+          );
+        })
+        .join("");
+    }
     function opportunity(card) {
       const tags = (card.sectors || [card.sector])
+        .filter(Boolean)
         .map((label) => '<span class="industry">' + e(label) + "</span>")
         .join("");
       const sale = card.sale;
       const start =
-        "<div>Supplier sectors</div>" +
-        tags +
-        '<div class="sale"><small>Potential sale · GBP</small>';
+        '<div class="sale">' +
+        field("Opportunity sector", tags || "Not provided");
       if (!sale?.confidence)
         return (
           start +
-          "<strong>Previous analysis</strong>Run again with the current instructions.</div>"
+          field(
+            "Estimated sale & band",
+            "Previous analysis · Run again with the current instructions.",
+          ) +
+          field("Price confidence", "Unknown") +
+          "</div>"
         );
       const fit =
         '<div class="fit" data-confidence="' +
@@ -624,27 +796,34 @@
       }[sale.kind];
       return (
         start +
-        "<strong>" +
-        e(range) +
-        " · " +
-        period +
-        "</strong><b>" +
-        e(sale.band) +
-        "</b> · " +
-        method +
-        " · Confidence " +
-        e(sale.confidence) +
-        "<p>" +
+        field(
+          "Estimated sale & band",
+          "<strong>" +
+            e(range) +
+            "</strong><b>" +
+            e(sale.band) +
+            "</b> · " +
+            period +
+            "<br><small>" +
+            e(method || "Unknown") +
+            "</small>" +
+            fit,
+        ) +
+        field(
+          "Price confidence",
+          '<span class="badge" data-level="' +
+            e(sale.confidence) +
+            '">' +
+            e(sale.confidence) +
+            "</span>",
+        ) +
+        "</div>" +
+        (sale.warnings || []).map((w) => "<em>" + e(w) + "</em>").join(" ") +
+        "<details><summary>Estimate breakdown</summary><p>" +
         e(sale.reason) +
         "</p>" +
-        fit +
-        (sale.warnings || []).map((w) => "<em>" + e(w) + "</em>").join(" ") +
-        (sale.quote
-          ? "<details><summary>Pricing evidence</summary>" +
-            e(sale.quote) +
-            "</details>"
-          : "") +
-        "</div>" +
+        (sale.quote ? "<i>" + e(sale.quote) + "</i>" : "") +
+        "</details>" +
         (card.capability_evidence
           ? "<p>Company capability · " + e(card.capability_evidence) + "</p>"
           : "") +
@@ -665,7 +844,6 @@
             (selected.has(a.id) ? "checked" : "") +
             "> Select　</label>"
           : "") +
-        metrics(x) +
         "<small>" +
         e(x.stage) +
         "　" +
@@ -674,8 +852,8 @@
         encodeURIComponent(a.id) +
         '">' +
         e(a.id) +
-        "</a></small><h3>" +
-        e(a.tender?.title) +
+        '</a></small><div class="heading"><h4>Tender title</h4><h3>' +
+        e(a.tender?.title || "Untitled notice") +
         "</h3>" +
         e(a.buyer?.name) +
         "　→　" +
@@ -685,6 +863,65 @@
             .map((s) => s.name)
             .join(", "),
         ) +
+        "</div>" +
+        field(
+          "Tender description",
+          '<div class="scope">' +
+            e(a.tender?.description || "Not provided") +
+            "</div>",
+        ) +
+        contractFacts(a) +
+        (r
+          ? r.cards
+              .map(
+                (c) =>
+                  "<aside><small>" +
+                  (c.basis === "explicit"
+                    ? "External purchase stated"
+                    : "Hypothesis") +
+                  "</small><h3>" +
+                  e(c.offer) +
+                  "</h3>" +
+                  opportunity(c) +
+                  '<div class="decision"><h4>Acceptance rationale</h4>' +
+                  e(c.rationale) +
+                  "</div>" +
+                  "<details><summary>Evidence and uncertainty</summary>" +
+                  e(c.supplier_type) +
+                  " → " +
+                  e(c.target) +
+                  "<p><i>" +
+                  e(c.evidence) +
+                  "</i></p><p>Uncertainty · " +
+                  e(c.uncertainty) +
+                  "</p></details></aside>",
+              )
+              .join("") +
+            '<div class="decision"><h4>' +
+            (r.review
+              ? "Needs review"
+              : r.cards.length
+                ? "Accepted"
+                : "Rejected") +
+            (r.policy === "english-commercial-v2" ? "" : " · Previous rules") +
+            "</h4>" +
+            e(r.reason) +
+            "</div>" +
+            (preview
+              ? e(x.note)
+              : '<div class="line"><input id="n' +
+                i +
+                '" maxlength="1200" placeholder="Correction or feedback" value="' +
+                e(x.note) +
+                '"><button onclick="save(' +
+                i +
+                ',this)">Save note</button></div>') +
+            "<small>" +
+            e(x.version) +
+            "</small>"
+          : x.err
+            ? "<p>Analysis failed</p>"
+            : "<p>Pending</p>") +
         (x.err ? "<p><em>" + e(x.err) + "</em></p>" : "") +
         (r?.research ? "<p>" + e(r.research) + "</p>" : "") +
         (r?.sources || [])
@@ -701,60 +938,10 @@
         (r?.warnings || [])
           .map((w) => "<p><em>" + e(w) + "</em></p>")
           .join("") +
-        (r
-          ? "<p><b>" +
-            (r.review
-              ? "Needs review"
-              : r.cards.length
-                ? "Accepted"
-                : "Rejected") +
-            "</b> · " +
-            (r.policy === "english-commercial-v2"
-              ? ""
-              : "<b>Previous rules · </b>") +
-            e(r.reason) +
-            "</p>" +
-            r.cards
-              .map(
-                (c) =>
-                  "<aside><small>" +
-                  (c.basis === "explicit"
-                    ? "External purchase stated"
-                    : "Hypothesis") +
-                  "</small><h3>" +
-                  e(c.offer) +
-                  "</h3>" +
-                  opportunity(c) +
-                  e(c.supplier_type) +
-                  " → " +
-                  e(c.target) +
-                  "<p>" +
-                  e(c.rationale) +
-                  "</p><i>" +
-                  e(c.evidence) +
-                  "</i><p>Uncertainty · " +
-                  e(c.uncertainty) +
-                  "</p></aside>",
-              )
-              .join("") +
-            (preview
-              ? e(x.note)
-              : '<div class="line"><input id="n' +
-                i +
-                '" maxlength="1200" placeholder="Correction or feedback" value="' +
-                e(x.note) +
-                '"><button onclick="save(' +
-                i +
-                ',this)">Save note</button></div>') +
-            "<small>" +
-            e(x.version) +
-            "</small>"
-          : x.err
-            ? "<p>Analysis failed</p>"
-            : "<p>Pending</p>") +
-        "<details><summary>Raw notice</summary><pre>" +
+        '<details class="raw"><summary>Raw API data</summary><pre>' +
         e(JSON.stringify(a, null, 2)) +
         "</pre></details>" +
+        metrics(x) +
         (preview || source === "history" || source === "batch"
           ? ""
           : '<button onclick="run(' +
