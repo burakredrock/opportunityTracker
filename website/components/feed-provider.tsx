@@ -19,10 +19,18 @@ type FeedContextType = {
 };
 const FeedContext = createContext<FeedContextType | null>(null);
 const key = "opportunity-tracker.saved-opportunities.v1";
-export function FeedProvider({ children }: { children: ReactNode }) {
-  const [feed, setFeed] = useState<Feed | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function FeedProvider({
+  children,
+  initialFeed,
+  initialError,
+}: {
+  children: ReactNode;
+  initialFeed: Feed | null;
+  initialError: string | null;
+}) {
+  const [feed, setFeed] = useState<Feed | null>(initialFeed);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(initialError);
   const [saved, setSaved] = useState<string[]>([]);
   const busy = useRef(false);
   const reload = useCallback(async () => {
@@ -30,8 +38,17 @@ export function FeedProvider({ children }: { children: ReactNode }) {
     busy.current = true;
     setLoading(true);
     setError(null);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12000);
     try {
-      const res = await fetch("/api/opportunities", { cache: "no-store" });
+      const res = await fetch("/api/opportunities", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!res.headers.get("content-type")?.includes("application/json"))
+        throw new Error(
+          "The opportunity service returned an unexpected response. Please retry.",
+        );
       const data = await res.json();
       if (!res.ok || !Array.isArray(data.opportunities))
         throw new Error(data.error || "Unable to load opportunities.");
@@ -39,9 +56,14 @@ export function FeedProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       setFeed(null);
       setError(
-        e instanceof Error ? e.message : "Unable to load opportunities.",
+        controller.signal.aborted
+          ? "Opportunity feed timed out. Please retry."
+          : e instanceof Error
+            ? e.message
+            : "Unable to load opportunities.",
       );
     } finally {
+      window.clearTimeout(timer);
       busy.current = false;
       setLoading(false);
     }
@@ -52,7 +74,7 @@ export function FeedProvider({ children }: { children: ReactNode }) {
       if (Array.isArray(stored))
         setSaved(stored.filter((v) => typeof v === "string"));
     } catch {}
-    void reload();
+    // Already populated on the server. Avoid a redundant initial browser fetch.
     const interval = window.setInterval(() => {
       if (!document.hidden) void reload();
     }, 30000);

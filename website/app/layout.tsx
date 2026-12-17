@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { FeedProvider } from "@/components/feed-provider";
 import { Header, Footer } from "@/components/chrome";
 import "./globals.css";
+import { readPublicFeed } from "@/lib/mongodb";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 export const metadata: Metadata = {
   title: {
@@ -11,15 +15,18 @@ export const metadata: Metadata = {
   description:
     "Discover recently awarded UK public contracts and explore the companies behind them.",
 };
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Render actual public opportunities in the initial HTML. Hydration is only
+  // needed for interactions and subsequent refreshes.
+  const initial = await readPublicFeed();
   return (
     <html lang="en-GB">
       <body>
-        <FeedProvider>
+        <FeedProvider initialFeed={initial.feed} initialError={initial.error}>
           <Header />
           <main id="main">{children}</main>
           <Footer />

@@ -37,7 +37,7 @@ const sections = [
 export function Dashboard({ tab }: { tab: string }) {
   const { feed, loading, saved } = useFeed();
   const notices = feed?.opportunities || [],
-    stats = totals(notices);
+    stats = totals(notices, feed ? Date.parse(feed.fetchedAt) : 0);
   const current = sections.find((s) => s.id === tab) || sections[0];
   return (
     <div className="container dashboard-page">

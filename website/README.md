@@ -20,7 +20,7 @@ Open http://localhost:3000. No OpenAI key is needed on the website. It connects 
 
 No real account authentication, paid membership, payment processing or unlocking is implemented yet. All routes, including the guest dashboard, use the same public projection until a server-verified subscription system is added. Local bookmarks stay on the device. Prices are proposed membership prices. Estimated sales are indicative and do not guarantee orders.
 
-Newly saved cards appear on the next refresh. The feed requests fresh data every 30 seconds when the tab is visible and on focus; removed cards are no longer returned. No fabricated fallback data is shown. The feed currently loads all published cards for the prototype, with client-side filtering and pagination. Consider server-side pagination as volume grows.
+The first page render reads MongoDB on the server, so cards appear in the initial HTML without relying on a browser-side request. The server feed has a 10-second deadline and browser refreshes have a 12-second deadline; errors show a retry action instead of an indefinite loading indicator. Newly saved cards appear on the next refresh. The feed requests fresh data every 30 seconds when the tab is visible and on focus; removed cards are no longer returned. No fabricated fallback data is shown. The feed currently loads all published cards for the prototype, with client-side filtering and pagination. Consider server-side pagination as volume grows.
 
 ## Tests
 
@@ -34,3 +34,7 @@ The public projection tests validate that private company and source data are ne
 
 Data: Find a Tender, contains public sector information licensed under the Open Government Licence v3.0.
 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+### Diagnose local feed loading
+
+Open `http://localhost:3000/api/opportunities` directly. If it returns JSON with an `opportunities` array, the server can read MongoDB. If the page itself still has stale assets or client-side interaction problems, stop Next.js, run `rm -rf .next` from inside `website/`, restart `npm run dev` and hard-reload the browser. An empty array means there are no published, valid public opportunities yet. If the endpoint returns an error, inspect the server terminal and verify the root `.env` and Atlas access. Never paste database credentials into logs or issue reports.

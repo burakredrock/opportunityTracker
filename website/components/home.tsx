@@ -28,7 +28,7 @@ import { formatRange, dateLabel, totals } from "@/lib/opportunities";
 export function Home() {
   const { feed, loading, error } = useFeed();
   const notices = feed?.opportunities || [];
-  const stats = totals(notices);
+  const stats = totals(notices, feed ? Date.parse(feed.fetchedAt) : 0);
   const topCategories = Object.entries(
     notices.reduce<Record<string, number>>((acc, n) => {
       for (const sector of n.sectors) acc[sector] = (acc[sector] || 0) + 1;
