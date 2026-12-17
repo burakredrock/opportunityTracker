@@ -66,10 +66,31 @@ type User = {
   verificationExpiresAt?: Date;
   verificationSentAt?: Date;
   signupInvitesPending?: boolean;
+  resetHash?: string;
+  resetExpiresAt?: Date;
+  resetSentAt?: Date;
+  passwordVersion?: string;
 };
-type Session = { _id: string; email: string; userId: string; expiresAt: Date };
+type Session = {
+  _id: string;
+  email: string;
+  userId: string;
+  expiresAt: Date;
+  passwordVersion?: string;
+};
 export type Account = {
-  user: Omit<User, "passwordHash" | "verificationHash" | "verificationExpiresAt" | "verificationSentAt" | "signupInvitesPending">;
+  user: Omit<
+    User,
+    | "passwordHash"
+    | "verificationHash"
+    | "verificationExpiresAt"
+    | "verificationSentAt"
+    | "signupInvitesPending"
+    | "resetHash"
+    | "resetExpiresAt"
+    | "resetSentAt"
+    | "passwordVersion"
+  >;
   company: Company;
   role: Member["role"];
   plan: Plan;
@@ -247,15 +268,26 @@ export async function authenticate(address: string, p: string) {
     : null;
 }
 export const sessionTTL = 8 * 3600;
-export async function issueSession(user: Pick<User, "_id" | "userId">) {
+export async function issueSession(
+  user: Pick<User, "_id" | "userId" | "passwordHash">,
+) {
   const { sessions, users } = await collections();
-  if (!(await users.findOne({ _id: user._id, userId: user.userId, emailVerifiedAt: { $type: "date" } }))) fail("Verify your email first.");
+  const record = await users.findOne({
+    _id: user._id,
+    userId: user.userId,
+    passwordHash: user.passwordHash,
+    emailVerifiedAt: { $type: "date" },
+  });
+  if (!record) return fail("Sign in again.");
   const raw = token();
   await sessions.insertOne({
     _id: digest(raw),
     email: user._id,
     userId: user.userId,
     expiresAt: new Date(Date.now() + sessionTTL * 1000),
+    ...(record.passwordVersion
+      ? { passwordVersion: record.passwordVersion }
+      : {}),
   });
   return raw;
 }
@@ -272,7 +304,8 @@ export async function loadAccount(raw: string): Promise<Account | null> {
   });
   if (!s) return null;
   const record = await users.findOne({ _id: s.email, userId: s.userId });
-  if (!record?.emailVerifiedAt) return null;
+  if (!record?.emailVerifiedAt || record.passwordVersion !== s.passwordVersion)
+    return null;
   const company = await companies.findOne({
     _id: record.companyId,
     status: "test_active",
@@ -281,7 +314,18 @@ export async function loadAccount(raw: string): Promise<Account | null> {
     (m) => m.email === record._id && m.userId === record.userId,
   );
   if (!company || !slot) return null;
-  const { passwordHash: _secret, verificationHash: _verification, verificationExpiresAt: _expires, verificationSentAt: _sent, signupInvitesPending: _pending, ...user } = record;
+  const {
+    passwordHash: _secret,
+    verificationHash: _verification,
+    verificationExpiresAt: _expires,
+    verificationSentAt: _sent,
+    signupInvitesPending: _pending,
+    resetHash: _reset,
+    resetExpiresAt: _resetExpiry,
+    resetSentAt: _resetSent,
+    passwordVersion: _pv,
+    ...user
+  } = record;
   return {
     user,
     company,
@@ -369,10 +413,17 @@ export async function updateAccount(a: Account, f: FormData) {
       ))
     )
       return fail("Current password is incorrect.");
-    await users.updateOne(
-      { _id: user._id, userId: user.userId },
-      { $set: { passwordHash: await hashPassword(password(f)) } },
+    const changed = await users.updateOne(
+      { _id: user._id, userId: user.userId, passwordHash: record.passwordHash },
+      {
+        $set: {
+          passwordHash: await hashPassword(password(f)),
+          passwordVersion: token(),
+        },
+        $unset: { resetHash: "", resetExpiresAt: "", resetSentAt: "" },
+      },
     );
+    if (!changed.modifiedCount) return fail("Password changed. Sign in again.");
     await sessions.deleteMany({ email: user._id, userId: user.userId });
     return [];
   }
@@ -436,33 +487,164 @@ export async function updateAccount(a: Account, f: FormData) {
 // Single-use, 24-hour verification links. Only their SHA-256 digests are stored.
 export const verificationTTL = 24 * 3600000;
 export const verificationCooldown = 60000;
-export async function reserveVerification(user: Pick<User,"_id"|"userId">) {
-  const {users}=await collections();
-  const raw=token(), now=new Date();
-  const updated=await users.updateOne({
-    _id:user._id,userId:user.userId,emailVerifiedAt:{$exists:false},
-    $or:[{verificationSentAt:{$exists:false}},{verificationSentAt:{$lte:new Date(now.getTime()-verificationCooldown)}}]
-  },{$set:{verificationHash:digest(raw), verificationExpiresAt:new Date(now.getTime()+verificationTTL),verificationSentAt:now}});
+export async function reserveVerification(user: Pick<User, "_id" | "userId">) {
+  const { users } = await collections();
+  const raw = token(),
+    now = new Date();
+  const updated = await users.updateOne(
+    {
+      _id: user._id,
+      userId: user.userId,
+      emailVerifiedAt: { $exists: false },
+      $or: [
+        { verificationSentAt: { $exists: false } },
+        {
+          verificationSentAt: {
+            $lte: new Date(now.getTime() - verificationCooldown),
+          },
+        },
+      ],
+    },
+    {
+      $set: {
+        verificationHash: digest(raw),
+        verificationExpiresAt: new Date(now.getTime() + verificationTTL),
+        verificationSentAt: now,
+      },
+    },
+  );
   return updated.modifiedCount ? raw : null;
 }
-export async function confirmEmail(raw:string, p:string) {
-  if (!validToken(raw)) return fail("This verification link is invalid or expired.");
-  const {users}=await collections();
-  const filter={verificationHash:digest(raw),verificationExpiresAt:{$gt:new Date()},emailVerifiedAt:{$exists:false}};
-  const user=await users.findOne(filter);
-  if(!user) return fail("This verification link is invalid, expired or already used. Sign in to request a new one.");
-  if (!(await matches(p,user.passwordHash))) return fail("Incorrect password.");
-  const result=await users.updateOne({...filter,_id:user._id,userId:user.userId,passwordHash:user.passwordHash},{$set:{emailVerifiedAt:new Date()},$unset:{verificationHash:"",verificationExpiresAt:"",verificationSentAt:""}});
-  if(!result.modifiedCount) return fail("This link is no longer valid. Request a new one.");
+export async function confirmEmail(raw: string, p: string) {
+  if (!validToken(raw))
+    return fail("This verification link is invalid or expired.");
+  const { users } = await collections();
+  const filter = {
+    verificationHash: digest(raw),
+    verificationExpiresAt: { $gt: new Date() },
+    emailVerifiedAt: { $exists: false },
+  };
+  const user = await users.findOne(filter);
+  if (!user)
+    return fail(
+      "This verification link is invalid, expired or already used. Sign in to request a new one.",
+    );
+  if (!(await matches(p, user.passwordHash)))
+    return fail("Incorrect password.");
+  const result = await users.updateOne(
+    {
+      ...filter,
+      _id: user._id,
+      userId: user.userId,
+      passwordHash: user.passwordHash,
+    },
+    {
+      $set: { emailVerifiedAt: new Date() },
+      $unset: {
+        verificationHash: "",
+        verificationExpiresAt: "",
+        verificationSentAt: "",
+      },
+    },
+  );
+  if (!result.modifiedCount)
+    return fail("This link is no longer valid. Request a new one.");
   return user;
 }
-export async function prepareSignupInvitations(user: Pick<User,"_id"|"userId"|"companyId"|"signupInvitesPending">) {
+export async function prepareSignupInvitations(
+  user: Pick<User, "_id" | "userId" | "companyId" | "signupInvitesPending">,
+) {
   if (!user.signupInvitesPending) return [];
-  const {users,companies}=await collections();
-  const company=await companies.findOne({_id:user.companyId,status:"test_active",plan:"professional"});
-  if(!company?.members.some(m=>m.userId===user.userId&&m.role==="admin")) return [];
-  const pending=company.members.filter(m=>!m.userId).map(m=>invitation(m.email));
-  if(pending.length) await changeCompany(company,{members:[...company.members.filter(m=>m.userId),...pending.map(i=>i.member)]});
-  await users.updateOne({_id:user._id,userId:user.userId},{$unset:{signupInvitesPending:""}});
-  return pending.map(i=>({email:i.member.email,raw:i.raw}));
+  const { users, companies } = await collections();
+  const company = await companies.findOne({
+    _id: user.companyId,
+    status: "test_active",
+    plan: "professional",
+  });
+  if (
+    !company?.members.some(
+      (m) => m.userId === user.userId && m.role === "admin",
+    )
+  )
+    return [];
+  const pending = company.members
+    .filter((m) => !m.userId)
+    .map((m) => invitation(m.email));
+  if (pending.length)
+    await changeCompany(company, {
+      members: [
+        ...company.members.filter((m) => m.userId),
+        ...pending.map((i) => i.member),
+      ],
+    });
+  await users.updateOne(
+    { _id: user._id, userId: user.userId },
+    { $unset: { signupInvitesPending: "" } },
+  );
+  return pending.map((i) => ({ email: i.member.email, raw: i.raw }));
+}
+
+// Password recovery uses a one-time hashed token, independent of registration verification.
+export async function reservePasswordReset(address: string) {
+  const normalized = email(address);
+  const { users } = await collections();
+  const raw = token(),
+    now = new Date();
+  const updated = await users.updateOne(
+    {
+      _id: normalized,
+      $or: [
+        { resetSentAt: { $exists: false } },
+        { resetSentAt: { $lte: new Date(now.getTime() - 60000) } },
+      ],
+    },
+    {
+      $set: {
+        resetHash: digest(raw),
+        resetExpiresAt: new Date(now.getTime() + 30 * 60000),
+        resetSentAt: now,
+      },
+    },
+  );
+  return updated.modifiedCount ? { address: normalized, raw } : null;
+}
+export async function resetPassword(f: FormData) {
+  const raw = field(f, "token", 64);
+  if (!validToken(raw))
+    return fail("This password reset link is invalid or expired.");
+  const p = password(f);
+  if (f.get("confirmPassword") !== p) return fail("Passwords do not match.");
+  const { users, sessions } = await collections();
+  const filter = {
+    resetHash: digest(raw),
+    resetExpiresAt: { $gt: new Date() },
+  };
+  const user = await users.findOne(filter);
+  if (!user)
+    return fail(
+      "This password reset link is invalid, expired or already used.",
+    );
+  const hash = await hashPassword(p);
+  const result = await users.updateOne(
+    {
+      ...filter,
+      _id: user._id,
+      userId: user.userId,
+      passwordHash: user.passwordHash,
+    },
+    {
+      $set: { passwordHash: hash, passwordVersion: token() },
+      $unset: {
+        resetHash: "",
+        resetExpiresAt: "",
+        resetSentAt: "",
+        verificationHash: "",
+        verificationExpiresAt: "",
+        verificationSentAt: "",
+        signupInvitesPending: "",
+      },
+    },
+  );
+  if (!result.modifiedCount) return fail("This link is no longer valid.");
+  await sessions.deleteMany({ email: user._id, userId: user.userId });
 }

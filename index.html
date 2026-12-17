@@ -288,6 +288,26 @@
       }
     }
     .publication-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:16px; padding-top:12px; border-top:1px solid #c8e1d7; }
+    .admin-tools { margin: 20px 0; padding: 20px; background: white; border: 1px solid #dce4e7; border-radius: 14px; }
+    .admin-tools[hidden] { display:none; }
+    .admin-tools h2 { margin:0 0 12px; }
+    .admin-tools .table-wrap { overflow-x:auto; }
+    .admin-tools table { border-collapse:collapse; width:100%; font-size:14px; }
+    .admin-tools th,.admin-tools td { padding:10px; border-bottom:1px solid #dce4e7; text-align:left; vertical-align:top; }
+    .admin-tools th { background:#f1f6f5; }
+    .manage-card { margin:12px 0; padding:16px; border:1px solid #dce4e7; border-radius:12px; }
+    .manage-card h3 { margin:6px 0; }
+    .manage-card .edit-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin:12px 0; }
+    .manage-card .edit-grid label { display:grid; gap:4px; }
+    .manage-card textarea { width:100%; min-height:75px; border:1px solid #cad6da; border-radius:8px; padding:10px; font:inherit; }
+    .manage-card input[type=checkbox] { min-width:0; flex:none; }
+    .manage-card .sector-checks { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:6px; }
+    .manage-card .sector-checks label { display:flex; gap:8px; align-items:center; }
+    .status-tag { display:inline-block; padding:3px 8px; border-radius:6px; background:#e8f1ef; font-size:12px; }
+    .status-tag[data-status=expired],.status-tag[data-status=duplicate],.status-tag[data-status=archived] { background:#f9e7d9; color:#794119; }
+    .cost-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin:14px 0; }
+    .cost-grid div { background:#f0f6f5; padding:12px; border-radius:8px; }
+    .cost-grid strong { display:block; font-size:20px; }
     .remove-opportunity { background:#fff2ef; border-color:#e2a09a; color:#9b3027; }
   </style>
   <main>
@@ -299,9 +319,25 @@
       <div class="line">
         <button onclick="load('demo')">3 local examples</button
         ><button onclick="load('live')">Load last 24 hours</button
-        ><button onclick="load('history')">History</button>
+        ><button onclick="load('history')">History</button><button onclick="openManagement()">Manage opportunities</button><button onclick="openCosts()">Cost dashboard</button>
       </div>
     </header>
+    <section class="admin-tools" id="management" hidden>
+      <div class="line" style="justify-content:space-between"><h2>Opportunity management</h2><button onclick="closeAdminTools()">Close</button></div>
+      <p><small>Archived and expired cards are hidden from customers. Editing does not change the original notice or AI history.</small></p>
+      <form class="line" onsubmit="event.preventDefault(); showManagement(1)">
+        <label>Status <select id="manageStatus" onchange="showManagement(1)"><option value="all">All</option><option value="active">Active</option><option value="expired">Expired</option><option value="archived">Archived</option><option value="duplicate">Consolidated duplicates</option></select></label>
+        <input id="manageQuery" aria-label="Search published opportunities" placeholder="Company, offer, notice or ID">
+        <button>Search</button>
+      </form>
+      <div id="manageResults" aria-live="polite"></div>
+    </section>
+    <section class="admin-tools" id="costDashboard" hidden>
+      <div class="line" style="justify-content:space-between"><h2>AI cost dashboard</h2><button onclick="closeAdminTools()">Close</button></div>
+      <label>Reporting period <select id="costDays" onchange="openCosts()"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All history</option></select></label>
+      <p><small>Estimated OpenAI charges in USD from stored API token usage and historical rates. Unknown costs are not counted as zero. Hosting, MongoDB and Resend charges are not included.</small></p>
+      <div id="costResults" aria-live="polite"></div>
+    </section>
     <div id="dataset" role="status">Loading Find a Tender…</div>
     <div class="panel">
       <div class="line">
@@ -443,10 +479,82 @@
       n == null ? "—" : "$" + n.toFixed(7).replace(/0{1,2}$/, "");
     const opt = (id, name) =>
       '<option value="' + e(id) + '">' + e(name) + "</option>";
+    let managementRows=[], managePage=1, eligibleSectors=[];
+    function closeAdminTools(){ $("management").hidden=true; $("costDashboard").hidden=true; }
+    function openManagement(id){
+      if(busy)return;
+      $("management").hidden=false; $("costDashboard").hidden=true;
+      $("manageStatus").value="all"; $("manageQuery").value=id||"";
+      $("management").scrollIntoView({behavior:"smooth"});
+      return showManagement(1);
+    }
+    async function showManagement(page=managePage) {
+      if(busy)return;
+      managePage=page;
+      $("manageResults").textContent="Loading opportunities…";
+      try {
+        const data=await api("opportunities",{page,state:val("manageStatus"),query:val("manageQuery")});
+        managementRows=data.rows;
+        $("manageResults").innerHTML="<p>"+e(data.count)+" matching opportunities</p>"+ (data.rows.map((d,i)=>manageCard(d,i)).join("")||"<p>No opportunities match.</p>")+
+          '<div class="line">'+(page>1?'<button onclick="showManagement('+ (page-1)+')">Previous</button>':'')+
+          '<span>Page '+e(page)+'</span>'+(page*30<data.count?'<button onclick="showManagement('+(page+1)+')">Next</button>':'')+'</div>';
+      } catch(err){$("manageResults").textContent=String(err);}
+    }
+    function manageCard(d,i){
+      const c=d.card||{}, s=c.sale||{}, options=(values,selected)=>values.map(([v,l])=>'<option value="'+e(v)+'" '+(v===selected?'selected':'')+'>'+e(l)+'</option>').join("");
+      let head='<section class="manage-card"><span class="status-tag" data-status="'+e(d.status)+'">'+e(d.status)+'</span><h3>'+e(c.offer)+'</h3><p>'+e(c.target)+' · '+e(d.tender||d.notice_id)+' · '+e(d.stage)+'</p><p><small>Created '+e(d.created_at?.slice(0,10))+' · Expires '+e(d.expires_at?.slice(0,10))+' · Sources '+e(d.source_notice_ids.join(", "))+(d.edited_at?' · Manually edited':'')+'</small></p>';
+      if(d.duplicate_of)return head+'<p>Consolidated into another record. <button onclick="openManagement('+e(JSON.stringify(d.duplicate_of))+')">Open canonical record</button></p></section>';
+      const similar=d.similar.length?'<p><em>Possible duplicates — review before archiving: </em>'+d.similar.map(x=>'<button onclick="openManagement('+e(JSON.stringify(x.id))+')">'+e(x.offer)+'</button>').join(" ")+'</p>':"";
+      return head+similar+'<details><summary>Edit opportunity</summary><form onsubmit="event.preventDefault(); saveManaged('+i+',this)">'+
+        '<div class="edit-grid"><label>Opportunity<input name="offer" required maxlength="500" value="'+e(c.offer)+'"></label>'+
+        '<label>Minimum GBP<input name="low" type="number" min="0" step="any" value="'+e(s.min_gbp??"")+'"></label>'+
+        '<label>Maximum GBP<input name="high" type="number" min="0" step="any" value="'+e(s.max_gbp??"")+'"></label>'+
+        '<label>Price confidence<select name="confidence">'+options([["low","Low"],["medium","Medium"],["high","High"],["unknown","Unknown"]],s.confidence||"unknown")+'</select></label>'+
+        '<label>Period<select name="period">'+options([["","Unknown"],["one_off","Per order"],["monthly","Monthly"],["annual","Annual"],["contract","Whole contract"]],s.period||"")+'</select></label></div>'+
+        '<p>Supplier sectors</p><div class="sector-checks">'+eligibleSectors.map(x=>'<label><input type="checkbox" name="sectors" value="'+e(x)+'" '+((c.sectors||[]).includes(x)?'checked':'')+'>'+e(x)+'</label>').join("")+'</div>'+
+        '<label>Acceptance rationale<textarea name="rationale" required maxlength="4000">'+e(c.rationale)+'</textarea></label><label>Uncertainty<textarea name="uncertainty" maxlength="2000">'+e(c.uncertainty)+'</textarea></label>'+
+        '<button type="submit">Save changes</button></form></details>'+
+        '<div class="line"><label>Expiry date (end of day UTC)<input id="expiry-'+i+'" type="date" value="'+e(d.expires_at?.slice(0,10))+'"></label><button onclick="manageLifecycle('+i+','+e(JSON.stringify('expiry'))+')">Save expiry</button>'+
+        (d.status==="active"?'<button onclick="manageLifecycle('+i+','+e(JSON.stringify('archive'))+')">Archive</button>':'<button onclick="manageLifecycle('+i+','+e(JSON.stringify('restore'))+')">Restore / publish</button>')+'</div></section>';
+    }
+    async function saveManaged(i,form){
+      if(busy)return;
+      const f=new FormData(form), number=k=>f.get(k)===""?null:Number(f.get(k));
+      try{
+        await api("edit_opportunity",{id:managementRows[i].id,data:{offer:f.get("offer"),rationale:f.get("rationale"),uncertainty:f.get("uncertainty"),sectors:f.getAll("sectors"),low:number("low"),high:number("high"),confidence:f.get("confidence"),period:f.get("period")||null}});
+        await showManagement();info("Opportunity updated.");
+      }catch(err){alert(String(err))}
+    }
+    async function manageLifecycle(i,action){
+      if(busy)return;
+      if(action==="archive"&&!confirm("Archive this opportunity and hide it from customers?"))return;
+      const day=val("expiry-"+i);
+      try{
+        await api("opportunity_lifecycle",{id:managementRows[i].id,action,expiry:day?day+"T23:59:59Z":null});
+        await showManagement();info("Opportunity lifecycle updated.");
+      }catch(err){alert(String(err))}
+    }
+    async function openCosts(){
+      if(busy)return;
+      $("costDashboard").hidden=false;$("management").hidden=true;
+      $("costDashboard").scrollIntoView({behavior:"smooth"});
+      $("costResults").textContent="Loading cost history…";
+      try {
+        const d=await api("cost_dashboard",{days:Number(val("costDays"))}),t=d.totals;
+        const fmt=n=>Number(n).toLocaleString("en-GB"), cash=n=>"$"+Number(n).toFixed(5);
+        const summary=[["Known estimated cost",cash(t.usd)],["Notices",fmt(t.notices)],["Recorded model calls",fmt(t.calls)],["Unknown costs",fmt(t.unpriced)],["Input tokens",fmt(t.input)],["Cached input",fmt(t.cached)],["Output tokens",fmt(t.output)],["Opportunity cards generated",fmt(t.cards)],["Errors",fmt(t.errors)],["Mean known cost / notice",t.notices&&!t.unpriced?cash(t.usd/t.notices):"Incomplete"]];
+        const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+e(x)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+e(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+        $("costResults").innerHTML='<div class="cost-grid">'+summary.map(([k,v])=>'<div><small>'+e(k)+'</small><strong>'+e(v)+'</strong></div>').join("")+'</div>'+
+          '<h3>Cost by model</h3>'+table(["Model","Calls","Known cost","Unpriced","Input","Cached","Output"],d.models.map(m=>[m.model,fmt(m.calls),cash(m.usd),fmt(m.unpriced),fmt(m.input),fmt(m.cached),fmt(m.output)]))+
+          '<h3>Daily usage (UTC)</h3>'+table(["Date","Calls","Known cost","Unpriced"],d.daily.map(m=>[m.date,fmt(m.calls),cash(m.usd),fmt(m.unpriced)]))+
+          (t.unknown_date?'<p><small>'+e(t.unknown_date)+' older records have no date; only shown in all history.</small></p>':'');
+      }catch(err){$("costResults").textContent=String(err)}
+    }
     async function refresh() {
       const c = await api("settings"),
         prev = val("model"),
         skill = val("skill");
+      eligibleSectors=c.sectors;
       $("allowed").innerHTML = c.sectors
         .map((s) => "<li>" + e(s) + "</li>")
         .join("");
@@ -839,13 +947,13 @@
     function publicationControls(x, i, cardIndex, preview) {
       const state = x.publication?.[cardIndex] || { state: "unpublished" };
       const label = state.state === "saved"
-        ? "Saved to MongoDB · " + new Date(state.created_at).toLocaleString("en-GB")
+        ? (state.duplicate?"Matched existing opportunity · ":"Saved to MongoDB · ") + (state.lifecycle?state.lifecycle+" at publication · ":"") + new Date(state.created_at).toLocaleString("en-GB")
         : state.state === "deleted"
           ? "Deleted from website · analysis retained"
           : state.state === "failed" ? state.error : "Not published";
       if (preview) return '<p><small>' + e(label) + '</small></p>';
       const action = state.state === "saved"
-        ? '<button class="remove-opportunity" onclick="deleteOpportunity(' + i + ',' + cardIndex + ')">Delete opportunity</button>'
+        ? '<button onclick="openManagement(\'' + e(state.id) + '\')">Edit / lifecycle</button> <button class="remove-opportunity" onclick="deleteOpportunity(' + i + ',' + cardIndex + ')">Delete opportunity</button>'
         : state.state === "deleted" || x.result?.review
           ? ""
           : '<button onclick="publishOpportunity(' + i + ',' + cardIndex + ')">' +

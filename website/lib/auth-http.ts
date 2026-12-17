@@ -27,7 +27,7 @@ export function errorText(e: unknown) {
 }
 export async function signIn(
   r: Request,
-  user: { _id: string; userId: string },
+  user: { _id: string; userId: string; passwordHash: string },
   location = "/dashboard",
 ) {
   const res = redirectTo(location);

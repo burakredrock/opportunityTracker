@@ -1,3 +1,4 @@
+import { visibleOpportunityQuery } from "./lifecycle";
 import { canAccess, type Access } from "./membership";
 import { MongoClient } from "mongodb";
 import { config } from "dotenv";
@@ -53,37 +54,34 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
   );
   const docs = await db
     .collection("opportunities")
-    .find(
-      { published: true },
-      {
-        projection: {
-          _id: 1,
-          published: 1,
-          created_at: 1,
-          work_location: 1,
-          ...(account
-            ? {
-                contractor_contact: 1,
-                "card.target": 1,
-                "card.offer": 1,
-                "card.rationale": 1,
-                "raw_notice.tender.title": 1,
-                "raw_notice.tender.description": 1,
-                notice_id: 1,
-              }
-            : {}),
-          "card.sectors": 1,
-          "card.basis": 1,
-          "card.sale.min_gbp": 1,
-          "card.sale.max_gbp": 1,
-          "card.sale.band": 1,
-          "card.sale.confidence": 1,
-          "card.sale.period": 1,
-        },
-        sort: { created_at: -1, _id: -1 },
-        maxTimeMS: 5000,
+    .find(visibleOpportunityQuery(), {
+      projection: {
+        _id: 1,
+        published: 1,
+        created_at: 1,
+        work_location: 1,
+        ...(account
+          ? {
+              contractor_contact: 1,
+              "card.target": 1,
+              "card.offer": 1,
+              "card.rationale": 1,
+              "raw_notice.tender.title": 1,
+              "raw_notice.tender.description": 1,
+              notice_id: 1,
+            }
+          : {}),
+        "card.sectors": 1,
+        "card.basis": 1,
+        "card.sale.min_gbp": 1,
+        "card.sale.max_gbp": 1,
+        "card.sale.band": 1,
+        "card.sale.confidence": 1,
+        "card.sale.period": 1,
       },
-    )
+      sort: { created_at: -1, _id: -1 },
+      maxTimeMS: 5000,
+    })
     .toArray();
   return {
     opportunities: docs

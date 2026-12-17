@@ -1,3 +1,4 @@
+import { visibleOpportunityQuery } from "./lifecycle";
 import { cookies } from "next/headers";
 import { connect } from "./mongodb";
 import { withinDeadline } from "./deadline";
@@ -89,7 +90,7 @@ export async function changeSaved(
         const exists = await db
           .collection<{ _id: string; published: boolean }>("opportunities")
           .findOne(
-            { _id: id, published: true },
+            { _id: id, ...visibleOpportunityQuery() },
             { projection: { _id: 1 }, maxTimeMS: 3000 },
           );
         if (!exists) throw new Error("Opportunity unavailable");

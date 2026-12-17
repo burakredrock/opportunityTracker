@@ -156,6 +156,26 @@ try:
         assert "error=" in r.url, r.url
         api.post("/api/auth/account",form={"action":"remove","email":"api-team@example.invalid"})
         assert invitee.get("/api/opportunities/export").status == 403
+        # Recovery: neutral response for unknown addresses, hashed single-use link,
+        # expiry and session invalidation after changing password.
+        resetter = pw.request.new_context(base_url=base)
+        assert resetter.post("/api/auth/forgot-password",form={"email":"not-found@example.invalid"}).url.endswith("sent=1")
+        assert resetter.post("/api/auth/forgot-password",form={"email":payload["email"]}).url.endswith("sent=1")
+        reset_raw=parse_qs(urlparse(email_link(payload["email"],"/reset-password")).query)["token"][0]
+        assert db.users.find_one({"_id":payload["email"]})["resetHash"] != reset_raw
+        reset_form={"token":reset_raw,"password":"new-long-password","confirmPassword":"wrong"}
+        assert "error=" in resetter.post("/api/auth/reset-password",form=reset_form).url
+        reset_form["confirmPassword"]="new-long-password"
+        assert "notice=password" in resetter.post("/api/auth/reset-password",form=reset_form).url
+        assert api.get("/api/opportunities/export").status==403
+        assert "error=" in resetter.post("/api/auth/reset-password",form=reset_form).url
+        assert "error=" in api.post("/api/auth/login",form={"email":payload["email"],"password":payload["password"]}).url
+        assert "/dashboard" in api.post("/api/auth/login",form={"email":payload["email"],"password":"new-long-password"}).url
+        resetter.dispose()
+        db.opportunities.update_one({"_id":"a"*32},{"$set":{"published":True,"expires_at":now-timedelta(seconds=1)}})
+        assert len(api.get("/api/opportunities").json()["opportunities"])==1
+        assert "PRIVATE COMPANY" not in api.get("/api/opportunities/export").text()
+        db.opportunities.update_one({"_id":"a"*32},{"$unset":{"expires_at":""}})
         api.post("/api/auth/logout")
         assert api.get("/api/opportunities/export").status == 403
         # Initial team invitations must wait until the company admin verifies.

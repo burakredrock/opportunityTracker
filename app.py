@@ -148,7 +148,7 @@ def migrate():
             "create table if not exists batches(id integer primary key,created text,model text,mode text,skill text,settings text,source text,rates text)"
         )
         cols = {x[1] for x in c.execute("pragma table_info(runs)")}
-        for name in ["batch integer", "metrics text", "error text", "publication text"]:
+        for name in ["batch integer", "metrics text", "error text", "publication text", "finished_at text"]:
             if name.split()[0] not in cols:
                 c.execute("alter table runs add column " + name)
         c.execute(
@@ -433,7 +433,7 @@ def invoke(batch, index):
     )
     with db() as c:
         n = c.execute(
-            "insert into runs(notice,ocid,raw,result,version,batch,metrics,error) values(?,?,?,?,?,?,?,?)",
+            "insert into runs(notice,ocid,raw,result,version,batch,metrics,error,finished_at) values(?,?,?,?,?,?,?,?,?)",
             (
                 a["id"],
                 a["ocid"],
@@ -443,6 +443,7 @@ def invoke(batch, index):
                 batch,
                 json.dumps(m),
                 error,
+                now().isoformat(),
             ),
         ).lastrowid
     return publish_run(n)
@@ -527,8 +528,69 @@ def row(x):
     )
 
 
+def cost_dashboard(days=30):
+    days=int(days)
+    if days not in (1,7,30,90,0):
+        raise ValueError("Invalid reporting period.")
+    cutoff=(now()-timedelta(days=days)).isoformat() if days else ""
+    totals={"notices":0,"calls":0,"unpriced":0,"input":0,"cached":0,"output":0,"usd":0.0,"cards":0,"errors":0,"unknown_date":0}
+    daily,models={},{}
+    with db() as c:
+        records=c.execute("select runs.*, batches.created as batch_created, batches.model as batch_model from runs left join batches on runs.batch=batches.id")
+        for r in records:
+            date=r["finished_at"] or r["batch_created"]
+            if not date:
+                totals["unknown_date"]+=1
+                if days:
+                    continue
+            elif days and date<cutoff:
+                continue
+            m=json.loads(r["metrics"] or "null") or {}
+            cards=len((json.loads(r["result"] or "null") or {}).get("cards",[]))
+            totals["notices"]+=1
+            totals["cards"]+=cards
+            totals["errors"]+=bool(r["error"])
+            group=daily.setdefault(date[:10] if date else "Unknown date", {"usd":0.0,"calls":0,"unpriced":0})
+            calls=m.get("calls") or ([m] if m else [])
+            if not calls:
+                totals["unpriced"]+=1
+                group["unpriced"]+=1
+            for call in calls:
+                model=call.get("model") or m.get("model") or r["batch_model"] or "Unknown"
+                model_group=models.setdefault(model,{"calls":0,"usd":0.0,"unpriced":0,"input":0,"cached":0,"output":0})
+                totals["calls"]+=1
+                group["calls"]+=1
+                model_group["calls"]+=1
+                for key in ("input","cached","output"):
+                    n=call.get(key)
+                    if isinstance(n,int) and n>=0:
+                        totals[key]+=n
+                        model_group[key]+=n
+                cost=call.get("usd")
+                if isinstance(cost,(int,float)) and cost>=0:
+                    for target in (totals,group,model_group):
+                        target["usd"]+=cost
+                else:
+                    for target in (totals,group,model_group):
+                        target["unpriced"]+=1
+    return {"totals":totals,"daily":[{"date":k,**v} for k,v in sorted(daily.items(),reverse=True)],
+            "models":[{"model":k,**v} for k,v in sorted(models.items(),key=lambda item:item[1]["usd"],reverse=True)],
+            "days":days}
+
+
 def action(d):
     op = d["op"]
+    if op == "cost_dashboard":
+        return cost_dashboard(d.get("days",30))
+    if op == "opportunities":
+        with lock:
+            return opportunity_store.list_cards(d.get("state","all"),d.get("query",""),d.get("page",1))
+    if op == "edit_opportunity":
+        with lock:
+            return opportunity_store.edit_card(d["id"],d["data"])
+    if op == "opportunity_lifecycle":
+        with lock:
+            return opportunity_store.change_lifecycle(d["id"],d["action"],d.get("expiry"))
     if op == "settings":
         return settings()
     if op == "start":

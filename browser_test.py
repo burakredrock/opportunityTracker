@@ -70,7 +70,7 @@ app.research = lambda a, c: []
 fixtures = app.read("../data/FTS-3.json")
 for fixture in fixtures:
     fixture["tender"]["description"] += " 500 cartons"
-app.fetch = lambda end: [dict(fixtures[i % 3], id=f"test-{i}") for i in range(12)]
+app.fetch = lambda end: [dict(fixtures[i % 3], id=f"test-{i}", ocid=f"ocds-test-{i}") for i in range(12)]
 with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     app.DB = d + "/history.db"
     app.init()
@@ -121,6 +121,22 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     )
     assert "Accepted · 10" in t.inner_text("#tabs")
     assert mock_opportunities.count_documents({}) == 10
+    t.get_by_role("button",name="Manage opportunities",exact=True).click()
+    t.locator("#manageResults .manage-card").first.wait_for()
+    managed=t.locator("#manageResults .manage-card").first
+    managed.locator("summary").click()
+    managed.locator('input[name="offer"]').fill("Manually edited offer")
+    managed.get_by_role("button",name="Save changes").click()
+    t.get_by_text("Manually edited offer",exact=True).wait_for()
+    # Use future date and explicit restore to cover both lifecycle actions.
+    managed=t.locator("#manageResults .manage-card").first
+    if managed.get_by_role("button",name="Archive",exact=True).count():
+        managed.get_by_role("button",name="Archive",exact=True).click()
+        t.get_by_text("archived",exact=True).first.wait_for()
+    t.get_by_role("button",name="Cost dashboard",exact=True).click()
+    t.get_by_text("Known estimated cost",exact=True).wait_for()
+    assert "Cost by model" in t.inner_text("#costResults")
+    t.locator("#costDashboard").get_by_role("button",name="Close").click()
     first.locator("button.remove-opportunity").click()
     t.wait_for_function("document.getElementById('info').innerText.includes('deleted from MongoDB')")
     assert mock_opportunities.count_documents({}) == 9

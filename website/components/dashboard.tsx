@@ -116,8 +116,17 @@ export function Dashboard({
               {initial.error}
             </div>
           )}
-          {initial.emailSent && <div className="notice-banner neutral" role="status">Invitation email accepted for delivery.</div>}
-          {initial.emailFailed && <div className="notice-banner" role="alert">Some invitation emails could not be sent. Use the private links below or resend from team management.</div>}
+          {initial.emailSent && (
+            <div className="notice-banner neutral" role="status">
+              Invitation email accepted for delivery.
+            </div>
+          )}
+          {initial.emailFailed && (
+            <div className="notice-banner" role="alert">
+              Some invitation emails could not be sent. Use the private links
+              below or resend from team management.
+            </div>
+          )}
           {initial.success && (
             <div className="notice-banner neutral" role="status">
               Changes saved.
@@ -249,7 +258,9 @@ export function Dashboard({
                         <form action={action} method="post">
                           <Hidden name="invite" />
                           <input type="hidden" name="email" value={m.email} />
-                          <button className="button secondary">Resend invitation</button>
+                          <button className="button secondary">
+                            Resend invitation
+                          </button>
                         </form>
                       )}
                       <form action={action} method="post">
@@ -299,9 +310,7 @@ export function Dashboard({
                     New team member email
                     <input type="email" name="email" required maxLength={254} />
                   </label>
-                  <button className="button primary">
-                    Send invitation
-                  </button>
+                  <button className="button primary">Send invitation</button>
                 </form>
               )}
             </section>
@@ -438,8 +447,8 @@ export function Dashboard({
                   <button className="button primary">Change password</button>
                 </form>
                 <p className="tiny muted">
-                  Changing your password signs you out of all sessions.
-                  Email-based password reset is not available.
+                  Changing your password signs you out of all sessions. Use the
+                  Forgot password link on the sign-in page if needed.
                 </p>
               </section>
             </>
