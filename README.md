@@ -50,3 +50,7 @@ Each opportunity includes a GBP range or a size band, time basis, qualitative co
 | Major | 1,000,000 | open |
 
 The website review checkbox is on by default. For an initially accepted notice the app reads up to four public HTTPS pages from matching supplier domains in the notice. This requires local DNS and outbound HTTPS. No general web search or independent price lookup is performed. If text is available, one additional paid Responses API call reassesses the draft using those excerpts. That assessment can revise the pricing or reject the initial opportunity. A site or review failure retains the draft. Review both the evidence and the supplied links before relying on a result. Website content can change between replays. Model costs and token counts include both stages when reported, with details under Model calls.
+
+## Opportunity Tracker müşteri sitesi
+
+Yeni müşteri sitesi `website/` altında, mevcut Python analiz uygulamasından bağımsız çalışır. Node.js 20.9+ ile `cd website`, `npm ci`, `npm run dev` komutlarını çalıştırın ve http://localhost:3000 adresini açın. Canlı UK6/UK7 ilan akışı doğrudan Find a Tender API'den gelir ve OpenAI çağrısı yapmaz. Login, register ve üyelik ekranları önizlemedir; henüz veritabanı veya ödeme bağlantısı yoktur. Ayrıntılar: [website/README.md](website/README.md).

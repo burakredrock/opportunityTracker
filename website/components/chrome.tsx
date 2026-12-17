@@ -1,0 +1,136 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ArrowUpRight, Menu, X, Radar } from "lucide-react";
+import { useState } from "react";
+
+export function Wordmark() {
+  return (
+    <Link href="/" className="wordmark" aria-label="Opportunity Tracker home">
+      <span className="wordmark-icon">
+        <Radar size={23} strokeWidth={1.9} />
+      </span>
+      <span>
+        Opportunity<span className="wordmark-light">Tracker</span>
+      </span>
+    </Link>
+  );
+}
+export function Header() {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const navigation = [
+    ["/opportunities", "Opportunities"],
+    ["/#how-it-works", "How it works"],
+    ["/pricing", "Pricing"],
+  ];
+  return (
+    <header className="site-header">
+      <div className="container header-inner">
+        <Wordmark />
+        <button
+          className="icon-button mobile-toggle"
+          aria-label={open ? "Close menu" : "Open menu"}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X /> : <Menu />}
+        </button>
+        <nav
+          className={"main-nav" + (open ? " mobile-open" : "")}
+          aria-label="Main navigation"
+        >
+          {navigation.map(([href, label]) => (
+            <Link
+              key={href}
+              href={href}
+              className={
+                path === href ||
+                (href === "/opportunities" && path.startsWith(href + "/"))
+                  ? "active"
+                  : ""
+              }
+              onClick={() => setOpen(false)}
+            >
+              {label}
+            </Link>
+          ))}
+          <div className="mobile-actions">
+            <Link href="/login" onClick={() => setOpen(false)}>
+              Sign in
+            </Link>
+            <Link
+              className="button primary"
+              href="/register"
+              onClick={() => setOpen(false)}
+            >
+              Get started
+            </Link>
+          </div>
+        </nav>
+        <div className="nav-actions">
+          <Link className="text-link" href="/login">
+            Sign in
+          </Link>
+          <Link className="button primary" href="/register">
+            Get started <ArrowUpRight size={16} />
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+export function Footer() {
+  return (
+    <footer className="site-footer">
+      <div className="container">
+        <div className="footer-main">
+          <div>
+            <Wordmark />
+            <p>
+              UK public contract intelligence for suppliers and business
+              development teams.
+            </p>
+            <span className="muted tiny">Product preview · UK</span>
+          </div>
+          <div>
+            <h4>Explore</h4>
+            <Link href="/opportunities">Opportunities</Link>
+            <Link href="/#how-it-works">How it works</Link>
+            <Link href="/pricing">Membership</Link>
+          </div>
+          <div>
+            <h4>Account</h4>
+            <Link href="/login">Sign in</Link>
+            <Link href="/register">Create an account</Link>
+            <Link href="/dashboard">Dashboard preview</Link>
+          </div>
+          <div>
+            <h4>Data source</h4>
+            <a
+              href="https://www.find-tender.service.gov.uk/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Find a Tender <ArrowUpRight size={13} />
+            </a>
+            <a
+              href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open Government Licence <ArrowUpRight size={13} />
+            </a>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <span>Opportunity Tracker · Product preview</span>
+          <span>
+            Contains public sector information licensed under the Open
+            Government Licence v3.0.
+          </span>
+        </div>
+      </div>
+    </footer>
+  );
+}
