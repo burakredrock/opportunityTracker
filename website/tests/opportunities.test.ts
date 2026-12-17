@@ -139,3 +139,26 @@ test("work locations are shown without private contractor details; only an expli
     ["East of England (UKH16)"],
   );
 });
+
+test("contact fields are member-only and unsafe website links are removed", () => {
+  const doc = {
+    ...privateDoc,
+    contractor_contact: {
+      company_name: "SECRET COMPANY",
+      contact_point: {
+        email: "SECRET@example.invalid",
+        telephone: "01234567890",
+        name: "Private contact",
+        url: "javascript:alert(1)",
+      },
+      website: "https://example.invalid",
+    },
+  };
+  const guest = toPublicOpportunity(doc)!;
+  assert(!JSON.stringify(guest).includes("SECRET"));
+  const contact = toPublicOpportunity(doc, true)!.member!.contact;
+  assert.equal(contact.email, "SECRET@example.invalid");
+  assert.equal(contact.telephone, "01234567890");
+  assert.equal(contact.website, "https://example.invalid/");
+  assert.equal(contact.contactUrl, null);
+});

@@ -44,6 +44,14 @@ export type PublicOpportunity = {
     description: string;
     rationale: string;
     noticeUrl: string | null;
+    contact: {
+      name: string;
+      email: string;
+      telephone: string;
+      faxNumber: string;
+      contactUrl: string | null;
+      website: string | null;
+    };
   };
 };
 export type Feed = { opportunities: PublicOpportunity[]; fetchedAt: string };
@@ -159,6 +167,21 @@ export function toPublicOpportunity(
   const notice = object(doc.raw_notice),
     tender = object(notice.tender);
   const safeText = (v: unknown) => (typeof v === "string" ? v : "");
+  const contact = object(doc.contractor_contact),
+    point = object(contact.contact_point);
+  const web = (v: unknown) => {
+    if (typeof v !== "string") return null;
+    try {
+      const url = new URL(v);
+      return ["http:", "https:"].includes(url.protocol) &&
+        !url.username &&
+        !url.password
+        ? url.href
+        : null;
+    } catch {
+      return null;
+    }
+  };
   return {
     id: doc._id,
     sectors,
@@ -179,6 +202,14 @@ export function toPublicOpportunity(
             tender: safeText(tender.title),
             description: safeText(tender.description),
             rationale: safeText(card.rationale),
+            contact: {
+              name: safeText(point.name),
+              email: safeText(point.email),
+              telephone: safeText(point.telephone),
+              faxNumber: safeText(point.faxNumber),
+              contactUrl: web(point.url),
+              website: web(contact.website),
+            },
             noticeUrl:
               typeof doc.notice_id === "string" &&
               /^\d{6}-\d{4}$/.test(doc.notice_id)

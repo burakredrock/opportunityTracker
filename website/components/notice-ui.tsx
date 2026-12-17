@@ -107,23 +107,31 @@ export function SaveButton({
   label?: boolean;
   duplicate?: boolean;
 }) {
-  const { saved, toggleSaved } = useFeed();
+  const { saved } = useFeed();
   const selected = saved.includes(id);
   return (
-    <button
-      className={
-        (label ? "button secondary small" : "icon-button save-button") +
-        (selected ? " is-saved" : "")
-      }
-      aria-label={selected ? "Remove saved opportunity" : "Save opportunity"}
-      aria-pressed={selected}
-      tabIndex={duplicate ? -1 : undefined}
-      title={selected ? "Remove saved opportunity" : "Save opportunity"}
-      onClick={() => toggleSaved(id)}
-    >
-      <Bookmark size={18} fill={selected ? "currentColor" : "none"} />
-      {label && (selected ? "Saved" : "Save opportunity")}
-    </button>
+    <form className="save-form" method="post" action="/api/saved">
+      <input type="hidden" name="id" value={id} />
+      <input
+        type="hidden"
+        name="operation"
+        value={selected ? "remove" : "save"}
+      />
+      <button
+        type="submit"
+        className={
+          (label ? "button secondary small" : "icon-button save-button") +
+          (selected ? " is-saved" : "")
+        }
+        aria-label={selected ? "Remove saved opportunity" : "Save opportunity"}
+        aria-pressed={selected}
+        tabIndex={duplicate ? -1 : undefined}
+        title={selected ? "Remove saved opportunity" : "Save opportunity"}
+      >
+        <Bookmark size={18} fill={selected ? "currentColor" : "none"} />
+        {label && (selected ? "Saved" : "Save opportunity")}
+      </button>
+    </form>
   );
 }
 export function NoticeCard({
@@ -247,7 +255,7 @@ export function NoticeExplorer({
   formAction?: string;
   tab?: string;
 }) {
-  const { feed, loading, saved, toggleSaved } = useFeed();
+  const { feed, loading, saved, savedError } = useFeed();
   const [search, setSearch] = useState(initial.q || ""),
     [category, setCategory] = useState(initial.category || "all"),
     [confidence, setConfidence] = useState(initial.confidence || "all"),
@@ -344,6 +352,11 @@ export function NoticeExplorer({
   return (
     <div className="explorer">
       <FeedError />
+      {onlySaved && savedError && (
+        <div className="notice-banner" role="alert">
+          {savedError}
+        </div>
+      )}
       <form className="filter-panel" method="get" action={formAction}>
         {tab && <input type="hidden" name="tab" value={tab} />}
         <label className="search-box">
@@ -519,9 +532,13 @@ export function NoticeExplorer({
           {missing.map((id) => (
             <div key={id}>
               <span>Unavailable opportunity</span>
-              <button className="text-button" onClick={() => toggleSaved(id)}>
-                Remove
-              </button>
+              <form className="save-form" method="post" action="/api/saved">
+                <input type="hidden" name="id" value={id} />
+                <input type="hidden" name="operation" value="remove" />
+                <button className="text-button" type="submit">
+                  Remove
+                </button>
+              </form>
             </div>
           ))}
         </div>

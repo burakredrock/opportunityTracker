@@ -2275,3 +2275,7 @@ textarea {
   .ticker-viewport { overflow-x: auto; }
   .ticker-track { animation: none; }
 }
+
+.save-form { display: inline-flex; flex-shrink: 0; margin: 0; }
+.detail-side .surface + .surface { margin-top: 14px; }
+.detail-side p { overflow-wrap: anywhere; }

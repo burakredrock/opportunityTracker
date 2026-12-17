@@ -3,6 +3,7 @@ import { FeedProvider } from "@/components/feed-provider";
 import { Header, Footer } from "@/components/chrome";
 import "./globals.css";
 import { isMember } from "@/lib/session";
+import { readSaved } from "@/lib/saved";
 import { readPublicFeed } from "@/lib/mongodb";
 
 export const dynamic = "force-dynamic";
@@ -24,11 +25,19 @@ export default async function RootLayout({
   // Render actual public opportunities in the initial HTML. Hydration is only
   // needed for interactions and subsequent refreshes.
   const member = await isMember();
-  const initial = await readPublicFeed(member);
+  const [initial, bookmarks] = await Promise.all([
+    readPublicFeed(member),
+    readSaved(),
+  ]);
   return (
     <html lang="en-GB">
       <body>
-        <FeedProvider initialFeed={initial.feed} initialError={initial.error}>
+        <FeedProvider
+          initialFeed={initial.feed}
+          initialError={initial.error}
+          initialSaved={bookmarks.ids}
+          initialSavedError={bookmarks.error}
+        >
           <Header member={member} />
           <main id="main">{children}</main>
           <Footer />

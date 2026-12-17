@@ -18,7 +18,9 @@ server.autoresponds("hello", ok=1, isWritablePrimary=True, maxWireVersion=17, mi
 now = datetime.now(timezone.utc)
 docs = [
     {"_id": "a"*32, "published": True, "created_at": now,
-     "notice_id": "119484-2026", "work_location": {"cities": ["London"], "regions": [], "countries": []},
+     "notice_id": "119484-2026",
+     "contractor_contact": {"company_name": "PRIVATE COMPANY", "contact_point": {"name": "PRIVATE CONTACT", "email": "private-contact@example.invalid", "telephone": "01234 567890"}, "website": "https://private-company.example.invalid"},
+     "work_location": {"cities": ["London"], "regions": [], "countries": []},
      "raw_notice": {"tender": {"title": "PRIVATE PROJECT", "description": "Private contract description"}},
      "card": {"target": "PRIVATE COMPANY", "offer": "PRIVATE PRODUCT", "rationale": "Private rationale",
               "sectors": ["Heating, cooling and plumbing"], "basis": "hypothesis",
@@ -28,6 +30,8 @@ docs = [
      "sale": {"min_gbp": 15000, "max_gbp": 35000, "confidence": "high", "period": "annual"}}},
 ]
 
+bookmarks = {}
+
 def handle():
     while server.running:
         try:
@@ -36,8 +40,24 @@ def handle():
             continue
         if not req:
             break
-        if req.command_name.lower() == "find":
-            req.reply({"ok": 1, "cursor": {"id": Int64(0), "ns": "opportunity_tracker.opportunities", "firstBatch": docs}})
+        command = req.command_name.lower()
+        if command == "find":
+            name = req.doc["find"]
+            query = req.doc.get("filter", {})
+            if name == "saved_opportunities":
+                batch = [v for v in bookmarks.values() if v["owner"] == query.get("owner")]
+            else:
+                batch = [v for v in docs if not query.get("_id") or v["_id"] == query["_id"]]
+            req.reply({"ok": 1, "cursor": {"id": Int64(0), "ns": "opportunity_tracker." + name, "firstBatch": batch}})
+        elif command == "update" and req.doc.get("update") == "saved_opportunities":
+            update = req.doc["updates"][0]
+            key = update["q"]["_id"]
+            bookmarks.setdefault(key, {"_id": key, **update["u"]["$setOnInsert"]})
+            req.reply({"ok": 1, "n": 1, "nModified": 1})
+        elif command == "delete" and req.doc.get("delete") == "saved_opportunities":
+            key = req.doc["deletes"][0]["q"]["_id"]
+            bookmarks.pop(key, None)
+            req.reply({"ok": 1, "n": 1})
         else:
             req.ok()
 
@@ -68,6 +88,14 @@ try:
         assert page.locator("article.notice-card").count() == 2
         assert "London" in page.inner_text("body")
         assert "PRIVATE" not in page.content()
+        # Guest bookmarks also work before browser JavaScript starts.
+        page.locator("article.notice-card").first.get_by_role("button", name="Save opportunity").click()
+        assert page.locator("article.notice-card").first.get_by_role("button", name="Remove saved opportunity").is_visible()
+        page.goto(base+"/dashboard?tab=saved")
+        assert page.locator("article.notice-card").count() == 1
+        page.locator("article.notice-card").first.get_by_role("button", name="Remove saved opportunity").click()
+        assert page.locator("article.notice-card").count() == 0
+        page.goto(base+"/opportunities")
         page.get_by_label("Work location").select_option("London")
         page.get_by_role("button", name="Apply filters").click()
         assert page.locator("article.notice-card").count() == 1
@@ -91,13 +119,40 @@ try:
         assert "PRIVATE COMPANY" in page.inner_text("body")
         member_data = ctx.request.get(base+"/api/opportunities").json()
         assert member_data["opportunities"][0]["member"]["contractor"] == "PRIVATE COMPANY"
+        assert member_data["opportunities"][0]["member"]["contact"]["email"] == "private-contact@example.invalid"
+        page.goto(base+"/opportunities")
+        page.locator("article.notice-card").first.get_by_role("button", name="Save opportunity").click()
+        assert len(bookmarks) == 1
         page.goto(base+"/opportunities/"+"a"*32)
         assert "PRIVATE PROJECT" in page.inner_text("body")
+        assert "private-contact@example.invalid" in page.inner_text("body")
+        assert page.get_by_role("link", name="Company website").get_attribute("href") == "https://private-company.example.invalid/"
+        assert page.get_by_role("button", name="Remove saved opportunity").is_visible()
+        page.get_by_role("button", name="Remove saved opportunity").click()
+        assert len(bookmarks) == 0
+        page.get_by_role("button", name="Save opportunity").click()
+        assert len(bookmarks) == 1
+        page.goto(base+"/dashboard?tab=saved")
+        assert page.locator("article.notice-card").count() == 1
+        # A new browser logged in to the same test account sees the saved record.
+        other = browser.new_context(java_script_enabled=False)
+        other_page = other.new_page()
+        other_page.goto(base+"/login")
+        other_page.get_by_label("Work email").fill("demo@example.invalid")
+        other_page.get_by_label("Password", exact=True).fill("test-password-only")
+        other_page.get_by_role("button", name="Sign in").click()
+        other_page.goto(base+"/dashboard?tab=saved")
+        assert other_page.locator("article.notice-card").count() == 1
+        other_page.locator("article.notice-card").first.get_by_role("button", name="Remove saved opportunity").click()
+        assert len(bookmarks) == 0
+        other.close()
         page.get_by_role("button", name="Sign out").last.click()
         assert "/login" in page.url
         page.goto(base+"/opportunities")
         assert "PRIVATE" not in page.content()
         assert "PRIVATE" not in json.dumps(ctx.request.get(base+"/api/opportunities").json())
+        assert "private-contact@example.invalid" not in page.content()
+        assert "private-contact@example.invalid" not in json.dumps(ctx.request.get(base+"/api/opportunities").json())
         # Latest feed works without hydration, wraps seamlessly and caps at 15 unique cards.
         page.goto(base+"/")
         assert page.locator(".ticker-original").count() == 2
@@ -132,7 +187,7 @@ try:
         assert page.locator(".ticker-copy").is_hidden()
         ctx.close()
         browser.close()
-    print("Website native filters, locations, login, protected details, logout, looping latest opportunities OK")
+    print("Website native filters, locations, login, protected details, logout, looping latest opportunities, saved persistence and contact privacy OK")
 finally:
     os.killpg(p.pid, signal.SIGTERM)
     p.wait(timeout=10)

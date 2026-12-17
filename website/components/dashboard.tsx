@@ -83,11 +83,19 @@ export function Dashboard({
             ))}
           </nav>
           <div className="dashboard-sidebar-foot">
-            Local bookmarks are saved on this device. Account and billing
-            services are pending.
+            {member
+              ? "Your saved opportunities are linked to this test account."
+              : "Guest bookmarks are saved on this browser. Sign in for account-linked bookmarks."}{" "}
+            Billing services are pending.
           </div>
         </aside>
         <div className="dashboard-content">
+          {initial.saveError && (
+            <div className="notice-banner" role="alert">
+              Could not update saved opportunities. Please try again. Guest
+              shortlists support up to 80 items.
+            </div>
+          )}
           <div className="dashboard-content-heading">
             <div>
               <h2>

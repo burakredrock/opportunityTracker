@@ -15,23 +15,29 @@ type FeedContextType = {
   error: string | null;
   reload: () => Promise<void>;
   saved: string[];
-  toggleSaved: (id: string) => void;
+  savedError: string | null;
 };
 const FeedContext = createContext<FeedContextType | null>(null);
-const key = "opportunity-tracker.saved-opportunities.v1";
 export function FeedProvider({
   children,
   initialFeed,
   initialError,
+  initialSaved,
+  initialSavedError,
 }: {
   children: ReactNode;
   initialFeed: Feed | null;
   initialError: string | null;
+  initialSaved: string[];
+  initialSavedError: string | null;
 }) {
   const [feed, setFeed] = useState<Feed | null>(initialFeed);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError);
-  const [saved, setSaved] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>(initialSaved);
+  const [savedError, setSavedError] = useState<string | null>(
+    initialSavedError,
+  );
   const busy = useRef(false);
   const reload = useCallback(async () => {
     if (busy.current) return;
@@ -53,6 +59,8 @@ export function FeedProvider({
       if (!res.ok || !Array.isArray(data.opportunities))
         throw new Error(data.error || "Unable to load opportunities.");
       setFeed(data as Feed);
+      if (Array.isArray(data.saved) && !data.savedError) setSaved(data.saved);
+      setSavedError(data.savedError || null);
     } catch (e) {
       setFeed(null);
       setError(
@@ -69,11 +77,6 @@ export function FeedProvider({
     }
   }, []);
   useEffect(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem(key) || "[]");
-      if (Array.isArray(stored))
-        setSaved(stored.filter((v) => typeof v === "string"));
-    } catch {}
     // Already populated on the server. Avoid a redundant initial browser fetch.
     const interval = window.setInterval(() => {
       if (!document.hidden) void reload();
@@ -85,20 +88,9 @@ export function FeedProvider({
       window.removeEventListener("focus", onFocus);
     };
   }, [reload]);
-  const toggleSaved = useCallback((id: string) => {
-    setSaved((prev) => {
-      const next = prev.includes(id)
-        ? prev.filter((v) => v !== id)
-        : [...prev, id];
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  }, []);
   return (
     <FeedContext.Provider
-      value={{ feed, loading, error, reload, saved, toggleSaved }}
+      value={{ feed, loading, error, reload, saved, savedError }}
     >
       {children}
     </FeedContext.Provider>

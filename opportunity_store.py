@@ -5,6 +5,7 @@ import os
 import uuid
 import sys
 from work_location import work_location
+from contractor_contact import contractor_contact
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -51,6 +52,7 @@ def save_card(raw, card, result, version, run_id, stage):
     values = {
         "notice_id": raw["id"], "ocid": raw.get("ocid"), "stage": stage,
         "raw_notice": raw, "card": card,
+        "contractor_contact": contractor_contact(raw, card),
         "work_location": work_location(raw, result), "analysis_reason": result.get("reason"),
         "analysis_warnings": result.get("warnings", []), "analysis_sources": result.get("sources", []),
         "analysis_version": version, "analysis_run": run_id,
@@ -97,10 +99,23 @@ def backfill_locations():
     return count
 
 
+def backfill_contacts():
+    col = collection()
+    count = 0
+    for doc in col.find({"contractor_contact": {"$exists": False}}, {"raw_notice": 1, "card": 1}):
+        contact = contractor_contact(doc.get("raw_notice") or {}, doc.get("card") or {})
+        result = col.update_one({"_id": doc["_id"], "contractor_contact": {"$exists": False}},
+                                {"$set": {"contractor_contact": contact}})
+        count += result.modified_count
+    return count
+
+
 if __name__ == "__main__":
     try:
         if "backfill-locations" in sys.argv:
             print(f"Locations added: {backfill_locations()}")
+        if "backfill-contacts" in sys.argv:
+            print(f"Contractor contact records updated: {backfill_contacts()}")
         count = collection().count_documents({"published": True})
         print(f"MongoDB connection OK. Published opportunities: {count}")
     except Exception:

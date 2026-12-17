@@ -18,7 +18,7 @@ config({
 const globalMongo = globalThis as typeof globalThis & {
   opportunityMongo?: Promise<MongoClient>;
 };
-async function connect() {
+export async function connect() {
   if (!globalMongo.opportunityMongo) {
     const uri = process.env.MONGODB_URI;
     if (!uri) throw new ConfigurationError();
@@ -62,6 +62,7 @@ async function getPublicFeed(member: boolean): Promise<Feed> {
           work_location: 1,
           ...(member
             ? {
+                contractor_contact: 1,
                 "card.target": 1,
                 "card.offer": 1,
                 "card.rationale": 1,

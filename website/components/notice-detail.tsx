@@ -10,6 +10,10 @@ import {
   MapPin,
   PoundSterling,
   Tag,
+  Building2,
+  Globe,
+  Mail,
+  Phone,
 } from "lucide-react";
 import { useFeed } from "./feed-provider";
 import { dateLabel, formatRange, PERIODS } from "@/lib/opportunities";
@@ -116,23 +120,87 @@ export function NoticeDetail({ id }: { id: string }) {
             </div>
             <aside className="detail-side">
               {n.member ? (
-                <section className="surface detail-section">
-                  <h2>Contract details</h2>
-                  <h3>{n.member.tender}</h3>
-                  <p>{n.member.description}</p>
-                  <h3>Acceptance rationale</h3>
-                  <p>{n.member.rationale}</p>
-                  {n.member.noticeUrl && (
-                    <a
-                      className="button secondary full"
-                      href={n.member.noticeUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Original notice <ArrowUpRight size={16} />
-                    </a>
-                  )}
-                </section>
+                <>
+                  <section className="surface detail-section">
+                    <h2>
+                      <Building2 size={20} /> Contractor contact
+                    </h2>
+                    <h3>{n.member.contractor}</h3>
+                    {n.member.contact.name && <p>{n.member.contact.name}</p>}
+                    {n.member.contact.email && (
+                      <p>
+                        <Mail size={16} />{" "}
+                        {/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(
+                          n.member.contact.email,
+                        ) ? (
+                          <a href={"mailto:" + n.member.contact.email}>
+                            {n.member.contact.email}
+                          </a>
+                        ) : (
+                          n.member.contact.email
+                        )}
+                      </p>
+                    )}
+                    {n.member.contact.telephone && (
+                      <p>
+                        <Phone size={16} /> {n.member.contact.telephone}
+                      </p>
+                    )}
+                    {n.member.contact.faxNumber && (
+                      <p>Fax: {n.member.contact.faxNumber}</p>
+                    )}
+                    {n.member.contact.website && (
+                      <>
+                        <p className="tiny">{n.member.contact.website}</p>
+                        <a
+                          className="button secondary full"
+                          href={n.member.contact.website}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <Globe size={16} /> Company website{" "}
+                          <ArrowUpRight size={15} />
+                        </a>
+                      </>
+                    )}
+                    {n.member.contact.contactUrl && (
+                      <a
+                        className="button secondary full"
+                        href={n.member.contact.contactUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Contact page <ArrowUpRight size={15} />
+                      </a>
+                    )}
+                    {!Object.values(n.member.contact).some(Boolean) && (
+                      <p className="muted">
+                        No contractor contact details were published in this
+                        notice.
+                      </p>
+                    )}
+                    <p className="muted tiny">
+                      Contact details as published in the original notice.
+                    </p>
+                  </section>
+                  <section className="surface detail-section">
+                    <h2>Contract details</h2>
+                    <h3>{n.member.tender}</h3>
+                    <p>{n.member.description}</p>
+                    <h3>Acceptance rationale</h3>
+                    <p>{n.member.rationale}</p>
+                    {n.member.noticeUrl && (
+                      <a
+                        className="button secondary full"
+                        href={n.member.noticeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Original notice <ArrowUpRight size={16} />
+                      </a>
+                    )}
+                  </section>
+                </>
               ) : (
                 <section className="surface detail-section">
                   <h2>

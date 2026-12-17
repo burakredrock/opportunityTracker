@@ -1,0 +1,112 @@
+import { createHash } from "node:crypto";
+import { cookies } from "next/headers";
+import { connect } from "./mongodb";
+import { withinDeadline } from "./deadline";
+import { isMember } from "./session";
+import { isOpportunityId } from "./opportunities";
+
+export const GUEST_SAVED_COOKIE = "ot_guest_saved";
+export const GUEST_LIMIT = 80;
+
+export function guestIds(value: string | undefined) {
+  return [...new Set((value || "").split(",").filter(isOpportunityId))].slice(
+    0,
+    GUEST_LIMIT,
+  );
+}
+
+async function accountKey() {
+  if (!(await isMember())) return null;
+  return createHash("sha256")
+    .update(process.env.DEMO_LOGIN_EMAIL!.trim().toLowerCase())
+    .digest("hex");
+}
+
+async function database() {
+  return (await connect()).db(
+    process.env.MONGODB_DATABASE || "opportunity_tracker",
+  );
+}
+
+export async function readSaved(): Promise<{
+  ids: string[];
+  error: string | null;
+}> {
+  try {
+    const owner = await accountKey();
+    if (!owner)
+      return {
+        ids: guestIds((await cookies()).get(GUEST_SAVED_COOKIE)?.value),
+        error: null,
+      };
+    const docs = await withinDeadline(
+      (async () => {
+        const db = await database();
+        return db
+          .collection("saved_opportunities")
+          .find(
+            { owner },
+            { projection: { opportunity_id: 1 }, maxTimeMS: 5000 },
+          )
+          .toArray();
+      })(),
+      8000,
+    );
+    return {
+      ids: docs.map((doc) => doc.opportunity_id).filter(isOpportunityId),
+      error: null,
+    };
+  } catch {
+    return {
+      ids: [],
+      error: "Saved opportunities could not be loaded. Please refresh.",
+    };
+  }
+}
+
+export async function changeSaved(
+  id: string,
+  save: boolean,
+): Promise<{ guest: string[] | null }> {
+  if (!isOpportunityId(id)) throw new Error("Invalid opportunity");
+  const owner = await accountKey();
+  if (!owner) {
+    const previous = guestIds((await cookies()).get(GUEST_SAVED_COOKIE)?.value);
+    if (save && !previous.includes(id) && previous.length >= GUEST_LIMIT)
+      throw new Error("Guest shortlist full");
+    const next = save
+      ? [...new Set([...previous, id])]
+      : previous.filter((x) => x !== id);
+    return { guest: next };
+  }
+  await withinDeadline(
+    (async () => {
+      const db = await database();
+      const bookmarks = db.collection<{
+        _id: string;
+        owner: string;
+        opportunity_id: string;
+        saved_at: Date;
+      }>("saved_opportunities");
+      const key = owner + ":" + id;
+      if (save) {
+        const exists = await db
+          .collection<{ _id: string; published: boolean }>("opportunities")
+          .findOne(
+            { _id: id, published: true },
+            { projection: { _id: 1 }, maxTimeMS: 3000 },
+          );
+        if (!exists) throw new Error("Opportunity unavailable");
+        await bookmarks.updateOne(
+          { _id: key },
+          { $setOnInsert: { owner, opportunity_id: id, saved_at: new Date() } },
+          { upsert: true },
+        );
+      } else {
+        await bookmarks.deleteOne({ _id: key, owner });
+      }
+    })(),
+    8000,
+  );
+  return { guest: null };
+}

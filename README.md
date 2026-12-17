@@ -96,3 +96,15 @@ python -m opportunity_store backfill-locations
 This does not change the original creation date or re-analyse the record. If the source only contains a region, the exact city remains unknown until it is confirmed from the scope. In admin, past records show the available location based on their stored raw notice.
 
 Test work-location extraction with `python location_test.py`. After building the website, run `python website_browser_test.py` with Chromium from Playwright (or explicitly set CHROMIUM_PATH). The test uses a local simulated MongoDB server, never Atlas.
+
+## v0.9 — Saved opportunities and contractor contacts
+
+Signed-in test users can save or remove an opportunity from the list or detail page. The website uses a separate MongoDB collection named `saved_opportunities`, with one record per account/opportunity and a save timestamp. The saved tab reads these bookmarks; removing a bookmark does not delete the underlying opportunity. Guest bookmarks are browser-cookie based, independent of the member shortlist (up to 80). Previous localStorage-only bookmarks are not automatically migrated. Saved forms work even without client JavaScript.
+
+New opportunity documents store `contractor_contact` from the award supplier's matching party, including contact point and website if published. A valid session is required to view these fields. Existing opportunities can be updated without reanalysis:
+
+```sh
+python -m opportunity_store backfill-contacts
+```
+
+Missing or ambiguous contact information is left empty. Website URLs permit only HTTP(S); public contact details are as published and are not independently verified.
