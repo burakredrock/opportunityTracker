@@ -71,8 +71,7 @@ export function Terms() {
   return (
     <label className="membership-check">
       <input type="checkbox" name="terms" value="yes" required /> I understand
-      this is a test account, no payment is due and email verification is not
-      available yet. <Link href="/account-conditions">Account conditions</Link>
+      this is a test account, no payment is due and email verification is required. <Link href="/account-conditions">Account conditions</Link>
     </label>
   );
 }
@@ -257,8 +256,7 @@ export function AuthPreview({
                         <input type="email" name="invite2" maxLength={254} />
                       </label>
                       <p className="tiny muted">
-                        You will receive manual invitation links; no emails are
-                        sent.
+                        Invitations will be sent after you verify your own email address.
                       </p>
                     </>
                   )}
@@ -272,8 +270,7 @@ export function AuthPreview({
             </form>
           )}
           <p className="auth-note">
-            Test membership only. Payments and email verification are not
-            connected.
+            Test membership only. No payment is collected. Verify your email to activate access.
           </p>
           <div className="auth-switch">
             {register ? "Already registered?" : "New to Opportunity Tracker?"}{" "}

@@ -93,7 +93,7 @@ export function Pricing() {
         <Info size={20} />
         <span>
           Create a test membership now to use the account features. No payment
-          is collected. Email alerts and verification are not yet available.
+          is collected. Email alerts are not yet available.
         </span>
       </div>
       <div className="center-links">

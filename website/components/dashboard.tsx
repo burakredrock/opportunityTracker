@@ -116,6 +116,8 @@ export function Dashboard({
               {initial.error}
             </div>
           )}
+          {initial.emailSent && <div className="notice-banner neutral" role="status">Invitation email accepted for delivery.</div>}
+          {initial.emailFailed && <div className="notice-banner" role="alert">Some invitation emails could not be sent. Use the private links below or resend from team management.</div>}
           {initial.success && (
             <div className="notice-banner neutral" role="status">
               Changes saved.
@@ -247,7 +249,7 @@ export function Dashboard({
                         <form action={action} method="post">
                           <Hidden name="invite" />
                           <input type="hidden" name="email" value={m.email} />
-                          <button className="button secondary">New link</button>
+                          <button className="button secondary">Resend invitation</button>
                         </form>
                       )}
                       <form action={action} method="post">
@@ -298,7 +300,7 @@ export function Dashboard({
                     <input type="email" name="email" required maxLength={254} />
                   </label>
                   <button className="button primary">
-                    Create invitation link
+                    Send invitation
                   </button>
                 </form>
               )}

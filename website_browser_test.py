@@ -8,6 +8,9 @@ import subprocess
 import threading
 import time
 import urllib.request
+import tempfile
+import re
+from urllib.parse import parse_qs, urlparse
 from datetime import datetime, timezone, timedelta
 
 from bson.int64 import Int64
@@ -81,7 +84,20 @@ def handle():
 
 threading.Thread(target=handle, daemon=True).start()
 base = "http://127.0.0.1:3001"
-env = {**os.environ, "MONGODB_URI": server.uri + "/?directConnection=true",
+mail_dir = tempfile.TemporaryDirectory()
+mail_log = os.path.join(mail_dir.name,"mail.jsonl")
+
+def email_link(address, path="/verify-email"):
+    with open(mail_log) as f:
+        messages = [json.loads(line) for line in f]
+    message = next(m for m in reversed(messages) if address in m["to"] and path+"?token=" in m["text"])
+    return re.search(r"https?://[^\s]+", message["text"]).group(0)
+
+def verify(api,address,password):
+    raw = parse_qs(urlparse(email_link(address)).query)["token"][0]
+    return api.post("/api/auth/verify",form={"token":raw,"password":password})
+
+env = {**os.environ, "RESEND_API_KEY":"re_test_mock","RESEND_FROM_EMAIL":"Opportunity Tracker <onboarding@resend.dev>", "APP_URL":base,"MOCK_RESEND_LOG":mail_log,"NODE_OPTIONS":"--require="+os.path.abspath("website/tests/mock-resend.cjs"), "MONGODB_URI": server.uri + "/?directConnection=true",
        "MONGODB_DATABASE": "opportunity_tracker"}
 p = subprocess.Popen(["npm", "run", "start", "--", "--hostname", "127.0.0.1", "--port", "3001"],
                      cwd="website", env=env, start_new_session=True)
@@ -102,7 +118,20 @@ try:
         api = pw.request.new_context(base_url=base)
         payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes"}
         r = api.post("/api/auth/register", form=payload)
-        assert "/dashboard" in r.url, r.url
+        assert "/verify-email?status=sent" in r.url, r.url
+        assert "PRIVATE" not in json.dumps(api.get("/api/opportunities").json())
+        assert api.get("/api/opportunities/export").status == 403
+        raw = parse_qs(urlparse(email_link(payload["email"])).query)["token"][0]
+        assert db.users.find_one({"_id":payload["email"]})["verificationHash"] != raw
+        assert api.post("/api/auth/verify",form={"token":raw,"password":"wrong"}).url.find("error=")>=0
+        assert api.post("/api/auth/login",form={"email":payload["email"],"password":payload["password"]}).url.endswith("status=cooldown")
+        db.users.update_one({"_id":payload["email"]},{"$set":{"verificationExpiresAt":now-timedelta(hours=1),"verificationSentAt":now-timedelta(minutes=2)}})
+        assert api.post("/api/auth/verify",form={"token":raw,"password":payload["password"]}).url.find("error=")>=0
+        assert api.post("/api/auth/login",form={"email":payload["email"],"password":payload["password"]}).url.endswith("status=sent")
+        assert raw != parse_qs(urlparse(email_link(payload["email"])).query)["token"][0]
+        assert "/dashboard" in verify(api,payload["email"],payload["password"]).url
+        assert db.users.find_one({"_id":payload["email"]}).get("emailVerifiedAt")
+        assert api.post("/api/auth/verify",form={"token":raw,"password":payload["password"]}).url.find("error=")>=0
         assert db.users.find_one({"_id":payload["email"]})["passwordHash"] != payload["password"]
         data = api.get("/api/opportunities").json()
         assert [bool(n.get("member")) for n in data["opportunities"]] == [True,False]
@@ -112,11 +141,13 @@ try:
         api.post("/api/auth/account",form={"action":"plan","plan":"professional"})
         assert api.get("/api/opportunities/export").status == 200
         r = api.post("/api/auth/account",form={"action":"invite","email":"api-team@example.invalid"},max_redirects=0)
-        from urllib.parse import parse_qs, urlparse
-        invite = parse_qs(urlparse(r.headers["location"]).query)["invite"][0]
+        assert "emailSent=1" in r.headers["location"]
+        invite = parse_qs(urlparse(email_link("api-team@example.invalid","/join")).query)["token"][0]
         invitee = pw.request.new_context(base_url=base)
         r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes"})
-        assert "/dashboard" in r.url, r.url
+        assert "/verify-email" in r.url, r.url
+        assert invitee.get("/api/opportunities/export").status == 403
+        assert "/dashboard" in verify(invitee,"api-team@example.invalid","api-team-password").url
         assert invitee.get("/api/opportunities/export").status == 200
         r = invitee.post("/api/auth/account",form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
         assert "error=" in r.url, r.url
@@ -127,6 +158,21 @@ try:
         assert invitee.get("/api/opportunities/export").status == 403
         api.post("/api/auth/logout")
         assert api.get("/api/opportunities/export").status == 403
+        # Initial team invitations must wait until the company admin verifies.
+        pro = pw.request.new_context(base_url=base)
+        pro_payload={**payload,"plan":"professional","email":"pro-admin@example.invalid","invite1":"initial-team@example.invalid"}
+        assert "/verify-email" in pro.post("/api/auth/register",form=pro_payload).url
+        with open(mail_log) as f:
+            assert "initial-team@example.invalid" not in f.read()
+        assert "emailSent=1" in verify(pro,pro_payload["email"],pro_payload["password"]).url
+        assert "/join?token=" in email_link("initial-team@example.invalid","/join")
+        pro.dispose()
+        failure = pw.request.new_context(base_url=base)
+        fail_payload={**payload,"email":"fail-admin@example.invalid"}
+        assert "status=failed" in failure.post("/api/auth/register",form=fail_payload).url
+        assert failure.get("/api/opportunities/export").status == 403
+        assert db.users.find_one({"_id":fail_payload["email"]})
+        failure.dispose()
         api.dispose()
         invitee.dispose()
         print("Membership HTTP integration: register, Starter scope, cooldown, upgrade, CSV, one-time invite, seat limit, role enforcement, removal, logout OK",flush=True)
@@ -171,6 +217,10 @@ try:
         page.locator("select[name=sector]").select_option("Heating, cooling and plumbing")
         page.locator('input[name="terms"]').check()
         page.get_by_role("button", name="Create account").click()
+        assert "/verify-email" in page.url, page.url
+        page.goto(email_link("demo@example.invalid"))
+        page.get_by_label("Password",exact=True).fill("test-password-only")
+        page.get_by_role("button",name="Verify and sign in").click()
         assert "/dashboard" in page.url, page.url
         assert "Test Company" in page.inner_text("body")
         assert "PRIVATE COMPANY" in page.inner_text("body")
@@ -210,8 +260,8 @@ try:
         assert ctx.request.get(base+"/api/opportunities/export").status == 200
         page.goto(base+"/dashboard?tab=team")
         page.get_by_label("New team member email").fill("colleague@example.invalid")
-        page.get_by_role("button", name="Create invitation link").click()
-        invite_url = page.locator('input[readonly]').first.input_value()
+        page.get_by_role("button", name="Send invitation").click()
+        invite_url = email_link("colleague@example.invalid","/join")
         assert "/join?token=" in invite_url
         team = browser.new_context(java_script_enabled=False)
         team_page = team.new_page()
@@ -221,13 +271,17 @@ try:
         team_page.get_by_label("Password", exact=True).fill("colleague-password")
         team_page.locator('input[name="terms"]').check()
         team_page.get_by_role("button",name="Join team").click()
+        assert "/verify-email" in team_page.url, team_page.url
+        team_page.goto(email_link("colleague@example.invalid"))
+        team_page.get_by_label("Password",exact=True).fill("colleague-password")
+        team_page.get_by_role("button",name="Verify and sign in").click()
         assert "/dashboard" in team_page.url, team_page.url
         assert team.request.get(base+"/api/opportunities/export").status == 200
         denied = team.request.post(base+"/api/auth/account", form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
         assert "error=" in denied.url
         page.goto(base+"/dashboard?tab=team")
         page.get_by_label("New team member email").fill("third@example.invalid")
-        page.get_by_role("button",name="Create invitation link").click()
+        page.get_by_role("button",name="Send invitation").click()
         assert "3/3 seats" in page.inner_text("body")
         assert ctx.request.post(base+"/api/auth/account",form={"action":"invite","email":"fourth@example.invalid"}).url.find("error=")>=0
         page.locator(".team-member").filter(has_text="colleague@example.invalid").get_by_role("button",name="Remove").click()
@@ -280,3 +334,4 @@ finally:
     os.killpg(p.pid, signal.SIGTERM)
     p.wait(timeout=10)
     server.stop()
+    mail_dir.cleanup()

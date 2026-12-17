@@ -1,3 +1,4 @@
+import { requestVerification } from "@/lib/verification-http";
 import { authenticate } from "@/lib/accounts";
 import { sameOrigin, redirectTo, signIn, errorText } from "@/lib/auth-http";
 const attempts: number[] = [];
@@ -17,6 +18,7 @@ export async function POST(r: Request) {
       String(f.get("email") || ""),
       String(f.get("password") || ""),
     );
+    if (u && !u.emailVerifiedAt) return await requestVerification(u);
     return u
       ? await signIn(r, u)
       : redirectTo(

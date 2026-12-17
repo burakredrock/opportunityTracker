@@ -6,8 +6,8 @@ export default function Page() {
       <section className="surface preview-form">
         <p>
           Opportunity Tracker is currently being tested. No payments are
-          collected. Email ownership is not verified; use only authorised test
-          account details and keep passwords and manual invitation links
+          collected. Email ownership must be verified; use only authorised test
+          account details and keep passwords and invitation links
           private.
         </p>
         <p>

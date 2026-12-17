@@ -1,3 +1,4 @@
+import { sendTeamInvite } from "@/lib/email";
 import { updateAccount } from "@/lib/accounts";
 import { getAccount } from "@/lib/session";
 import {
@@ -23,6 +24,9 @@ export async function POST(r: Request) {
   try {
     const links = await updateAccount(a, f);
     if (action === "password") return redirectTo("/login?notice=password");
+    if (action === "invite" && links.length) {
+      try { await sendTeamInvite(String(f.get("email")||"").trim().toLowerCase(),links[0],a.company.name); return redirectTo("/dashboard?tab=team&emailSent=1"); } catch { return redirectTo(teamLocation(links)+"&emailFailed=1"); }
+    }
     return redirectTo(
       links.length
         ? teamLocation(links)

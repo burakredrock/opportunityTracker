@@ -347,7 +347,7 @@ export function Home() {
             ],
             [
               "Can I buy a subscription today?",
-              "Test memberships, registration and sign-in are available. Payments and email services will be connected in a later release.",
+              "Test memberships, registration and sign-in are available. Payments and email alerts will be connected in a later release.",
             ],
           ].map(([q, a]) => (
             <details key={q}>

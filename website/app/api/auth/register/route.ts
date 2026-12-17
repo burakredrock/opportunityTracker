@@ -1,21 +1,21 @@
+import { requestVerification } from "@/lib/verification-http";
 import { register } from "@/lib/accounts";
 import {
   sameOrigin,
   redirectTo,
-  signIn,
   errorText,
-  teamLocation,
 } from "@/lib/auth-http";
+const attempts: number[] = [];
 export async function POST(r: Request) {
   if (!sameOrigin(r)) return new Response("Forbidden", { status: 403 });
+  const now = Date.now();
+  while (attempts.length && attempts[0] < now - 60000) attempts.shift();
+  if (attempts.length >= 10) return redirectTo("/register?error="+encodeURIComponent("Too many registration attempts. Try again in a minute."));
+  attempts.push(now);
   const f = await r.formData();
   try {
-    const { user, links } = await register(f);
-    return await signIn(
-      r,
-      user,
-      links.length ? teamLocation(links) : "/dashboard?welcome=1",
-    );
+    const { user } = await register(f);
+    return await requestVerification(user);
   } catch (e) {
     return redirectTo(
       "/register?plan=" +

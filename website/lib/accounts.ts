@@ -61,10 +61,15 @@ type User = {
   createdAt: Date;
   termsAcceptedAt: Date;
   interests: Sector[];
+  emailVerifiedAt?: Date;
+  verificationHash?: string;
+  verificationExpiresAt?: Date;
+  verificationSentAt?: Date;
+  signupInvitesPending?: boolean;
 };
 type Session = { _id: string; email: string; userId: string; expiresAt: Date };
 export type Account = {
-  user: Omit<User, "passwordHash">;
+  user: Omit<User, "passwordHash" | "verificationHash" | "verificationExpiresAt" | "verificationSentAt" | "signupInvitesPending">;
   company: Company;
   role: Member["role"];
   plan: Plan;
@@ -197,6 +202,7 @@ export async function register(f: FormData) {
     if (await users.findOne({ _id: target }))
       return fail("A team email already has an account.");
   const invites = invited.map(invitation);
+  if (invites.length) user.signupInvitesPending = true;
   const now = new Date();
   const company: Company = {
     _id: id,
@@ -242,7 +248,8 @@ export async function authenticate(address: string, p: string) {
 }
 export const sessionTTL = 8 * 3600;
 export async function issueSession(user: Pick<User, "_id" | "userId">) {
-  const { sessions } = await collections();
+  const { sessions, users } = await collections();
+  if (!(await users.findOne({ _id: user._id, userId: user.userId, emailVerifiedAt: { $type: "date" } }))) fail("Verify your email first.");
   const raw = token();
   await sessions.insertOne({
     _id: digest(raw),
@@ -265,7 +272,7 @@ export async function loadAccount(raw: string): Promise<Account | null> {
   });
   if (!s) return null;
   const record = await users.findOne({ _id: s.email, userId: s.userId });
-  if (!record) return null;
+  if (!record?.emailVerifiedAt) return null;
   const company = await companies.findOne({
     _id: record.companyId,
     status: "test_active",
@@ -274,7 +281,7 @@ export async function loadAccount(raw: string): Promise<Account | null> {
     (m) => m.email === record._id && m.userId === record.userId,
   );
   if (!company || !slot) return null;
-  const { passwordHash: _secret, ...user } = record;
+  const { passwordHash: _secret, verificationHash: _verification, verificationExpiresAt: _expires, verificationSentAt: _sent, signupInvitesPending: _pending, ...user } = record;
   return {
     user,
     company,
@@ -424,4 +431,38 @@ export async function updateAccount(a: Account, f: FormData) {
     }
   } else return fail("Unknown account action.");
   return [];
+}
+
+// Single-use, 24-hour verification links. Only their SHA-256 digests are stored.
+export const verificationTTL = 24 * 3600000;
+export const verificationCooldown = 60000;
+export async function reserveVerification(user: Pick<User,"_id"|"userId">) {
+  const {users}=await collections();
+  const raw=token(), now=new Date();
+  const updated=await users.updateOne({
+    _id:user._id,userId:user.userId,emailVerifiedAt:{$exists:false},
+    $or:[{verificationSentAt:{$exists:false}},{verificationSentAt:{$lte:new Date(now.getTime()-verificationCooldown)}}]
+  },{$set:{verificationHash:digest(raw), verificationExpiresAt:new Date(now.getTime()+verificationTTL),verificationSentAt:now}});
+  return updated.modifiedCount ? raw : null;
+}
+export async function confirmEmail(raw:string, p:string) {
+  if (!validToken(raw)) return fail("This verification link is invalid or expired.");
+  const {users}=await collections();
+  const filter={verificationHash:digest(raw),verificationExpiresAt:{$gt:new Date()},emailVerifiedAt:{$exists:false}};
+  const user=await users.findOne(filter);
+  if(!user) return fail("This verification link is invalid, expired or already used. Sign in to request a new one.");
+  if (!(await matches(p,user.passwordHash))) return fail("Incorrect password.");
+  const result=await users.updateOne({...filter,_id:user._id,userId:user.userId,passwordHash:user.passwordHash},{$set:{emailVerifiedAt:new Date()},$unset:{verificationHash:"",verificationExpiresAt:"",verificationSentAt:""}});
+  if(!result.modifiedCount) return fail("This link is no longer valid. Request a new one.");
+  return user;
+}
+export async function prepareSignupInvitations(user: Pick<User,"_id"|"userId"|"companyId"|"signupInvitesPending">) {
+  if (!user.signupInvitesPending) return [];
+  const {users,companies}=await collections();
+  const company=await companies.findOne({_id:user.companyId,status:"test_active",plan:"professional"});
+  if(!company?.members.some(m=>m.userId===user.userId&&m.role==="admin")) return [];
+  const pending=company.members.filter(m=>!m.userId).map(m=>invitation(m.email));
+  if(pending.length) await changeCompany(company,{members:[...company.members.filter(m=>m.userId),...pending.map(i=>i.member)]});
+  await users.updateOne({_id:user._id,userId:user.userId},{$unset:{signupInvitesPending:""}});
+  return pending.map(i=>({email:i.member.email,raw:i.raw}));
 }
