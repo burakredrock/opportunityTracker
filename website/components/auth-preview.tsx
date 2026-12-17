@@ -27,13 +27,14 @@ export function AuthPreview({
           </p>
           <ul>
             <li>
-              <FileCheck2 size={19} /> Live public contract notices
+              <FileCheck2 size={19} /> Published sales opportunities
             </li>
             <li>
-              <FileCheck2 size={19} /> Industry and contract value filters
+              <FileCheck2 size={19} /> Supplier sector and estimated sale
+              filters
             </li>
             <li>
-              <FileCheck2 size={19} /> Your own saved notice shortlist
+              <FileCheck2 size={19} /> Your own saved opportunity shortlist
             </li>
           </ul>
           <Link href="/opportunities" className="light-link">

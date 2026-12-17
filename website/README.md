@@ -1,11 +1,10 @@
 # Opportunity Tracker — customer website
 
-Customer-facing product preview in Next.js and TypeScript. The existing Python Contract Hunter application at the repository root stays independent.
+Customer-facing Next.js and TypeScript preview. The existing Python admin application analyses UK6/UK7 notices and saves accepted sales opportunities to MongoDB.
 
 ## Run locally
 
-Use Node.js 20.9+ (Node.js 22 LTS recommended).
-From the repository root:
+Node.js 20.9+ (Node.js 22 LTS recommended). Configure the root repository's ignored `.env` with `MONGODB_URI` and `MONGODB_DATABASE=opportunity_tracker`. Both apps use this same database. On a hosted deployment, set the variables in the server environment. Never use a NEXT_PUBLIC_ variable for the URI.
 
 ```sh
 cd website
@@ -13,40 +12,25 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. No OpenAI API key, database, Stripe account, or environment file is required. The first live refresh may take several tens of seconds because the Find a Tender API is paginated.
+Open http://localhost:3000. No OpenAI key is needed on the website. It connects to MongoDB only through its server-side route. It does not fetch Find a Tender or run AI analysis.
 
-Production preview:
+## Data and membership
 
-```sh
-npm run build
-npm start
-```
+`GET /api/opportunities` reads published MongoDB `opportunities` documents, sorted by creation date descending. The database stores a complete record for the admin workflow. The public endpoint projects and validates only an opaque ID, fixed supplier sectors, estimated sale ranges and bands, period, price confidence, sourcing basis and publication timestamp. Its title is generic and derived from the fixed sector. Company names, tender titles, links, descriptions, model-generated prose, direct contact details and original award values never reach guests or guest dashboard requests. The old `/api/notices` endpoint is removed. This is a genuine server-side field restriction, not a visual mask.
 
-## What is included
+No real account authentication, paid membership, payment processing or unlocking is implemented yet. All routes, including the guest dashboard, use the same public projection until a server-verified subscription system is added. Local bookmarks stay on the device. Prices are proposed membership prices. Estimated sales are indicative and do not guarantee orders.
 
-- Home with live notice totals, recent public contract records, categories and membership information.
-- Searchable, filterable, paginated UK6/UK7 feed, notice details and original public source links.
-- Membership pricing (£29/£59 proposed), sign-in and registration preview screens.
-- Member dashboard preview, device-only bookmarks, non-functional profile/alerts/subscription/settings screens.
-- Responsive desktop and mobile layouts.
+Newly saved cards appear on the next refresh. The feed requests fresh data every 30 seconds when the tab is visible and on focus; removed cards are no longer returned. No fabricated fallback data is shown. The feed currently loads all published cards for the prototype, with client-side filtering and pagination. Consider server-side pagination as volume grows.
 
-No user authentication, password transmission, database connection, payment processing, account creation, customer-matching analysis or OpenAI requests take place. Pricing is illustrative and checkout is disabled. Bookmarks use browser local storage only. The dashboard and public contract details are openly accessible in this prototype.
-
-## Live data
-
-`GET /api/notices` calls the public Find a Tender OCDS release package API on the Next.js server. It follows pagination, filters notices by their own UK6/UK7 document type and publication time within the last 24 hours, deduplicates notice IDs and sorts by publication time. Separate UK6 and UK7 notices for the same procurement remain visible; the unique procurement count uses OCID. The feed caches a successful snapshot for five minutes per running server, combines concurrent requests and clearly labels fallback snapshots if the API fails (up to one hour). No sample records are substituted for missing live data.
-
-Values are the reported public contract/award values, with VAT basis indicated. Multiple contract rows are combined only when each has a comparable value with the same currency and VAT basis. Missing or mixed totals are shown as unavailable. Contract category is based on the first published CPV classification division; it is not the AI supplier sector. The public contract value is not potential sales revenue.
-
-Future integration will use published opportunity records from the admin system, add account ownership and subscription-based access control on the server, and connect the payment provider in test mode before going live. Do not expose private contact or unpublished opportunity data through this preview API.
-
-## Checks
+## Tests
 
 ```sh
 npm test
 npm run typecheck
 npm run build
 ```
+
+The public projection tests validate that private company and source data are never serialized. The tests do not need an Atlas connection.
 
 Data: Find a Tender, contains public sector information licensed under the Open Government Licence v3.0.
 https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/

@@ -1,0 +1,117 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  toPublicOpportunity,
+  SECTORS,
+  formatRange,
+  totals,
+} from "../lib/opportunities";
+const privateDoc = {
+  _id: "e8e41f2438234bd99800674a0ac66e2a",
+  published: true,
+  created_at: new Date("2026-12-17T12:00:00Z"),
+  dedupe_key: "secret",
+  notice_id: "119484-2026",
+  ocid: "ocds-secret",
+  raw_notice: {
+    title: "SECRET PROJECT",
+    buyer: "SECRET AUTHORITY",
+    contractor: "SECRET COMPANY",
+    url: "https://secret.example",
+  },
+  card: {
+    target: "SECRET COMPANY",
+    offer: "SECRET PROJECT product",
+    supplier_type: "SECRET COMPANY",
+    rationale: "SECRET REASON",
+    evidence: "SECRET EVIDENCE",
+    sectors: [SECTORS[2], "SECRET CATEGORY"],
+    basis: "hypothesis",
+    sale: {
+      min_gbp: 2000,
+      max_gbp: 8000,
+      band: "SECRET BAND",
+      confidence: "low",
+      period: "one_off",
+      reason: "SECRET PRICE",
+    },
+  },
+};
+test("public preview never serializes private names, source IDs, links or AI free text", () => {
+  const result = toPublicOpportunity(privateDoc)!;
+  assert.deepEqual(
+    Object.keys(result).sort(),
+    [
+      "id",
+      "sectors",
+      "title",
+      "createdAt",
+      "minGbp",
+      "maxGbp",
+      "band",
+      "confidence",
+      "period",
+      "basis",
+    ].sort(),
+  );
+  assert(!JSON.stringify(result).includes("SECRET"));
+  assert(!JSON.stringify(result).includes("119484-2026"));
+  assert(!JSON.stringify(result).includes("ocds-secret"));
+  assert.equal(result.title, SECTORS[2] + " opportunity");
+  assert.deepEqual(result.sectors, [SECTORS[2]]);
+  assert.equal(result.band, "Small");
+  assert.equal(formatRange(result), "£2,000 – £8,000");
+});
+test("unpublished documents, source IDs and unsupported sectors stay outside public feed", () => {
+  assert.equal(toPublicOpportunity({ ...privateDoc, published: false }), null);
+  assert.equal(
+    toPublicOpportunity({ ...privateDoc, _id: "119484-2026" }),
+    null,
+  );
+  assert.equal(
+    toPublicOpportunity({
+      ...privateDoc,
+      card: { ...privateDoc.card, sectors: ["untrusted"] },
+    }),
+    null,
+  );
+});
+test("invalid estimates and labels are constrained to safe values", () => {
+  const result = toPublicOpportunity({
+    ...privateDoc,
+    card: {
+      ...privateDoc.card,
+      basis: "private",
+      sale: {
+        min_gbp: 9000,
+        max_gbp: 8000,
+        band: "private",
+        confidence: "private",
+        period: "private",
+      },
+    },
+  })!;
+  assert.equal(result.minGbp, null);
+  assert.equal(result.maxGbp, null);
+  assert.equal(result.band, "Unknown");
+  assert.equal(result.confidence, "unknown");
+  assert.equal(result.period, null);
+  assert.equal(result.basis, "hypothesis");
+});
+test("counts use publication date and deduplicate sector labels", () => {
+  const n = toPublicOpportunity(privateDoc)!;
+  const old = { ...n, createdAt: "2026-12-12T12:00:00Z" };
+  assert.deepEqual(totals([n, old], Date.parse("2026-12-17T16:00:00Z")), {
+    count: 2,
+    newToday: 1,
+    sectors: 1,
+    priced: 2,
+  });
+});
+test("website sector allowlist matches the admin analysis sectors", () => {
+  const admin = JSON.parse(
+    readFileSync(new URL("../../ai/sectors.json", import.meta.url), "utf8"),
+  );
+  assert.deepEqual([...SECTORS], Object.values(admin));
+});

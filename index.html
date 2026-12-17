@@ -287,6 +287,8 @@
         grid-template-columns: 1fr;
       }
     }
+    .publication-bar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-top:16px; padding-top:12px; border-top:1px solid #c8e1d7; }
+    .remove-opportunity { background:#fff2ef; border-color:#e2a09a; color:#9b3027; }
   </style>
   <main>
     <header>
@@ -573,6 +575,8 @@
         ["Accepted", good.filter((x) => x.result.cards.length).length],
         ["Rejected", good.filter((x) => !x.result.cards.length).length],
         ["Cards", cards],
+        ["Published", group.reduce((n, x) => n + (x.publication || []).filter(p => p.state === "saved").length, 0)],
+        ["Save failures", group.reduce((n, x) => n + (x.publication || []).filter(p => p.state === "failed").length, 0)],
         ["Errors", n - good.length],
         ["Estimated USD", priced.length ? usd(sum) : "—"],
         ["Per notice", n && priced.length === n ? usd(sum / n) : "—"],
@@ -832,6 +836,48 @@
           : "")
       );
     }
+    function publicationControls(x, i, cardIndex, preview) {
+      const state = x.publication?.[cardIndex] || { state: "unpublished" };
+      const label = state.state === "saved"
+        ? "Saved to MongoDB · " + new Date(state.created_at).toLocaleString("en-GB")
+        : state.state === "deleted"
+          ? "Deleted from website · analysis retained"
+          : state.state === "failed" ? state.error : "Not published";
+      if (preview) return '<p><small>' + e(label) + '</small></p>';
+      const action = state.state === "saved"
+        ? '<button class="remove-opportunity" onclick="deleteOpportunity(' + i + ',' + cardIndex + ')">Delete opportunity</button>'
+        : state.state === "deleted" || x.result?.review
+          ? ""
+          : '<button onclick="publishOpportunity(' + i + ',' + cardIndex + ')">' +
+            (state.state === "failed" ? "Retry save" : "Publish opportunity") + "</button>";
+      return '<div class="publication-bar"><small>' + e(label) + '</small>' + action + '</div>';
+    }
+    async function publishOpportunity(i, cardIndex) {
+      if (busy) return;
+      lock(true);
+      try {
+        const updated = await api("publish_card", {n: rows[i].n, index: cardIndex});
+        rows[i] = updated;
+        current = current.map(x => x.n === updated.n ? updated : x);
+        const status = updated.publication?.[cardIndex];
+        info(status?.state === "saved" ? "Opportunity saved to MongoDB." : status?.error || "Not published.");
+      } catch (err) { info(err); }
+      finally { lock(false); draw(); }
+    }
+    async function deleteOpportunity(i, cardIndex) {
+      if (busy || !confirm("Delete this opportunity from MongoDB and the customer website? The analysis history is preserved.")) return;
+      lock(true);
+      try {
+        const {id} = await api("delete_opportunity", {n: rows[i].n, index: cardIndex});
+        for (const row of [...rows, ...current]) {
+          for (const status of row.publication || []) {
+            if (status.id === id) status.state = "deleted";
+          }
+        }
+        info("Opportunity deleted from MongoDB.");
+      } catch (err) { info(err); }
+      finally { lock(false); draw(); }
+    }
     function article(x, i, preview = false) {
       let a = x.a,
         r = x.result;
@@ -874,7 +920,7 @@
         (r
           ? r.cards
               .map(
-                (c) =>
+                (c, cardIndex) =>
                   "<aside><small>" +
                   (c.basis === "explicit"
                     ? "External purchase stated"
@@ -894,7 +940,7 @@
                   e(c.evidence) +
                   "</i></p><p>Uncertainty · " +
                   e(c.uncertainty) +
-                  "</p></details></aside>",
+                  "</p></details>" + publicationControls(x, i, cardIndex, preview) + "</aside>",
               )
               .join("") +
             '<div class="decision"><h4>' +

@@ -23,12 +23,12 @@ import {
   NoticeCard,
   NoticeExplorer,
 } from "./notice-ui";
-import { totals } from "@/lib/notices";
+import { totals } from "@/lib/opportunities";
 
 const sections = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "opportunities", label: "Opportunities", icon: ListFilter },
-  { id: "saved", label: "Saved notices", icon: Bookmark },
+  { id: "saved", label: "Saved opportunities", icon: Bookmark },
   { id: "profile", label: "Company profile", icon: Building2 },
   { id: "alerts", label: "Email alerts", icon: Bell },
   { id: "subscription", label: "Subscription", icon: CreditCard },
@@ -36,7 +36,7 @@ const sections = [
 ];
 export function Dashboard({ tab }: { tab: string }) {
   const { feed, loading, saved } = useFeed();
-  const notices = feed?.notices || [],
+  const notices = feed?.opportunities || [],
     stats = totals(notices);
   const current = sections.find((s) => s.id === tab) || sections[0];
   return (
@@ -89,7 +89,7 @@ export function Dashboard({ tab }: { tab: string }) {
               </h2>
               <p>
                 {current.id === "overview"
-                  ? "A snapshot of the latest public contract notices."
+                  ? "A snapshot of the latest published sales opportunities."
                   : "Member experience preview"}
               </p>
             </div>
@@ -102,9 +102,13 @@ export function Dashboard({ tab }: { tab: string }) {
               <FeedError />
               <div className="dashboard-stats">
                 {[
-                  [FileCheck2, "New notices", feed ? stats.count : "—"],
-                  [Target, "Award notices", feed ? stats.awards : "—"],
-                  [Bookmark, "Saved notices", saved.length],
+                  [
+                    FileCheck2,
+                    "New opportunities",
+                    feed ? stats.newToday : "—",
+                  ],
+                  [Target, "Published opportunities", feed ? stats.count : "—"],
+                  [Bookmark, "Saved opportunities", saved.length],
                 ].map(([Icon, label, value]) => {
                   const Metric = Icon as typeof Bookmark;
                   return (
@@ -119,12 +123,12 @@ export function Dashboard({ tab }: { tab: string }) {
               <div className="notice-banner neutral">
                 <LockKeyhole size={18} />
                 <span>
-                  Personalised sales matches, purchasing analysis and account
-                  features will be available after the integration phase.
+                  Personalised matching and account features are pending. This
+                  guest dashboard shows restricted opportunity previews.
                 </span>
               </div>
               <div className="dashboard-subheading">
-                <h3>Latest notices</h3>
+                <h3>Latest opportunities</h3>
                 <Link href="/dashboard?tab=opportunities">
                   View all <ArrowRight size={16} />
                 </Link>

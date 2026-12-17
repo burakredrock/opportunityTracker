@@ -10,6 +10,7 @@ import {
   CircleAlert,
   FileSearch,
   LoaderCircle,
+  LockKeyhole,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -18,17 +19,28 @@ import {
 import {
   dateLabel,
   dateTimeLabel,
-  formatValue,
-  type Notice,
-} from "@/lib/notices";
+  formatRange,
+  PERIODS,
+  type PublicOpportunity,
+} from "@/lib/opportunities";
 import { useFeed } from "./feed-provider";
 
-export function StageBadge({ stage }: { stage: Notice["stage"] }) {
+export function BasisBadge({ basis }: { basis: PublicOpportunity["basis"] }) {
   return (
-    <span className={"stage-badge " + (stage === "UK6" ? "award" : "contract")}>
+    <span
+      className={"stage-badge " + (basis === "explicit" ? "contract" : "award")}
+    >
       <i />
-      {stage === "UK6" ? "Award notice" : "Contract notice"}{" "}
-      <span>{stage}</span>
+      {basis === "explicit" ? "External purchase indicated" : "Potential sale"}
+    </span>
+  );
+}
+export function Confidence({ n }: { n: PublicOpportunity }) {
+  return (
+    <span className={"confidence-tag " + n.confidence}>
+      {n.confidence === "unknown"
+        ? "Unknown"
+        : n.confidence[0].toUpperCase() + n.confidence.slice(1)}
     </span>
   );
 }
@@ -39,19 +51,16 @@ export function FeedStatus({ compact = false }: { compact?: boolean }) {
       <span>
         <i
           className={
-            "status-dot " +
-            (error || feed?.stale ? "warning" : loading ? "loading" : "")
+            "status-dot " + (error ? "warning" : loading ? "loading" : "")
           }
         />
-        {loading
-          ? "Fetching Find a Tender…"
+        {loading && !feed
+          ? "Loading opportunities…"
           : error
             ? "Unable to refresh"
-            : feed?.stale
-              ? "Last available snapshot"
-              : feed
-                ? "Live public notices"
-                : "Public notices"}
+            : feed
+              ? "Published opportunities"
+              : "Opportunity feed"}
         {feed && !compact && (
           <span className="status-time">
             {" "}
@@ -61,8 +70,8 @@ export function FeedStatus({ compact = false }: { compact?: boolean }) {
       </span>
       <button
         className="icon-button refresh"
-        aria-label="Refresh notice feed"
-        title="Refresh notice feed"
+        aria-label="Refresh opportunity feed"
+        title="Refresh opportunity feed"
         disabled={loading}
         onClick={() => void reload()}
       >
@@ -72,16 +81,12 @@ export function FeedStatus({ compact = false }: { compact?: boolean }) {
   );
 }
 export function FeedError() {
-  const { error, feed, reload, loading } = useFeed();
-  const warning = error || feed?.warning;
-  if (!warning) return null;
+  const { error, reload, loading } = useFeed();
+  if (!error) return null;
   return (
     <div className="notice-banner" role="status">
       <CircleAlert size={19} />
-      <span>
-        {warning}
-        {error && feed ? " Showing the last successful snapshot." : ""}
-      </span>
+      <span>{error}</span>
       <button
         className="button secondary small"
         onClick={() => void reload()}
@@ -107,47 +112,51 @@ export function SaveButton({
         (label ? "button secondary small" : "icon-button save-button") +
         (selected ? " is-saved" : "")
       }
-      aria-label={selected ? "Remove saved notice" : "Save notice"}
+      aria-label={selected ? "Remove saved opportunity" : "Save opportunity"}
       aria-pressed={selected}
-      title={selected ? "Remove saved notice" : "Save notice"}
+      title={selected ? "Remove saved opportunity" : "Save opportunity"}
       onClick={() => toggleSaved(id)}
     >
       <Bookmark size={18} fill={selected ? "currentColor" : "none"} />
-      {label && (selected ? "Saved" : "Save notice")}
+      {label && (selected ? "Saved" : "Save opportunity")}
     </button>
   );
 }
-export function NoticeCard({ notice: n }: { notice: Notice }) {
+export function NoticeCard({ notice: n }: { notice: PublicOpportunity }) {
   return (
     <article className="notice-card">
       <div className="notice-top">
-        <StageBadge stage={n.stage} />
+        <BasisBadge basis={n.basis} />
         <SaveButton id={n.id} />
       </div>
-      <div className="notice-category">{n.category}</div>
+      <div className="notice-category">{n.sectors.join(" · ")}</div>
       <Link href={"/opportunities/" + n.id} className="notice-title">
         {n.title}
       </Link>
-      <p className="notice-buyer">{n.buyer}</p>
+      <p className="notice-buyer">
+        <LockKeyhole size={13} /> Product and contractor details locked
+      </p>
       <div className="notice-facts">
         <div>
-          <span>Public contract value</span>
-          <strong>{formatValue(n.value)}</strong>
-          {n.value && (
-            <small>{n.value.basis === "net" ? "Excl. VAT" : "Incl. VAT"}</small>
-          )}
+          <span>Estimated sale value</span>
+          <strong>{formatRange(n)}</strong>
+          <small>
+            {n.band} · {n.period ? PERIODS[n.period] : "Period unknown"}
+          </small>
         </div>
         <div>
-          <span>Work starts</span>
-          <strong className="date-value">{dateLabel(n.startDate)}</strong>
+          <span>Price confidence</span>
+          <strong className="date-value">
+            <Confidence n={n} />
+          </strong>
         </div>
       </div>
       <div className="notice-bottom">
         <span>
-          <CalendarDays size={14} /> {dateLabel(n.published)}
+          <CalendarDays size={14} /> {dateLabel(n.createdAt)}
         </span>
         <Link href={"/opportunities/" + n.id}>
-          View notice <ArrowUpRight size={15} />
+          View opportunity <ArrowUpRight size={15} />
         </Link>
       </div>
     </article>
@@ -158,7 +167,7 @@ export function LoadingCards({ count = 3 }: { count?: number }) {
     <div
       className="notice-grid"
       role="status"
-      aria-label="Loading public notices"
+      aria-label="Loading opportunities"
     >
       {Array.from({ length: count }, (_, i) => (
         <div className="notice-card skeleton-card" key={i}>
@@ -173,15 +182,29 @@ export function LoadingCards({ count = 3 }: { count?: number }) {
     </div>
   );
 }
-export function EmptyFeed({ filtered = false }: { filtered?: boolean }) {
+export function EmptyFeed({
+  filtered = false,
+  saved = false,
+}: {
+  filtered?: boolean;
+  saved?: boolean;
+}) {
   return (
     <div className="empty-state">
       <FileSearch size={34} strokeWidth={1.4} />
-      <h3>{filtered ? "No matching notices" : "No notices to display"}</h3>
+      <h3>
+        {filtered
+          ? "No matching opportunities"
+          : saved
+            ? "No saved opportunities"
+            : "No published opportunities yet"}
+      </h3>
       <p>
         {filtered
           ? "Try a different search or broaden your filters."
-          : "New UK6 and UK7 notices will appear here when available."}
+          : saved
+            ? "Save an opportunity to find it here."
+            : "Accepted sales opportunities will appear here as they are analysed and published."}
       </p>
     </div>
   );
@@ -196,78 +219,60 @@ export function NoticeExplorer({
   const { feed, loading, saved, toggleSaved } = useFeed();
   const [search, setSearch] = useState(""),
     [category, setCategory] = useState(initialCategory),
-    [stage, setStage] = useState("all"),
+    [confidence, setConfidence] = useState("all"),
     [value, setValue] = useState("all"),
     [sort, setSort] = useState("latest"),
     [page, setPage] = useState(1);
   const source = useMemo(
     () =>
-      (feed?.notices || []).filter((n) => !onlySaved || saved.includes(n.id)),
+      (feed?.opportunities || []).filter(
+        (n) => !onlySaved || saved.includes(n.id),
+      ),
     [feed, onlySaved, saved],
   );
   const categories = [
     ...new Set([
-      ...source.map((n) => n.category),
+      ...source.flatMap((n) => n.sectors),
       ...(category === "all" ? [] : [category]),
     ]),
   ].sort();
   const filtered = source
     .filter((n) => {
       const q = search.trim().toLowerCase();
-      if (
-        q &&
-        ![
-          n.title,
-          n.buyer,
-          n.description,
-          n.category,
-          ...n.suppliers,
-          ...n.cpv.map((c) => c.description),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(q)
-      )
+      if (q && !n.sectors.join(" ").toLowerCase().includes(q)) return false;
+      if (category !== "all" && !n.sectors.some((s) => s === category))
         return false;
-      if (category !== "all" && n.category !== category) return false;
-      if (stage !== "all" && n.stage !== stage) return false;
+      if (confidence !== "all" && n.confidence !== confidence) return false;
+      if (value === "unknown") return n.minGbp === null;
       if (value !== "all") {
-        if (value === "unknown") return !n.value;
-        if (!n.value || n.value.currency !== "GBP") return false;
+        if (n.minGbp === null || n.maxGbp === null) return false;
         const [low, high] = value.split(":").map(Number);
-        if (n.value.amount < low || n.value.amount >= high) return false;
+        if (n.minGbp >= high || n.maxGbp < low) return false;
       }
       return true;
     })
-    .sort((a, b) => {
-      if (sort === "highest")
-        return (
-          (b.value?.currency === "GBP" ? b.value.amount : -1) -
-          (a.value?.currency === "GBP" ? a.value.amount : -1)
-        );
-      if (sort === "earliest")
-        return (
-          (a.startDate ? Date.parse(a.startDate) : Infinity) -
-          (b.startDate ? Date.parse(b.startDate) : Infinity)
-        );
-      return Date.parse(b.published) - Date.parse(a.published);
-    });
+    .sort((a, b) =>
+      sort === "highest"
+        ? (b.maxGbp ?? -1) - (a.maxGbp ?? -1)
+        : Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    );
   const pageSize = 12,
     pages = Math.max(1, Math.ceil(filtered.length / pageSize)),
     current = Math.min(page, pages);
   const clear = () => {
     setSearch("");
     setCategory("all");
-    setStage("all");
+    setConfidence("all");
     setValue("all");
     setSort("latest");
     setPage(1);
   };
   const filters =
-    search || category !== "all" || stage !== "all" || value !== "all";
-  const staleSaved = onlySaved
-    ? saved.filter((id) => !source.some((n) => n.id === id))
-    : [];
+    search || category !== "all" || confidence !== "all" || value !== "all";
+  const missing =
+    onlySaved && feed
+      ? saved.filter((id) => !source.some((n) => n.id === id))
+      : [];
   return (
     <div className="explorer">
       <FeedError />
@@ -276,8 +281,8 @@ export function NoticeExplorer({
           <Search size={20} />
           <input
             value={search}
-            placeholder="Search notices or companies"
-            aria-label="Search notices"
+            placeholder="Search supplier sectors"
+            aria-label="Search opportunities"
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
@@ -299,7 +304,7 @@ export function NoticeExplorer({
         <div className="filter-row">
           <SlidersHorizontal size={18} className="filter-icon" />
           <label>
-            <span>Contract category</span>
+            <span>Supplier sector</span>
             <select
               value={category}
               onChange={(e) => {
@@ -307,28 +312,30 @@ export function NoticeExplorer({
                 setPage(1);
               }}
             >
-              <option value="all">All categories</option>
+              <option value="all">All sectors</option>
               {categories.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
           </label>
           <label>
-            <span>Notice type</span>
+            <span>Price confidence</span>
             <select
-              value={stage}
+              value={confidence}
               onChange={(e) => {
-                setStage(e.target.value);
+                setConfidence(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="all">All notice types</option>
-              <option value="UK6">Award notice · UK6</option>
-              <option value="UK7">Contract notice · UK7</option>
+              <option value="all">All confidence levels</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+              <option value="unknown">Unknown</option>
             </select>
           </label>
           <label>
-            <span>Contract value (GBP)</span>
+            <span>Estimated sale (GBP)</span>
             <select
               value={value}
               onChange={(e) => {
@@ -342,7 +349,7 @@ export function NoticeExplorer({
               <option value="50000:250000">£50k–£250k</option>
               <option value="250000:1000000">£250k–£1m</option>
               <option value="1000000:Infinity">£1m+</option>
-              <option value="unknown">Value not stated</option>
+              <option value="unknown">No numeric estimate</option>
             </select>
           </label>
           <button
@@ -357,8 +364,7 @@ export function NoticeExplorer({
       <div className="result-bar">
         <div>
           <strong>{feed ? filtered.length : "—"}</strong>{" "}
-          {onlySaved ? "saved notices in this feed" : "notices found"}{" "}
-          {feed && <span className="muted">· Last 24 hours</span>}
+          {onlySaved ? "saved opportunities" : "opportunities found"}
         </div>
         <label className="sort-label">
           Sort by{" "}
@@ -370,8 +376,7 @@ export function NoticeExplorer({
             }}
           >
             <option value="latest">Latest published</option>
-            <option value="highest">Highest GBP value</option>
-            <option value="earliest">Earliest start date</option>
+            <option value="highest">Highest estimated value</option>
           </select>
         </label>
       </div>
@@ -385,11 +390,11 @@ export function NoticeExplorer({
               <NoticeCard key={n.id} notice={n} />
             ))}
         </div>
-      ) : (
-        <EmptyFeed filtered={!!filters} />
-      )}
+      ) : feed ? (
+        <EmptyFeed filtered={!!filters} saved={onlySaved} />
+      ) : null}
       {pages > 1 && (
-        <nav className="pagination" aria-label="Notice pagination">
+        <nav className="pagination" aria-label="Opportunity pagination">
           <button
             className="button secondary small"
             disabled={current === 1}
@@ -409,25 +414,13 @@ export function NoticeExplorer({
           </button>
         </nav>
       )}
-      {staleSaved.length > 0 && (
+      {missing.length > 0 && (
         <div className="out-of-window">
-          <h3>Saved notices outside the current feed</h3>
-          <p className="muted">
-            Bookmarks remain on this device. Older notices can be opened at the
-            original source.
-          </p>
-          {staleSaved.map((id) => (
+          <h3>Unavailable saved opportunities</h3>
+          <p className="muted">These opportunities are no longer published.</p>
+          {missing.map((id) => (
             <div key={id}>
-              <a
-                href={
-                  "https://www.find-tender.service.gov.uk/Notice/" +
-                  encodeURIComponent(id)
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
-                {id} <ArrowUpRight size={14} />
-              </a>
+              <span>Unavailable opportunity</span>
               <button className="text-button" onClick={() => toggleSaved(id)}>
                 Remove
               </button>
@@ -442,7 +435,7 @@ export function LoadingDetail() {
   return (
     <div className="empty-state">
       <LoaderCircle className="spin" size={30} />
-      <p>Loading notice details…</p>
+      <p>Loading opportunity details…</p>
     </div>
   );
 }

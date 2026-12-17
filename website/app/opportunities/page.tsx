@@ -19,7 +19,7 @@ export default async function Page({
           </div>
           <h1>Explore opportunities</h1>
           <p>
-            Find recently awarded UK public contracts relevant to your business.
+            Find potential sales identified from awarded UK public contracts.
           </p>
         </div>
         <FeedStatus />
@@ -27,9 +27,9 @@ export default async function Page({
       <div className="notice-banner neutral">
         <Info size={19} />
         <span>
-          <strong>Live notice preview.</strong> The feed contains original
-          contract awards. Supplier sales opportunities and estimated sale
-          values will be added after analysis is connected.
+          <strong>Public opportunity preview.</strong> Contractor and project
+          details are protected. Estimates indicate potential sales and do not
+          guarantee orders.
         </span>
       </div>
       <NoticeExplorer key={category} initialCategory={category} />

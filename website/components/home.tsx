@@ -23,17 +23,17 @@ import {
   EmptyFeed,
 } from "./notice-ui";
 import { useFeed } from "./feed-provider";
-import { formatValue, dateLabel, totals } from "@/lib/notices";
+import { formatRange, dateLabel, totals } from "@/lib/opportunities";
 
 export function Home() {
   const { feed, loading, error } = useFeed();
-  const notices = feed?.notices || [];
+  const notices = feed?.opportunities || [];
   const stats = totals(notices);
   const topCategories = Object.entries(
-    notices.reduce<Record<string, number>>(
-      (acc, n) => ((acc[n.category] = (acc[n.category] || 0) + 1), acc),
-      {},
-    ),
+    notices.reduce<Record<string, number>>((acc, n) => {
+      for (const sector of n.sectors) acc[sector] = (acc[sector] || 0) + 1;
+      return acc;
+    }, {}),
   )
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
@@ -67,7 +67,7 @@ export function Home() {
               <FileCheck2 size={17} />
               <span>Public data from Find a Tender</span>
               <span className="hero-source-divider" />
-              <span>Latest 24-hour window</span>
+              <span>AI-reviewed opportunities</span>
             </div>
           </div>
           <div className="hero-console">
@@ -76,31 +76,31 @@ export function Home() {
                 <RadioTower size={20} />
               </div>
               <div>
-                <strong>Award intelligence</strong>
+                <strong>Sales intelligence</strong>
                 <span>UK public procurement</span>
               </div>
               <span className="live-label">
                 <span className="signal-dot" />
-                {feed && !feed.stale && !error ? "LIVE" : "FEED"}
+                {feed && !error ? "LIVE" : "FEED"}
               </span>
             </div>
             <div className="console-stats">
               <div>
-                <span>Notices · last 24h</span>
+                <span>Opportunities · last 24h</span>
+                <strong>
+                  {feed ? stats.newToday.toLocaleString("en-GB") : "—"}
+                </strong>
+              </div>
+              <div>
+                <span>Published opportunities</span>
                 <strong>
                   {feed ? stats.count.toLocaleString("en-GB") : "—"}
                 </strong>
               </div>
-              <div>
-                <span>Unique procurements</span>
-                <strong>
-                  {feed ? stats.procurements.toLocaleString("en-GB") : "—"}
-                </strong>
-              </div>
             </div>
             <div className="console-list-head">
-              <span>RECENT AWARDS & CONTRACTS</span>
-              <span>VALUE</span>
+              <span>RECENT SALES OPPORTUNITIES</span>
+              <span>EST. SALE</span>
             </div>
             {notices.slice(0, 3).map((n) => (
               <Link
@@ -114,12 +114,10 @@ export function Home() {
                 <div className="console-row-text">
                   <strong>{n.title}</strong>
                   <small>
-                    {n.stage} · {dateLabel(n.published)}
+                    {n.band} · {dateLabel(n.createdAt)}
                   </small>
                 </div>
-                <div className="console-value">
-                  {formatValue(n.value, true)}
-                </div>
+                <div className="console-value">{formatRange(n, true)}</div>
               </Link>
             ))}
             {!notices.length &&
@@ -134,7 +132,7 @@ export function Home() {
                 <p className="console-placeholder">
                   {error
                     ? "Live feed temporarily unavailable."
-                    : "No recent notices in the current window."}
+                    : "No published opportunities yet."}
                 </p>
               ))}
             <div className="console-footer">
@@ -152,10 +150,10 @@ export function Home() {
       <div className="stat-band">
         <div className="container stat-grid">
           {[
-            [FileCheck2, "Recent notices", stats.count],
-            [Target, "Contract award notices", stats.awards],
-            [Building2, "Contract details notices", stats.contracts],
-            [Layers3, "Unique procurements", stats.procurements],
+            [FileCheck2, "Published opportunities", stats.count],
+            [Target, "New in last 24h", stats.newToday],
+            [Building2, "Supplier sectors", stats.sectors],
+            [Layers3, "With price estimates", stats.priced],
           ].map(([Icon, label, value]) => {
             const MetricIcon = Icon as typeof FileCheck2;
             return (
@@ -168,7 +166,6 @@ export function Home() {
                   <strong>
                     {feed ? Number(value).toLocaleString("en-GB") : "—"}
                   </strong>
-                  <small>Last 24 hours</small>
                 </div>
               </div>
             );
@@ -179,18 +176,19 @@ export function Home() {
         <div className="section-heading">
           <div>
             <div className="eyebrow">LIVE DATA</div>
-            <h2>Recently awarded contracts</h2>
-            <p>Explore the latest UK6 and UK7 notices as they are published.</p>
+            <h2>Latest sales opportunities</h2>
+            <p>
+              Explore potential purchases identified from recently awarded UK
+              contracts.
+            </p>
           </div>
           <Link className="button secondary" href="/opportunities">
-            View all notices <ArrowRight size={17} />
+            View all opportunities <ArrowRight size={17} />
           </Link>
         </div>
         <div className="feed-info-bar">
           <FeedStatus />
-          <span>
-            Showing published notices, before sales opportunity analysis
-          </span>
+          <span>AI-assessed potential sales · Contractor details locked</span>
         </div>
         <FeedError />
         {!feed && loading ? (
@@ -239,11 +237,13 @@ export function Home() {
               </div>
               <div className="step-heading">
                 <h3>Identify buying needs</h3>
-                <span className="subtle-badge">Planned</span>
+                <span className="subtle-badge available">
+                  <Check size={13} /> Available
+                </span>
               </div>
               <p>
-                Our analysis will identify plausible purchases, relevant
-                supplier sectors and indicative sale values for each contractor.
+                Our analysis identifies plausible purchases, relevant supplier
+                sectors and indicative sale values for each contractor.
               </p>
             </article>
             <article className="step">
@@ -255,8 +255,9 @@ export function Home() {
                 <span className="subtle-badge">Preview</span>
               </div>
               <p>
-                Browse awards, save relevant notices and explore the member
-                dashboard. Personalised matching and alerts will follow.
+                Browse opportunities, save relevant opportunities and explore
+                the member dashboard. Personalised matching and alerts will
+                follow.
               </p>
             </article>
           </div>
@@ -266,9 +267,10 @@ export function Home() {
         <div className="section-heading">
           <div>
             <div className="eyebrow">FIND YOUR MARKET</div>
-            <h2>Browse by contract category</h2>
+            <h2>Browse by supplier sector</h2>
             <p>
-              Categories are based on the published procurement classifications.
+              Find opportunities in the supplier sectors relevant to your
+              business.
             </p>
           </div>
           <Link className="button secondary" href="/opportunities">
@@ -288,7 +290,7 @@ export function Home() {
               <div>
                 <strong>{category}</strong>
                 <small>
-                  {count} {count === 1 ? "notice" : "notices"} · Last 24h
+                  {count} {count === 1 ? "opportunity" : "opportunities"}
                 </small>
               </div>
               <ArrowUpRight size={17} />
@@ -298,8 +300,8 @@ export function Home() {
             <div className="category-wait">
               <Search size={20} />{" "}
               {loading
-                ? "Loading live categories…"
-                : "Browse the feed for available contract categories."}
+                ? "Loading supplier sectors…"
+                : "New sectors will appear as opportunities are published."}
             </div>
           )}
         </div>
@@ -337,15 +339,15 @@ export function Home() {
           {[
             [
               "Where does the data come from?",
-              "The live feed uses award notices (UK6) and contract details notices (UK7) from the UK Find a Tender API. Its current window covers the last 24 hours.",
+              "We analyse UK Find a Tender award and contract notices (UK6 and UK7) and publish accepted potential sales opportunities to the opportunity feed.",
             ],
             [
               "Are these confirmed purchasing requests?",
-              "No. These are public contract award records. A contractor may have additional purchasing needs, but those needs are not confirmed by the award itself.",
+              "No. These are potential purchasing needs inferred from awarded contracts. Actual demand, quantities and supplier availability require confirmation.",
             ],
             [
-              "What does the contract value represent?",
-              "It is the public contract or award value reported in the notice, with its VAT basis where available. It is not an estimate of what the contractor will spend with your business.",
+              "What does the estimated sale value represent?",
+              "An indicative estimate for the product or service identified by the analysis, with a price band, time basis and confidence level. Actual expenditure may differ.",
             ],
             [
               "Can I buy a subscription today?",

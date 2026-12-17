@@ -93,13 +93,13 @@ export function Pricing() {
         <Info size={20} />
         <span>
           These plans are a design preview. No payment is collected and no
-          subscription is activated. You can browse the live public notices
-          while the membership service is being built.
+          subscription is activated. You can browse the published opportunity
+          previews while the membership service is being built.
         </span>
       </div>
       <div className="center-links">
         <Link href="/opportunities">
-          Explore live notices <ArrowRight size={16} />
+          Explore opportunities <ArrowRight size={16} />
         </Link>
         <Link href="/dashboard">
           Preview the member dashboard <ArrowRight size={16} />

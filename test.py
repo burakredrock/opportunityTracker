@@ -2,6 +2,12 @@ import app, json, tempfile, os
 from unittest.mock import patch
 from io import BytesIO
 from pathlib import Path
+import mongomock
+
+# Tests must never write simulated AI responses to the configured Atlas cluster.
+mock_opportunities = mongomock.MongoClient(tz_aware=True).test.opportunities
+mock_opportunities.create_index("dedupe_key", unique=True)
+app.opportunity_store.collection = lambda: mock_opportunities
 
 with tempfile.TemporaryDirectory() as t:
     app.DB = t + "/test.db"
@@ -86,6 +92,18 @@ with tempfile.TemporaryDirectory() as t:
             z = app.invoke(first, i)
             assert not z["err"], z
             assert app.invoke(first, i)["n"] == z["n"]
+        assert mock_opportunities.count_documents({}) == 1
+        first_run = app.invoke(first, 0)
+        assert first_run["publication"][0]["state"] == "saved"
+        oid = first_run["publication"][0]["id"]
+        entry = mock_opportunities.find_one({"_id": oid})
+        assert entry["created_at"] and entry["updated_at"] and entry["published"]
+        assert entry["raw_notice"]["id"] == a["id"] and entry["card"]["offer"] == "Test"
+        assert app.invoke(first, 0)["publication"][0]["id"] == oid
+        app.action(dict(op="delete_opportunity", n=first_run["n"], index=0))
+        assert mock_opportunities.count_documents({}) == 0
+        assert app.invoke(first, 0)["publication"][0]["state"] == "deleted"
+        assert app.invoke(first, 0)["result"]["cards"], "Deletion must preserve history"
         app.action(dict(op="note", n=1, note="test"))
         assert app.action(dict(op="history"))[-1]["note"] == "test"
         second = app.start(opt | dict(repeat=first, mode="full", model="gpt-4.1"))
@@ -200,6 +218,15 @@ with tempfile.TemporaryDirectory() as t:
         reviewed = app.invoke(bid, 0)
         assert reviewed["result"]["cards"][0]["capability_url"] == pages[1]["url"]
         assert reviewed["result"]["reason"] == "Revised"
+        assert reviewed["publication"][0]["state"] == "saved"
+        new_id = reviewed["publication"][0]["id"]
+        stored = mock_opportunities.find_one({"_id": new_id})
+        assert stored["analysis_reason"] == "Revised"
+        assert stored["card"]["sale"]["min_gbp"] == 2000
+        again = app.opportunity_store.save_card(a, reviewed["result"]["cards"][0],
+            reviewed["result"], reviewed["version"], reviewed["n"], "UK6")
+        assert again["id"] == new_id and again["created_at"] == reviewed["publication"][0]["created_at"]
+        assert mock_opportunities.count_documents({"notice_id": a["id"]}) == 1
         assert (
             len(reviewed["metrics"]["calls"]) == 2
             and round(reviewed["metrics"]["usd"], 6) == 0.00304
@@ -208,8 +235,13 @@ with tempfile.TemporaryDirectory() as t:
         assert lookup.call_count == 1
         results.append(dict(cards=[x], reason="Keep me", review=False))
         lookup.return_value = []
-        kept = app.invoke(bid, 2)
+        with patch.object(app.opportunity_store, "collection", side_effect=RuntimeError("SECRET_URI")):
+            kept = app.invoke(bid, 2)
+        assert kept["publication"][0]["state"] == "failed"
+        assert "SECRET_URI" not in kept["publication"][0]["error"]
+        kept = app.action(dict(op="publish_card", n=kept["n"], index=0))
+        assert kept["publication"][0]["state"] == "saved"
         assert (
             kept["result"]["reason"] == "Keep me" and len(kept["metrics"]["calls"]) == 1
         )
-    print("OK")
+    print("OK (AI history, publication, update, deletion and retry)")

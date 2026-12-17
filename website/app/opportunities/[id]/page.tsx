@@ -6,6 +6,6 @@ export default async function Page({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  if (!/^\d{5,8}-\d{4}$/.test(id)) notFound();
+  if (!/^[0-9a-f]{32}$/.test(id)) notFound();
   return <NoticeDetail id={id} />;
 }

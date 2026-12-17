@@ -1,0 +1,160 @@
+export const SECTORS = [
+  "Construction, refurbishment and infrastructure",
+  "Electrical, lighting and security systems",
+  "Heating, cooling and plumbing",
+  "Cleaning and hygiene",
+  "Waste management and recycling",
+  "Machinery, lifts and technical equipment",
+  "Freight, distribution and storage",
+  "Food, beverages and kitchen supplies",
+  "Landscaping and grounds maintenance",
+  "Furniture, textiles and play equipment",
+] as const;
+export type Sector = (typeof SECTORS)[number];
+const BANDS = [
+  "Micro",
+  "Small",
+  "Medium",
+  "Large",
+  "Enterprise",
+  "Major",
+] as const;
+export const PERIODS = {
+  one_off: "Per order",
+  monthly: "Monthly",
+  annual: "Annual",
+  contract: "Whole contract",
+} as const;
+export type PublicOpportunity = {
+  id: string;
+  sectors: Sector[];
+  title: string;
+  createdAt: string;
+  minGbp: number | null;
+  maxGbp: number | null;
+  band: string;
+  confidence: "low" | "medium" | "high" | "unknown";
+  period: keyof typeof PERIODS | null;
+  basis: "explicit" | "hypothesis";
+};
+export type Feed = { opportunities: PublicOpportunity[]; fetchedAt: string };
+type RecordLike = Record<string, unknown>;
+function object(value: unknown): RecordLike {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as RecordLike)
+    : {};
+}
+export function isOpportunityId(id: unknown): id is string {
+  return typeof id === "string" && /^[0-9a-f]{32}$/.test(id);
+}
+const isPrice = (n: unknown): n is number =>
+  typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1e15;
+function sizeBand(n: number) {
+  return BANDS[
+    n < 2000
+      ? 0
+      : n < 10000
+        ? 1
+        : n < 50000
+          ? 2
+          : n < 250000
+            ? 3
+            : n < 1000000
+              ? 4
+              : 5
+  ];
+}
+export function toPublicOpportunity(raw: unknown): PublicOpportunity | null {
+  const doc = object(raw),
+    card = object(doc.card),
+    sale = object(card.sale);
+  if (
+    doc.published !== true ||
+    !isOpportunityId(doc._id) ||
+    !(doc.created_at instanceof Date) ||
+    !Number.isFinite(+doc.created_at)
+  )
+    return null;
+  const sectors = SECTORS.filter(
+    (s) => Array.isArray(card.sectors) && card.sectors.includes(s),
+  );
+  if (!sectors.length) return null;
+  const lo = sale.min_gbp,
+    hi = sale.max_gbp;
+  const valid = isPrice(lo) && isPrice(hi) && lo <= hi && hi > 0;
+  const band = valid
+    ? sizeBand(lo) === sizeBand(hi)
+      ? sizeBand(lo)
+      : sizeBand(lo) + " – " + sizeBand(hi)
+    : BANDS.find((b) => b === sale.band) || "Unknown";
+  const confidence =
+    (["low", "medium", "high", "unknown"] as const).find(
+      (c) => c === sale.confidence,
+    ) || "unknown";
+  const period =
+    (Object.keys(PERIODS) as (keyof typeof PERIODS)[]).find(
+      (p) => p === sale.period,
+    ) || null;
+  // Only controlled categories, numeric estimates and opaque identifiers.
+  // Never expose the raw notice or any model-generated prose to guests.
+  return {
+    id: doc._id,
+    sectors,
+    title: sectors[0] + " opportunity",
+    createdAt: doc.created_at.toISOString(),
+    minGbp: valid ? lo : null,
+    maxGbp: valid ? hi : null,
+    band,
+    confidence,
+    period,
+    basis: card.basis === "explicit" ? "explicit" : "hypothesis",
+  };
+}
+export function formatRange(n: PublicOpportunity, compact = false) {
+  if (n.minGbp === null || n.maxGbp === null)
+    return n.band === "Unknown" ? "Not estimated" : n.band;
+  const format = (v: number) =>
+    new Intl.NumberFormat("en-GB", {
+      style: "currency",
+      currency: "GBP",
+      notation: compact ? "compact" : "standard",
+      maximumFractionDigits: compact ? 1 : 2,
+      minimumFractionDigits: 0,
+    }).format(v);
+  return n.minGbp === n.maxGbp
+    ? format(n.minGbp)
+    : format(n.minGbp) + " – " + format(n.maxGbp);
+}
+export function dateLabel(value: string | null) {
+  if (!value) return "Not stated";
+  const d = new Date(value.slice(0, 10) + "T00:00:00Z");
+  return Number.isNaN(+d)
+    ? "Not stated"
+    : new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(d);
+}
+export function dateTimeLabel(value: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/London",
+  }).format(new Date(value));
+}
+export function totals(opportunities: PublicOpportunity[], now = Date.now()) {
+  return {
+    count: opportunities.length,
+    newToday: opportunities.filter(
+      (n) =>
+        Date.parse(n.createdAt) > now - 86400000 &&
+        Date.parse(n.createdAt) <= now,
+    ).length,
+    sectors: new Set(opportunities.flatMap((n) => n.sectors)).size,
+    priced: opportunities.filter((n) => n.minGbp !== null).length,
+  };
+}

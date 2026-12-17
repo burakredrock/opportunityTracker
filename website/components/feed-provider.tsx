@@ -8,7 +8,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import type { Feed } from "@/lib/notices";
+import type { Feed } from "@/lib/opportunities";
 type FeedContextType = {
   feed: Feed | null;
   loading: boolean;
@@ -18,7 +18,7 @@ type FeedContextType = {
   toggleSaved: (id: string) => void;
 };
 const FeedContext = createContext<FeedContextType | null>(null);
-const key = "opportunity-tracker.saved-notices.v1";
+const key = "opportunity-tracker.saved-opportunities.v1";
 export function FeedProvider({ children }: { children: ReactNode }) {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,14 +31,15 @@ export function FeedProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/notices", { cache: "no-store" });
+      const res = await fetch("/api/opportunities", { cache: "no-store" });
       const data = await res.json();
-      if (!res.ok || !Array.isArray(data.notices))
-        throw new Error(data.error || "Unable to load public notices.");
+      if (!res.ok || !Array.isArray(data.opportunities))
+        throw new Error(data.error || "Unable to load opportunities.");
       setFeed(data as Feed);
     } catch (e) {
+      setFeed(null);
       setError(
-        e instanceof Error ? e.message : "Unable to load public notices.",
+        e instanceof Error ? e.message : "Unable to load opportunities.",
       );
     } finally {
       busy.current = false;
@@ -52,6 +53,15 @@ export function FeedProvider({ children }: { children: ReactNode }) {
         setSaved(stored.filter((v) => typeof v === "string"));
     } catch {}
     void reload();
+    const interval = window.setInterval(() => {
+      if (!document.hidden) void reload();
+    }, 30000);
+    const onFocus = () => void reload();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [reload]);
   const toggleSaved = useCallback((id: string) => {
     setSaved((prev) => {

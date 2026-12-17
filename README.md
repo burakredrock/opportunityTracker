@@ -1,5 +1,5 @@
 # Contract Hunter · yerel deneme
-Python 3.11+ ve standart kütüphane yeterli. Proje dizininde `python3 app.py` çalıştırıp http://127.0.0.1:8741 adresini açın. Açılışta Find a Tender API üzerinden son 24 saat çekilir. Üç yerel kayıt yalnızca örnek düğmesiyle açılır. Anahtarsız da ham verileri inceleyebilir ve son 24 saati çekebilirsiniz. Ücretli analiz için uygulamayı başlatmadan önce OPENAI_API_KEY ortam değişkenini tanımlayın. Varsayılan model gpt-4.1-mini, OPENAI_MODEL ile değişir. Anahtarı kodunuza yazmayın.
+Python 3.11+ ile proje dizininde `python3 -m venv .venv`, `source .venv/bin/activate`, `python -m pip install -r requirements.txt`, `python app.py` çalıştırıp http://127.0.0.1:8741 adresini açın. Açılışta Find a Tender API üzerinden son 24 saat çekilir. Üç yerel kayıt yalnızca örnek düğmesiyle açılır. Anahtarsız da ham verileri inceleyebilir ve son 24 saati çekebilirsiniz. Ücretli analiz için uygulamayı başlatmadan önce OPENAI_API_KEY ortam değişkenini tanımlayın. Varsayılan model gpt-4.1-mini, OPENAI_MODEL ile değişir. Anahtarı kodunuza yazmayın.
 
 Önce tek bir kaydı analiz edin. Toplu buton seçime giren her bildirim için bir ücretli çağrı yapar. Tekil kart veya kayıt doğrulama hatası sonraki bildirimi engellemez. Bağlantı, yetkilendirme veya kota hatasında durur. Sayfayı açık bırakın. Sorgu son 24 saatte güncellenen ve aynı aralıkta yayınlanan UK6/7 bildirimlerini UTC ile alır. Aynı bildirim ID'si tekilleşir. Aynı sürecin UK6 ve UK7 bildirimleri ayrı kalır. Çoklu firma ve paket bağlantılarını elle teyit edin. İlan ekleri ve önceki bildirimler otomatik araştırılmaz. OpenAI'ye ilgili ihale alanları ve aynı sürece ait son üç kayıtlı not gönderilir. Veriyi ve notları kişisel bilgi açısından inceleyin. Paylaşılan ortam için tasarlanmamıştır.
 
@@ -21,7 +21,7 @@ Kaynak Find a Tender, Birleşik Krallık kamu sektörü bilgileri. Open Governme
 5. Çağrı süresi istek ve yanıt doğrulamasını içerir. Toplam süre bu sürelerin toplamıdır. Ücret, Responses API kullanımından hesaplanan standart metin tahminidir. Fiyat bilgisi eksik çağrılar sayılır, toplamda yalnız bilinen maliyet yer alır. Kart başına maliyet retler dahil tüm çalışmanın maliyetini kart sayısına böler. API reddi ve doğrulama hataları ticari ret sayılmaz.
 6. ai/prices.json içinde model başına bir milyon token için USD cinsinden sırasıyla normal girdi, önbellekli girdi, çıktı fiyatı vardır. Önbellekteki tokenlar çift sayılmaz. Fiyatlar çalışma başında kaydedilir. Güncellemeler için https://developers.openai.com/api/docs/pricing adresini kontrol edin. Bu hesap özel indirimler, vergiler veya ek hizmetleri içermez. Ek model tanımlamak için Responses API ve JSON şemasını destekleyen bir modelin anahtarını ve fiyatlarını ekleyin.
 
-Testler için `python3 test.py` kullanın. İsteğe bağlı tarayıcı testi için Playwright ile Chromium kurulu olmalı. `python3 browser_test.py` geçici bir veritabanı ve simüle edilmiş yanıtlarla çalışır. Test sırasında uygulamanın kendi sunucusunu kapatın.
+Testler için önce `python -m pip install -r requirements-dev.txt`, ardından `python test.py` kullanın. Testler MongoDB yazımlarını yerel mongomock ile taklit eder ve Atlas’a bağlanmaz. İsteğe bağlı tarayıcı testi için Playwright ile Chromium kurulu olmalı. `python3 browser_test.py` geçici bir veritabanı ve simüle edilmiş yanıtlarla çalışır. Test sırasında uygulamanın kendi sunucusunu kapatın.
 
 ## v0.4 • Sektörler ve satış tutarı
 Kabul edilen her kart bir satış kalemidir. Birden fazla sektör etiketi aynı kalemi satabilecek alternatifleri gösterir. Tutarı etiket sayısıyla çarpmayın. Ayrı alımlar farklı kartlarda gösterilir. Önceki kayıtları güncel talimat sürümüyle tekrar analiz etmek ücretli bir model çağrısı gerektirir.
@@ -53,4 +53,23 @@ The website review checkbox is on by default. For an initially accepted notice t
 
 ## Opportunity Tracker müşteri sitesi
 
-Yeni müşteri sitesi `website/` altında, mevcut Python analiz uygulamasından bağımsız çalışır. Node.js 20.9+ ile `cd website`, `npm ci`, `npm run dev` komutlarını çalıştırın ve http://localhost:3000 adresini açın. Canlı UK6/UK7 ilan akışı doğrudan Find a Tender API'den gelir ve OpenAI çağrısı yapmaz. Login, register ve üyelik ekranları önizlemedir; henüz veritabanı veya ödeme bağlantısı yoktur. Ayrıntılar: [website/README.md](website/README.md).
+Yeni müşteri sitesi `website/` altında, mevcut Python analiz uygulamasından bağımsız çalışır. Node.js 20.9+ ile `cd website`, `npm ci`, `npm run dev` komutlarını çalıştırın ve http://localhost:3000 adresini açın. Müşteri sitesi MongoDB’de yayınlanan kabul edilmiş AI fırsatlarını okur ve OpenAI veya Find a Tender çağrısı yapmaz. Login, register ve üyelik ekranları önizlemedir; gerçek hesap ve ödeme bağlantısı henüz yoktur. Ayrıntılar: [website/README.md](website/README.md).
+
+## v0.7 — MongoDB opportunity publication
+
+Her iki uygulama proje kökündeki Git'e dahil edilmeyen `.env` dosyasını okur. Örnek değişkenler `.env.example` içinde. Mevcut dosyanızın üzerine yazmayın.
+
+```sh
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m opportunity_store
+python app.py
+```
+
+İlk komutlar Python sürücüsünü ve dotenv desteğini kurar. Bağlantı kontrolü `opportunities` collection'ının indekslerini oluşturur ve yayınlanan kart sayısını gösterir. Atlas'ta yerel IP adresinin Network Access listesinde ve database kullanıcısının ilgili veritabanı üzerinde readWrite rolünde olması gerekir. Şifreyi kod veya GitHub'a yazmayın. Terminalde tanımlı OpenAI anahtarı geçerli kalır; isteğe bağlı olarak aynı yerel .env dosyasına yazabilirsiniz.
+
+Yeni analizde AI kabul ettiği her satış kartı için bir MongoDB belgesi kaydedilir. Bir ilan iki kart üretirse iki belge kaydedilir. Belgede ham ilan, AI kartı, kaynaklar, model/talimat sürümü, `created_at` (ilk kayıt, UTC BSON Date) ve `updated_at` bulunur. İlan ID'si, normalize edilen hedef firma ve teklif metni aynı olduğunda mevcut belge güncellenir; teklif metni değişirse yeni kart oluşabilir. Bir ret/review veya analiz hatası otomatik yayınlanmaz. Aynı ücretli çalışmanın yeniden çağrılması tekrar yayınlama yapmaz. Daha önceki SQLite geçmişi otomatik olarak yayınlanmaz; kartlardaki Publish opportunity düğmesiyle yayınlanabilir. Kayıt hatası SQLite sonucunu silmez; Retry save aynı sonucu tekrar AI çağrısı yapmadan kaydeder.
+
+Delete opportunity yalnız ilgili MongoDB belgesini fiziksel olarak siler. Geçmiş ve API maliyeti SQLite'ta korunur; silinen kart geçmişte işaretlenir. Müşteri sitesi yeni sorguda kartı göstermez ve açık sayfayı yaklaşık 30 saniyede bir yeniler. Analizi baştan çalıştırmak yeni yayın oluşturabilir.
+
+Müşteri sitesini ayrı terminalde çalıştırın: `cd website && npm ci && npm run dev`. İki uygulama aynı database adını kullanır. Üyelik ve ödeme henüz gerçek değildir. Web sunucusu yalnız sabit sektör etiketlerini, tahmini satış aralığını, grubu, dönemi, güven seviyesini, kayıt tarihini ve rastgele fırsat kimliğini döndürür. Firma/ihale adları, ham ilan, orijinal bağlantı, teklif metni ve AI açıklamaları sunucuda kalır. Üyelik etkinleştirilene kadar herkese aynı kısıtlı görünüm verilir. Eski Tender API endpoint'i kaldırılmıştır.

@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ai.context import build, read
 from pathlib import Path
+import opportunity_store
 
 os.chdir(Path(__file__).parent)
 DB = "data/history.db"
@@ -146,7 +147,7 @@ def migrate():
             "create table if not exists batches(id integer primary key,created text,model text,mode text,skill text,settings text,source text,rates text)"
         )
         cols = {x[1] for x in c.execute("pragma table_info(runs)")}
-        for name in ["batch integer", "metrics text", "error text"]:
+        for name in ["batch integer", "metrics text", "error text", "publication text"]:
             if name.split()[0] not in cols:
                 c.execute("alter table runs add column " + name)
         c.execute(
@@ -443,7 +444,69 @@ def invoke(batch, index):
                 error,
             ),
         ).lastrowid
+    return publish_run(n)
+
+
+def publication_state(x):
+    v = json.loads(x["result"] or "null") or {}
+    saved = json.loads(x["publication"] or "[]")
+    return [saved[i] if i < len(saved) else {"state": "unpublished"}
+            for i in range(len(v.get("cards", [])))]
+
+
+def publish_run(n, only=None):
+    """Save after SQLite commit, so DB failures never erase a paid AI result."""
+    with db() as c:
+        x = c.execute("select * from runs where n=?", (n,)).fetchone()
+    if x is None:
+        raise ValueError("Analysis not found.")
+    raw = json.loads(x["raw"])
+    result = json.loads(x["result"] or "null") or {}
+    cards = result.get("cards", [])
+    states = publication_state(x)
+    if result.get("review"):
+        return row(x)
+    if only is not None and not 0 <= only < len(cards):
+        raise ValueError("Invalid card.")
+    for i, card in enumerate(cards):
+        if (only is not None and i != only) or states[i]["state"] in ("saved", "deleted"):
+            continue
+        try:
+            states[i] = opportunity_store.save_card(raw, card, result, x["version"], n, stage(raw))
+        except opportunity_store.StoreError as exc:
+            states[i] = {"state": "failed", "error": str(exc)}
+        with db() as c:
+            c.execute("update runs set publication=? where n=?", (json.dumps(states), n))
+    with db() as c:
         return row(c.execute("select * from runs where n=?", (n,)).fetchone())
+
+
+def remove_opportunity(n, index):
+    with db() as c:
+        x = c.execute("select * from runs where n=?", (n,)).fetchone()
+        if x is None:
+            raise ValueError("Analysis not found.")
+        states = publication_state(x)
+        if not 0 <= index < len(states):
+            raise ValueError("Invalid card.")
+        state = states[index]
+        if state["state"] == "deleted":
+            return {"id": state.get("id")}
+        if state["state"] != "saved":
+            raise ValueError("This card has not been saved to MongoDB.")
+        oid = state["id"]
+    opportunity_store.delete_card(oid)
+    # The same opportunity may have been updated by multiple analyses. Mark all
+    # its existing references as deleted, without erasing the analysis history.
+    with db() as c:
+        matches = c.execute("select n,publication from runs where publication like ?", ("%" + oid + "%",)).fetchall()
+        for match in matches:
+            states = json.loads(match["publication"])
+            for item in states:
+                if item.get("id") == oid:
+                    item["state"] = "deleted"
+            c.execute("update runs set publication=? where n=?", (json.dumps(states), match["n"]))
+    return {"id": oid}
 
 
 def row(x):
@@ -458,6 +521,7 @@ def row(x):
         metrics=json.loads(x["metrics"] or "null"),
         err=x["error"],
         batch=x["batch"],
+        publication=publication_state(x),
     )
 
 
@@ -470,6 +534,12 @@ def action(d):
     if op == "run":
         with lock:
             return invoke(d["batch"], d["index"])
+    if op == "publish_card":
+        with lock:
+            return publish_run(int(d["n"]), int(d["index"]))
+    if op == "delete_opportunity":
+        with lock:
+            return remove_opportunity(int(d["n"]), int(d["index"]))
     with db() as c:
         if op == "note":
             c.execute(

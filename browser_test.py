@@ -1,5 +1,10 @@
 from playwright.sync_api import sync_playwright
 import app, json, tempfile, threading, os
+import mongomock
+
+mock_opportunities = mongomock.MongoClient(tz_aware=True).test.opportunities
+mock_opportunities.create_index("dedupe_key", unique=True)
+app.opportunity_store.collection = lambda: mock_opportunities
 from io import BytesIO
 
 calls = []
@@ -115,6 +120,12 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
         "opportunity({sectors:['A'],sale:{kind:'unknown',band:'Unknown',confidence:'unknown',reason:'No quantity'}})"
     )
     assert "Accepted · 10" in t.inner_text("#tabs")
+    assert mock_opportunities.count_documents({}) == 10
+    first.locator("button.remove-opportunity").click()
+    t.wait_for_function("document.getElementById('info').innerText.includes('deleted from MongoDB')")
+    assert mock_opportunities.count_documents({}) == 9
+    assert "Deleted from website" in first.inner_text()
+    assert "Raw API data" in first.inner_text()
     t.click("#scope summary")
     assert t.locator("#allowed li").count() == 10
     t.fill("#capacity", "50000")
@@ -140,7 +151,7 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     )
     assert "$0.00304" in t.inner_text("#stats")
     t.fill("#n0", "good")
-    t.locator("article button").first.click()
+    t.locator("article").first.get_by_role("button", name="Save note").click()
     t.select_option("#model", "gpt-4.1")
     t.select_option("#mode", "full")
     t.click("#compare summary")
