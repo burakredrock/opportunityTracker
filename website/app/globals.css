@@ -2279,3 +2279,15 @@ textarea {
 .save-form { display: inline-flex; flex-shrink: 0; margin: 0; }
 .detail-side .surface + .surface { margin-top: 14px; }
 .detail-side p { overflow-wrap: anywhere; }
+
+/* Membership forms */
+.membership-stack { display: grid; gap: 14px; margin-block: 12px; }
+.membership-stack fieldset { min-width: 0; }
+.auth-form select { width: 100%; padding: 12px; border: 1px solid var(--border, #d5dce4); border-radius: 8px; background: white; color: #1d2939; }
+.auth-form .membership-check, .preview-form .membership-check { display: flex; flex-direction: row; gap: 8px; align-items: flex-start; flex-wrap: wrap; font-weight: 400; }
+.auth-form .membership-check input, .preview-form .membership-check input { width: auto; height: auto; margin-top: 4px; }
+.membership-join { max-width: 650px; margin-inline: auto; }
+.team-member { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid #e1e6ed; overflow-wrap: anywhere; }
+.team-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-member p { margin: 4px 0 0; }
+.auth-form details summary { cursor: pointer; font-weight: 600; }

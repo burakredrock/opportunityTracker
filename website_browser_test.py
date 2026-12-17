@@ -1,12 +1,14 @@
 """Integration test: real Next server, wire-protocol mock Mongo, no live credentials."""
 import json
+import mongomock
+from pymongo.errors import DuplicateKeyError
 import os
 import signal
 import subprocess
 import threading
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from bson.int64 import Int64
 from mockupdb import MockupDB
@@ -17,7 +19,7 @@ server.run()
 server.autoresponds("hello", ok=1, isWritablePrimary=True, maxWireVersion=17, minWireVersion=0)
 now = datetime.now(timezone.utc)
 docs = [
-    {"_id": "a"*32, "published": True, "created_at": now,
+    {"_id": "a"*32, "published": True, "created_at": now+timedelta(seconds=1),
      "notice_id": "119484-2026",
      "contractor_contact": {"company_name": "PRIVATE COMPANY", "contact_point": {"name": "PRIVATE CONTACT", "email": "private-contact@example.invalid", "telephone": "01234 567890"}, "website": "https://private-company.example.invalid"},
      "work_location": {"cities": ["London"], "regions": [], "countries": []},
@@ -30,7 +32,9 @@ docs = [
      "sale": {"min_gbp": 15000, "max_gbp": 35000, "confidence": "high", "period": "annual"}}},
 ]
 
-bookmarks = {}
+db = mongomock.MongoClient(tz_aware=True).opportunity_tracker
+db.opportunities.insert_many(docs)
+bookmarks = db.saved_opportunities
 
 def handle():
     while server.running:
@@ -41,31 +45,44 @@ def handle():
         if not req:
             break
         command = req.command_name.lower()
-        if command == "find":
-            name = req.doc["find"]
-            query = req.doc.get("filter", {})
-            if name == "saved_opportunities":
-                batch = [v for v in bookmarks.values() if v["owner"] == query.get("owner")]
+        try:
+            if command == "find":
+                name = req.doc["find"]
+                cursor = db[name].find(req.doc.get("filter", {}), req.doc.get("projection"))
+                if req.doc.get("sort"):
+                    cursor = cursor.sort(list(req.doc["sort"].items()))
+                if req.doc.get("limit"):
+                    cursor = cursor.limit(req.doc["limit"])
+                req.reply({"ok": 1, "cursor": {"id": Int64(0), "ns": "opportunity_tracker." + name, "firstBatch": list(cursor)}})
+            elif command == "insert":
+                db[req.doc["insert"]].insert_many(req.doc["documents"])
+                req.reply({"ok": 1, "n": len(req.doc["documents"])})
+            elif command == "update":
+                n = modified = 0
+                for update in req.doc["updates"]:
+                    result = db[req.doc["update"]].update_one(update["q"], update["u"], upsert=update.get("upsert", False))
+                    n += result.matched_count + int(result.upserted_id is not None)
+                    modified += result.modified_count
+                req.reply({"ok": 1, "n": n, "nModified": modified})
+            elif command == "delete":
+                n = 0
+                for deletion in req.doc["deletes"]:
+                    coll = db[req.doc["delete"]]
+                    result = coll.delete_one(deletion["q"]) if deletion["limit"] else coll.delete_many(deletion["q"])
+                    n += result.deleted_count
+                req.reply({"ok": 1, "n": n})
             else:
-                batch = [v for v in docs if not query.get("_id") or v["_id"] == query["_id"]]
-            req.reply({"ok": 1, "cursor": {"id": Int64(0), "ns": "opportunity_tracker." + name, "firstBatch": batch}})
-        elif command == "update" and req.doc.get("update") == "saved_opportunities":
-            update = req.doc["updates"][0]
-            key = update["q"]["_id"]
-            bookmarks.setdefault(key, {"_id": key, **update["u"]["$setOnInsert"]})
-            req.reply({"ok": 1, "n": 1, "nModified": 1})
-        elif command == "delete" and req.doc.get("delete") == "saved_opportunities":
-            key = req.doc["deletes"][0]["q"]["_id"]
-            bookmarks.pop(key, None)
-            req.reply({"ok": 1, "n": 1})
-        else:
-            req.ok()
+                req.ok()
+        except DuplicateKeyError:
+            req.reply({"ok":1,"n":0,"writeErrors":[{"index":0,"code":11000,"errmsg":"Duplicate key"}]})
+        except Exception as exc:
+            print("Mock Mongo error:", command, str(exc), flush=True)
+            req.reply({"ok":0,"errmsg":str(exc),"code":8})
 
 threading.Thread(target=handle, daemon=True).start()
 base = "http://127.0.0.1:3001"
 env = {**os.environ, "MONGODB_URI": server.uri + "/?directConnection=true",
-       "MONGODB_DATABASE": "opportunity_tracker", "DEMO_LOGIN_EMAIL": "demo@example.invalid",
-       "DEMO_LOGIN_PASSWORD": "test-password-only", "DEMO_SESSION_SECRET": "test-only-secret-"*4}
+       "MONGODB_DATABASE": "opportunity_tracker"}
 p = subprocess.Popen(["npm", "run", "start", "--", "--hostname", "127.0.0.1", "--port", "3001"],
                      cwd="website", env=env, start_new_session=True)
 try:
@@ -81,6 +98,40 @@ try:
     assert len(guest["opportunities"]) == 2
     assert "PRIVATE" not in json.dumps(guest)
     with sync_playwright() as pw:
+        # API integration runs independently of the browser executable.
+        api = pw.request.new_context(base_url=base)
+        payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes"}
+        r = api.post("/api/auth/register", form=payload)
+        assert "/dashboard" in r.url, r.url
+        assert db.users.find_one({"_id":payload["email"]})["passwordHash"] != payload["password"]
+        data = api.get("/api/opportunities").json()
+        assert [bool(n.get("member")) for n in data["opportunities"]] == [True,False]
+        assert api.get("/api/opportunities/export").status == 403
+        r = api.post("/api/auth/account",form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
+        assert "error=" in r.url, r.url
+        api.post("/api/auth/account",form={"action":"plan","plan":"professional"})
+        assert api.get("/api/opportunities/export").status == 200
+        r = api.post("/api/auth/account",form={"action":"invite","email":"api-team@example.invalid"},max_redirects=0)
+        from urllib.parse import parse_qs, urlparse
+        invite = parse_qs(urlparse(r.headers["location"]).query)["invite"][0]
+        invitee = pw.request.new_context(base_url=base)
+        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes"})
+        assert "/dashboard" in r.url, r.url
+        assert invitee.get("/api/opportunities/export").status == 200
+        r = invitee.post("/api/auth/account",form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
+        assert "error=" in r.url, r.url
+        api.post("/api/auth/account",form={"action":"invite","email":"api-third@example.invalid"})
+        r = api.post("/api/auth/account",form={"action":"invite","email":"api-fourth@example.invalid"})
+        assert "error=" in r.url, r.url
+        api.post("/api/auth/account",form={"action":"remove","email":"api-team@example.invalid"})
+        assert invitee.get("/api/opportunities/export").status == 403
+        api.post("/api/auth/logout")
+        assert api.get("/api/opportunities/export").status == 403
+        api.dispose()
+        invitee.dispose()
+        print("Membership HTTP integration: register, Starter scope, cooldown, upgrade, CSV, one-time invite, seat limit, role enforcement, removal, logout OK",flush=True)
+        if os.getenv("API_ONLY") == "1":
+            raise SystemExit(0)
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"), args=["--no-sandbox", "--disable-gpu"])
         ctx = browser.new_context(java_script_enabled=False)
         page = ctx.new_page()
@@ -110,28 +161,36 @@ try:
         page.get_by_label("Work email").fill("demo@example.invalid")
         page.get_by_label("Password", exact=True).fill("wrong-password")
         page.get_by_role("button", name="Sign in").click()
-        assert "error=invalid" in page.url, page.url
+        assert "error=" in page.url, page.url
+        page.goto(base+"/register?plan=starter")
+        page.get_by_label("Company name").fill("Test Company")
+        page.get_by_label("First name").fill("Test")
+        page.get_by_label("Last name").fill("Admin")
         page.get_by_label("Work email").fill("demo@example.invalid")
         page.get_by_label("Password", exact=True).fill("test-password-only")
-        page.get_by_role("button", name="Sign in").click()
+        page.locator("select[name=sector]").select_option("Heating, cooling and plumbing")
+        page.locator('input[name="terms"]').check()
+        page.get_by_role("button", name="Create account").click()
         assert "/dashboard" in page.url, page.url
-        assert "Signed in" in page.inner_text("body")
+        assert "Test Company" in page.inner_text("body")
         assert "PRIVATE COMPANY" in page.inner_text("body")
+        assert ctx.request.get(base+"/api/opportunities/export").status == 403
+        assert ctx.request.get(base+"/api/opportunities").json()["opportunities"][1].get("member") is None
         member_data = ctx.request.get(base+"/api/opportunities").json()
         assert member_data["opportunities"][0]["member"]["contractor"] == "PRIVATE COMPANY"
         assert member_data["opportunities"][0]["member"]["contact"]["email"] == "private-contact@example.invalid"
         page.goto(base+"/opportunities")
         page.locator("article.notice-card").first.get_by_role("button", name="Save opportunity").click()
-        assert len(bookmarks) == 1
+        assert bookmarks.count_documents({}) == 1
         page.goto(base+"/opportunities/"+"a"*32)
         assert "PRIVATE PROJECT" in page.inner_text("body")
         assert "private-contact@example.invalid" in page.inner_text("body")
         assert page.get_by_role("link", name="Company website").get_attribute("href") == "https://private-company.example.invalid/"
         assert page.get_by_role("button", name="Remove saved opportunity").is_visible()
         page.get_by_role("button", name="Remove saved opportunity").click()
-        assert len(bookmarks) == 0
+        assert bookmarks.count_documents({}) == 0
         page.get_by_role("button", name="Save opportunity").click()
-        assert len(bookmarks) == 1
+        assert bookmarks.count_documents({}) == 1
         page.goto(base+"/dashboard?tab=saved")
         assert page.locator("article.notice-card").count() == 1
         # A new browser logged in to the same test account sees the saved record.
@@ -144,7 +203,36 @@ try:
         other_page.goto(base+"/dashboard?tab=saved")
         assert other_page.locator("article.notice-card").count() == 1
         other_page.locator("article.notice-card").first.get_by_role("button", name="Remove saved opportunity").click()
-        assert len(bookmarks) == 0
+        assert bookmarks.count_documents({}) == 0
+        # Upgrade, invite and claim; the fourth seat is rejected and removed users lose access.
+        page.goto(base+"/dashboard?tab=subscription")
+        page.get_by_role("button", name="Switch to Professional (test)").click()
+        assert ctx.request.get(base+"/api/opportunities/export").status == 200
+        page.goto(base+"/dashboard?tab=team")
+        page.get_by_label("New team member email").fill("colleague@example.invalid")
+        page.get_by_role("button", name="Create invitation link").click()
+        invite_url = page.locator('input[readonly]').first.input_value()
+        assert "/join?token=" in invite_url
+        team = browser.new_context(java_script_enabled=False)
+        team_page = team.new_page()
+        team_page.goto(invite_url)
+        team_page.get_by_label("First name").fill("Team")
+        team_page.get_by_label("Last name").fill("Member")
+        team_page.get_by_label("Password", exact=True).fill("colleague-password")
+        team_page.locator('input[name="terms"]').check()
+        team_page.get_by_role("button",name="Join team").click()
+        assert "/dashboard" in team_page.url, team_page.url
+        assert team.request.get(base+"/api/opportunities/export").status == 200
+        denied = team.request.post(base+"/api/auth/account", form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
+        assert "error=" in denied.url
+        page.goto(base+"/dashboard?tab=team")
+        page.get_by_label("New team member email").fill("third@example.invalid")
+        page.get_by_role("button",name="Create invitation link").click()
+        assert "3/3 seats" in page.inner_text("body")
+        assert ctx.request.post(base+"/api/auth/account",form={"action":"invite","email":"fourth@example.invalid"}).url.find("error=")>=0
+        page.locator(".team-member").filter(has_text="colleague@example.invalid").get_by_role("button",name="Remove").click()
+        assert team.request.get(base+"/api/opportunities/export").status == 403
+        team.close()
         other.close()
         page.get_by_role("button", name="Sign out").last.click()
         assert "/login" in page.url
@@ -158,7 +246,7 @@ try:
         assert page.locator(".ticker-original").count() == 2
         assert page.locator(".ticker-cycle").count() == 2
         assert page.locator(".ticker-cycle").first.evaluate("el => el.scrollWidth") >= page.locator(".ticker-viewport").evaluate("el => el.clientWidth")
-        docs.extend({**docs[1], "_id": f"{i:032x}"} for i in range(1, 15))
+        db.opportunities.insert_many([{**docs[1], "_id": f"{i:032x}"} for i in range(1, 15)])
         page.reload()
         assert page.locator(".ticker-original").count() == 15
         assert page.locator(".ticker-card").count() == 30

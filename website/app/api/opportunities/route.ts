@@ -1,12 +1,12 @@
 import { readPublicFeed } from "@/lib/mongodb";
 import { readSaved } from "@/lib/saved";
-import { isMember } from "@/lib/session";
+import { getAccount } from "@/lib/session";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "no-store, private" };
 export async function GET() {
   const [result, bookmarks] = await Promise.all([
-    readPublicFeed(await isMember()),
+    readPublicFeed(await getAccount()),
     readSaved(),
   ]);
   return result.feed

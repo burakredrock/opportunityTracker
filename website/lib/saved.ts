@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { connect } from "./mongodb";
 import { withinDeadline } from "./deadline";
-import { isMember } from "./session";
+import { getAccount } from "./session";
 import { isOpportunityId } from "./opportunities";
 
 export const GUEST_SAVED_COOKIE = "ot_guest_saved";
@@ -16,10 +15,7 @@ export function guestIds(value: string | undefined) {
 }
 
 async function accountKey() {
-  if (!(await isMember())) return null;
-  return createHash("sha256")
-    .update(process.env.DEMO_LOGIN_EMAIL!.trim().toLowerCase())
-    .digest("hex");
+  return (await getAccount())?.user.userId || null;
 }
 
 async function database() {

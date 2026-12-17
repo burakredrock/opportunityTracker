@@ -1,0 +1,427 @@
+import {
+  randomBytes,
+  randomUUID,
+  createHash,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto";
+import { promisify } from "node:util";
+import { connect } from "./mongodb";
+import {
+  canChangeSector,
+  isPlan,
+  isSector,
+  plans,
+  type Plan,
+} from "./membership";
+import type { Sector } from "./opportunities";
+
+const derive = promisify(scrypt);
+export const digest = (s: string) =>
+  createHash("sha256").update(s).digest("hex");
+export const token = () => randomBytes(32).toString("hex");
+export const validToken = (s: string) => /^[a-f0-9]{64}$/.test(s);
+export class AccountError extends Error {}
+const fail = (message: string): never => {
+  throw new AccountError(message);
+};
+type Member = {
+  email: string;
+  role: "admin" | "member";
+  userId?: string;
+  inviteHash?: string;
+  expiresAt?: Date;
+};
+type Company = {
+  _id: string;
+  name: string;
+  website: string;
+  registrationNumber: string;
+  postcode: string;
+  phone: string;
+  products: string;
+  serviceAreas: string;
+  orderSize: string;
+  plan: Plan;
+  sector: Sector | null;
+  sectorChangedAt: Date | null;
+  status: "test_active";
+  revision: number;
+  members: Member[];
+  createdAt: Date;
+};
+type User = {
+  _id: string;
+  userId: string;
+  companyId: string;
+  firstName: string;
+  lastName: string;
+  jobTitle: string;
+  passwordHash: string;
+  createdAt: Date;
+  termsAcceptedAt: Date;
+  interests: Sector[];
+};
+type Session = { _id: string; email: string; userId: string; expiresAt: Date };
+export type Account = {
+  user: Omit<User, "passwordHash">;
+  company: Company;
+  role: Member["role"];
+  plan: Plan;
+  sector: Sector | null;
+};
+export async function database() {
+  return (await connect()).db(
+    process.env.MONGODB_DATABASE || "opportunity_tracker",
+  );
+}
+async function collections() {
+  const db = await database();
+  return {
+    users: db.collection<User>("users"),
+    companies: db.collection<Company>("companies"),
+    sessions: db.collection<Session>("sessions"),
+  };
+}
+export function field(f: FormData, name: string, max = 200) {
+  const v = f.get(name);
+  if (v == null) return "";
+  if (typeof v !== "string" || v.length > max)
+    return fail("Invalid " + name + ".");
+  return v.trim();
+}
+function mandatory(f: FormData, name: string) {
+  return field(f, name) || fail("Please complete all required fields.");
+}
+function email(s: string) {
+  const value = s.trim().toLowerCase();
+  if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+    return fail("Enter a valid email address.");
+  return value;
+}
+function password(f: FormData, name = "password") {
+  const p = f.get(name);
+  if (typeof p !== "string" || p.length < 12 || p.length > 128)
+    return fail("Use a password of 12–128 characters.");
+  return p;
+}
+async function hashPassword(p: string) {
+  const salt = randomBytes(16).toString("hex");
+  const hash = (await derive(p, salt, 64)) as Buffer;
+  return salt + ":" + hash.toString("hex");
+}
+async function matches(p: string, stored: string) {
+  if (p.length > 128) return false;
+  const [salt, hash] = stored.split(":");
+  const expected = Buffer.from(hash, "hex");
+  const actual = (await derive(p, salt, 64)) as Buffer;
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+function profile(f: FormData) {
+  const website = field(f, "website", 500);
+  if (website && !/^https?:\/\/[^\s]+$/i.test(website))
+    return fail("Website must start with https:// or http://.");
+  return {
+    name: mandatory(f, "companyName"),
+    website,
+    registrationNumber: field(f, "registrationNumber"),
+    postcode: field(f, "postcode"),
+    phone: field(f, "phone"),
+    products: field(f, "products", 2000),
+    serviceAreas: field(f, "serviceAreas", 500),
+    orderSize: field(f, "orderSize"),
+  };
+}
+async function makeUser(
+  f: FormData,
+  address: string,
+  companyId: string,
+): Promise<User> {
+  if (f.get("terms") !== "yes")
+    return fail("Please acknowledge the test account conditions.");
+  return {
+    _id: address,
+    userId: randomUUID(),
+    companyId,
+    firstName: mandatory(f, "firstName"),
+    lastName: mandatory(f, "lastName"),
+    jobTitle: field(f, "jobTitle"),
+    passwordHash: await hashPassword(password(f)),
+    createdAt: new Date(),
+    termsAcceptedAt: new Date(),
+    interests: [],
+  };
+}
+function invitation(address: string) {
+  const raw = token();
+  const member: Member = {
+    email: address,
+    role: "member",
+    inviteHash: digest(raw),
+    expiresAt: new Date(Date.now() + 7 * 86400000),
+  };
+  return { raw, member };
+}
+async function insertUser(
+  users: Awaited<ReturnType<typeof collections>>["users"],
+  user: User,
+) {
+  try {
+    await users.insertOne(user);
+  } catch (e) {
+    if ((e as { code?: number }).code === 11000)
+      fail("An account already exists for this email.");
+    throw e;
+  }
+}
+export async function register(f: FormData) {
+  const plan = field(f, "plan");
+  if (!isPlan(plan)) return fail("Select a membership plan.");
+  const sector = field(f, "sector");
+  if (plan === "starter" && !isSector(sector))
+    return fail("Select your supplier sector.");
+  const address = email(field(f, "email", 254));
+  const id = randomUUID();
+  const user = await makeUser(f, address, id);
+  const business = profile(f);
+  const invited =
+    plan === "professional"
+      ? [field(f, "invite1", 254), field(f, "invite2", 254)]
+          .filter(Boolean)
+          .map(email)
+      : [];
+  if (new Set([address, ...invited]).size !== invited.length + 1)
+    return fail("Team email addresses must be different.");
+  const { users, companies } = await collections();
+  for (const target of invited)
+    if (await users.findOne({ _id: target }))
+      return fail("A team email already has an account.");
+  const invites = invited.map(invitation);
+  const now = new Date();
+  const company: Company = {
+    _id: id,
+    ...business,
+    plan,
+    sector: plan === "starter" && isSector(sector) ? sector : null,
+    sectorChangedAt: plan === "starter" ? now : null,
+    status: "test_active",
+    revision: 0,
+    members: [
+      { email: address, role: "admin", userId: user.userId },
+      ...invites.map((i) => i.member),
+    ],
+    createdAt: now,
+  };
+  await insertUser(users, user);
+  try {
+    await companies.insertOne(company);
+  } catch (e) {
+    await users.deleteOne({ _id: address, userId: user.userId });
+    throw e;
+  }
+  return { user, links: invites.map((i) => i.raw) };
+}
+export async function authenticate(address: string, p: string) {
+  const { users, companies } = await collections();
+  const user = await users.findOne({ _id: address.trim().toLowerCase() });
+  // Keep the password derivation cost comparable even for unknown accounts.
+  const ok = await matches(
+    p,
+    user?.passwordHash || "00000000000000000000000000000000:" + "00".repeat(64),
+  );
+  if (!user || !ok) return null;
+  const company = await companies.findOne({
+    _id: user.companyId,
+    status: "test_active",
+  });
+  return company?.members.some(
+    (m) => m.userId === user.userId && m.email === user._id,
+  )
+    ? user
+    : null;
+}
+export const sessionTTL = 8 * 3600;
+export async function issueSession(user: Pick<User, "_id" | "userId">) {
+  const { sessions } = await collections();
+  const raw = token();
+  await sessions.insertOne({
+    _id: digest(raw),
+    email: user._id,
+    userId: user.userId,
+    expiresAt: new Date(Date.now() + sessionTTL * 1000),
+  });
+  return raw;
+}
+export async function revokeSession(raw: string) {
+  if (validToken(raw))
+    await (await collections()).sessions.deleteOne({ _id: digest(raw) });
+}
+export async function loadAccount(raw: string): Promise<Account | null> {
+  if (!validToken(raw)) return null;
+  const { sessions, users, companies } = await collections();
+  const s = await sessions.findOne({
+    _id: digest(raw),
+    expiresAt: { $gt: new Date() },
+  });
+  if (!s) return null;
+  const record = await users.findOne({ _id: s.email, userId: s.userId });
+  if (!record) return null;
+  const company = await companies.findOne({
+    _id: record.companyId,
+    status: "test_active",
+  });
+  const slot = company?.members.find(
+    (m) => m.email === record._id && m.userId === record.userId,
+  );
+  if (!company || !slot) return null;
+  const { passwordHash: _secret, ...user } = record;
+  return {
+    user,
+    company,
+    role: slot.role,
+    plan: company.plan,
+    sector: company.sector,
+  };
+}
+export async function getInvitation(raw: string) {
+  if (!validToken(raw)) return null;
+  const { companies } = await collections();
+  const company = await companies.findOne({
+    plan: "professional",
+    status: "test_active",
+    "members.inviteHash": digest(raw),
+  });
+  const member = company?.members.find(
+    (m) =>
+      m.inviteHash === digest(raw) &&
+      !m.userId &&
+      m.expiresAt &&
+      m.expiresAt > new Date(),
+  );
+  return company && member ? { company, member } : null;
+}
+async function changeCompany(company: Company, changes: Partial<Company>) {
+  const { companies } = await collections();
+  const result = await companies.updateOne(
+    { _id: company._id, revision: company.revision },
+    { $set: changes, $inc: { revision: 1 } },
+  );
+  if (!result.modifiedCount) fail("The account changed. Reload and try again.");
+}
+export async function claimInvitation(f: FormData) {
+  const invite = await getInvitation(field(f, "token", 64));
+  if (!invite)
+    return fail("This invitation has expired or is no longer valid.");
+  const { company, member } = invite;
+  const { users } = await collections();
+  const user = await makeUser(f, member.email, company._id);
+  await insertUser(users, user);
+  try {
+    await changeCompany(company, {
+      members: company.members.map((m) =>
+        m.inviteHash === member.inviteHash
+          ? { email: m.email, role: "member", userId: user.userId }
+          : m,
+      ),
+    });
+  } catch (e) {
+    await users.deleteOne({ _id: user._id, userId: user.userId });
+    throw e;
+  }
+  return user;
+}
+export async function updateAccount(a: Account, f: FormData) {
+  const action = field(f, "action");
+  const { company, user } = a;
+  const { users, sessions } = await collections();
+  if (action === "personal") {
+    const interests =
+      a.plan === "professional"
+        ? [...new Set(f.getAll("interests").filter(isSector))]
+        : [];
+    await users.updateOne(
+      { _id: user._id, userId: user.userId },
+      {
+        $set: {
+          firstName: mandatory(f, "firstName"),
+          lastName: mandatory(f, "lastName"),
+          jobTitle: field(f, "jobTitle"),
+          interests,
+        },
+      },
+    );
+    return [];
+  }
+  if (action === "password") {
+    const record = await users.findOne({ _id: user._id, userId: user.userId });
+    if (
+      !record ||
+      !(await matches(
+        String(f.get("currentPassword") || ""),
+        record.passwordHash,
+      ))
+    )
+      return fail("Current password is incorrect.");
+    await users.updateOne(
+      { _id: user._id, userId: user.userId },
+      { $set: { passwordHash: await hashPassword(password(f)) } },
+    );
+    await sessions.deleteMany({ email: user._id, userId: user.userId });
+    return [];
+  }
+  if (a.role !== "admin")
+    return fail("Only the company admin can make this change.");
+  if (action === "profile") await changeCompany(company, profile(f));
+  else if (action === "plan") {
+    const next = field(f, "plan");
+    if (!isPlan(next)) return fail("Invalid plan.");
+    if (next === "starter") {
+      if (company.members.length > 1)
+        return fail(
+          "Remove additional team members and invitations before switching to Starter.",
+        );
+      const nextSector = field(f, "sector");
+      if (!isSector(nextSector)) return fail("Select a supplier sector.");
+      if (!canChangeSector(company.sector, nextSector, company.sectorChangedAt))
+        return fail("The sector can be changed once every 30 days.");
+      await changeCompany(company, {
+        plan: next,
+        sector: nextSector,
+        sectorChangedAt:
+          company.sector === nextSector ? company.sectorChangedAt : new Date(),
+      });
+    } else await changeCompany(company, { plan: next });
+  } else if (action === "invite") {
+    if (a.plan !== "professional")
+      return fail("Team management requires Professional.");
+    const target = email(field(f, "email", 254));
+    const prior = company.members.find((m) => m.email === target);
+    if (prior?.userId) return fail("This user is already on your team.");
+    if (!prior && company.members.length >= plans.professional.seats)
+      return fail("All three seats are occupied.");
+    if (await users.findOne({ _id: target }))
+      return fail("This email already has an account.");
+    const i = invitation(target);
+    await changeCompany(company, {
+      members: [...company.members.filter((m) => m.email !== target), i.member],
+    });
+    return [i.raw];
+  } else if (action === "remove") {
+    const target = email(field(f, "email", 254));
+    const member = company.members.find((m) => m.email === target);
+    if (!member || member.role === "admin")
+      return fail("The company admin cannot be removed.");
+    await changeCompany(company, {
+      members: company.members.filter((m) => m.email !== target),
+    });
+    if (member.userId) {
+      await users.deleteOne({
+        _id: target,
+        userId: member.userId,
+        companyId: company._id,
+      });
+      await sessions.deleteMany({ email: target, userId: member.userId });
+    }
+  } else return fail("Unknown account action.");
+  return [];
+}

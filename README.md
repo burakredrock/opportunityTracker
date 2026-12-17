@@ -72,19 +72,11 @@ Yeni analizde AI kabul ettiği her satış kartı için bir MongoDB belgesi kayd
 
 Delete opportunity yalnız ilgili MongoDB belgesini fiziksel olarak siler. Geçmiş ve API maliyeti SQLite'ta korunur; silinen kart geçmişte işaretlenir. Müşteri sitesi yeni sorguda kartı göstermez ve açık sayfayı yaklaşık 30 saniyede bir yeniler. Analizi baştan çalıştırmak yeni yayın oluşturabilir.
 
-Müşteri sitesini ayrı terminalde çalıştırın: `cd website && npm ci && npm run dev`. İki uygulama aynı database adını kullanır. Üyelik ve ödeme henüz gerçek değildir. Web sunucusu yalnız sabit sektör etiketlerini, tahmini satış aralığını, grubu, dönemi, güven seviyesini, kayıt tarihini ve rastgele fırsat kimliğini döndürür. Firma/ihale adları, ham ilan, orijinal bağlantı, teklif metni ve AI açıklamaları sunucuda kalır. Üyelik etkinleştirilene kadar herkese aynı kısıtlı görünüm verilir. Eski Tender API endpoint'i kaldırılmıştır.
+Müşteri sitesini ayrı terminalde çalıştırın: `cd website && npm ci && npm run dev`. İki uygulama aynı database adını kullanır. Üyelik test modunda çalışır; ödeme henüz yoktur. Konuklara yalnız sabit sektör etiketleri, fiyat aralığı, güven seviyesi, kayıt tarihi ve rastgele fırsat kimliği döndürülür. Üyelerin özel detaylara erişimi pakete göre sunucuda denetlenir. Eski Tender API endpoint'i kaldırılmıştır.
 
 ## v0.8 — Search, test member and work location
 
-The customer search supports a normal GET form (sector, text, price, confidence, location, sort and pagination), including before client JavaScript has loaded. Test sign-in uses a single locally configured account. Add these three variables to the ignored root `.env` file (choose your own email/password and a random signing secret of at least 32 characters):
-
-```dotenv
-DEMO_LOGIN_EMAIL=demo@example.invalid
-DEMO_LOGIN_PASSWORD=your-local-test-password
-DEMO_SESSION_SECRET=your-random-signing-secret-at-least-32-characters
-```
-
-Restart the website and sign in through `/login`. The server checks the credentials and sets an eight-hour HttpOnly signed cookie. The signed-in test account can see the contractor, offer, tender description, rationale and original notice link. Sign out removes the cookie. Registration, payments and real subscriber account management are still pending; do not deploy this shared test account as production authentication.
+The customer search supports a normal GET form (sector, text, price, confidence, location, sort and pagination), including before client JavaScript has loaded. The previous shared demo sign-in has been replaced. See the membership section below.
 
 New analyses extract explicitly stated work towns/cities with a source excerpt. Structured delivery addresses take precedence over registered company addresses (which are never used as work locations); region codes and country are displayed when no city is known. Existing MongoDB cards can get structured location fields without new AI calls:
 
@@ -108,3 +100,8 @@ python -m opportunity_store backfill-contacts
 ```
 
 Missing or ambiguous contact information is left empty. Website URLs permit only HTTP(S); public contact details are as published and are not independently verified.
+
+
+## Membership — test mode
+
+Run the website with the same root MongoDB variables. Open /register to create a real test account; no demo environment variables are needed. Starter: one user, one mandatory sector, 30-day sector-change cooldown. Professional: all sectors, advanced filters, CSV and three seats total including the admin. Optional team invitations use manually shared, single-use links instead of email. Company profile, personal account, password changes and membership changes are stored in MongoDB. Bookmarks belong to individual accounts. No payment or email is sent, verified or required beyond the login address. This is for local testing only; public launch requires payment, verification, final terms/privacy and security hardening. See website/README.md for details.

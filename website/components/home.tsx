@@ -186,7 +186,7 @@ export function Home() {
           <span>
             AI-assessed potential sales ·{" "}
             {notices.some((n) => n.member)
-              ? "Test member access"
+              ? "Member access"
               : "Contractor details locked"}
           </span>
         </div>
@@ -319,7 +319,7 @@ export function Home() {
               Explore membership <ArrowRight size={18} />
             </Link>
             <Link className="light-link" href="/dashboard">
-              Tour the member dashboard <ArrowUpRight size={15} />
+              Member dashboard <ArrowUpRight size={15} />
             </Link>
           </div>
         </div>
@@ -347,7 +347,7 @@ export function Home() {
             ],
             [
               "Can I buy a subscription today?",
-              "Membership, sign-in and account screens are currently a product preview. Payments and account services will be connected in a later release.",
+              "Test memberships, registration and sign-in are available. Payments and email services will be connected in a later release.",
             ],
           ].map(([q, a]) => (
             <details key={q}>

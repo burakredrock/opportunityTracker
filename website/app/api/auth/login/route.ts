@@ -1,52 +1,28 @@
-import { NextResponse } from "next/server";
-import { createSession, SESSION_COOKIE } from "@/lib/session";
-export const runtime = "nodejs";
-// Local single-account demo. Not a production authentication system.
+import { authenticate } from "@/lib/accounts";
+import { sameOrigin, redirectTo, signIn, errorText } from "@/lib/auth-http";
 const attempts: number[] = [];
-export async function POST(request: Request) {
-  const url = new URL(request.url);
-  const origin = request.headers.get("origin");
-  if (origin) {
-    try {
-      const source = new URL(origin);
-      if (
-        source.host !== request.headers.get("host") ||
-        !["http:", "https:"].includes(source.protocol)
-      )
-        return new Response("Forbidden", { status: 403 });
-    } catch {
-      return new Response("Forbidden", { status: 403 });
-    }
-  }
+export async function POST(r: Request) {
+  if (!sameOrigin(r)) return new Response("Forbidden", { status: 403 });
   const now = Date.now();
   while (attempts.length && attempts[0] < now - 60000) attempts.shift();
-  if (attempts.length >= 15)
-    return new NextResponse(null, {
-      status: 303,
-      headers: { Location: "/login?error=rate" },
-    });
+  if (attempts.length >= 30)
+    return redirectTo(
+      "/login?error=" +
+        encodeURIComponent("Too many attempts. Try again in a minute."),
+    );
   attempts.push(now);
-  const form = await request.formData();
-  const session = createSession(
-    String(form.get("email") || ""),
-    String(form.get("password") || ""),
-    now,
-  );
-  if (!session)
-    return new NextResponse(null, {
-      status: 303,
-      headers: { Location: "/login?error=invalid" },
-    });
-  const response = new NextResponse(null, {
-    status: 303,
-    headers: { Location: "/dashboard" },
-  });
-  response.cookies.set(SESSION_COOKIE, session.value, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: url.protocol === "https:",
-    path: "/",
-    maxAge: session.ttl,
-  });
-  return response;
+  try {
+    const f = await r.formData();
+    const u = await authenticate(
+      String(f.get("email") || ""),
+      String(f.get("password") || ""),
+    );
+    return u
+      ? await signIn(r, u)
+      : redirectTo(
+          "/login?error=" + encodeURIComponent("Incorrect email or password."),
+        );
+  } catch (e) {
+    return redirectTo("/login?error=" + encodeURIComponent(errorText(e)));
+  }
 }

@@ -246,11 +246,15 @@ export function EmptyFeed({
 }
 export function NoticeExplorer({
   onlySaved = false,
+  entitledOnly = false,
+  advanced = false,
   initial = {},
   formAction = "/opportunities",
   tab,
 }: {
   onlySaved?: boolean;
+  entitledOnly?: boolean;
+  advanced?: boolean;
   initial?: Record<string, string>;
   formAction?: string;
   tab?: string;
@@ -261,6 +265,8 @@ export function NoticeExplorer({
     [confidence, setConfidence] = useState(initial.confidence || "all"),
     [value, setValue] = useState(initial.value || "all"),
     [location, setLocation] = useState(initial.location || "all"),
+    [basis, setBasis] = useState(advanced ? initial.basis || "all" : "all"),
+    [period, setPeriod] = useState(advanced ? initial.period || "all" : "all"),
     [sort, setSort] = useState(initial.sort || "latest"),
     [page, setPage] = useState(Math.max(1, Number(initial.page) || 1));
   const href = (p: number, reset = false) => {
@@ -273,6 +279,8 @@ export function NoticeExplorer({
         value,
         location,
         sort,
+        basis,
+        period,
         page: String(p),
       }))
         if (v) params.set(k, v);
@@ -282,9 +290,10 @@ export function NoticeExplorer({
   const source = useMemo(
     () =>
       (feed?.opportunities || []).filter(
-        (n) => !onlySaved || saved.includes(n.id),
+        (n) =>
+          (!onlySaved || saved.includes(n.id)) && (!entitledOnly || !!n.member),
       ),
-    [feed, onlySaved, saved],
+    [feed, onlySaved, saved, entitledOnly],
   );
   const categories = [
     ...new Set([
@@ -313,6 +322,8 @@ export function NoticeExplorer({
       if (category !== "all" && !n.sectors.some((s) => s === category))
         return false;
       if (confidence !== "all" && n.confidence !== confidence) return false;
+      if (advanced && basis !== "all" && n.basis !== basis) return false;
+      if (advanced && period !== "all" && n.period !== period) return false;
       if (value === "unknown") return n.minGbp === null;
       if (value !== "all") {
         const [low, high] = value.split(":").map(Number);
@@ -344,7 +355,9 @@ export function NoticeExplorer({
     category !== "all" ||
     confidence !== "all" ||
     value !== "all" ||
-    location !== "all";
+    location !== "all" ||
+    basis !== "all" ||
+    period !== "all";
   const missing =
     onlySaved && feed
       ? saved.filter((id) => !source.some((n) => n.id === id))
@@ -458,6 +471,43 @@ export function NoticeExplorer({
             </select>
           </label>
         </div>
+        {advanced && (
+          <div className="filter-row">
+            <label>
+              <span>Purchase evidence</span>
+              <select
+                name="basis"
+                value={basis}
+                onChange={(e) => {
+                  setBasis(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All evidence</option>
+                <option value="explicit">External purchase indicated</option>
+                <option value="hypothesis">Potential sale</option>
+              </select>
+            </label>
+            <label>
+              <span>Sale period</span>
+              <select
+                name="period"
+                value={period}
+                onChange={(e) => {
+                  setPeriod(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">Any period</option>
+                {Object.entries(PERIODS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
         <div className="filter-actions">
           <label className="sort-label">
             Sort by{" "}

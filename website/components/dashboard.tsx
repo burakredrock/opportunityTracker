@@ -1,52 +1,65 @@
-"use client";
 import Link from "next/link";
 import {
-  ArrowRight,
-  ArrowUpRight,
-  Bell,
   Bookmark,
   Building2,
   CreditCard,
-  FileCheck2,
   LayoutDashboard,
   ListFilter,
-  LockKeyhole,
   Settings,
-  Target,
+  Users,
+  LockKeyhole,
 } from "lucide-react";
-import { useFeed } from "./feed-provider";
-import {
-  EmptyFeed,
-  FeedError,
-  FeedStatus,
-  LoadingCards,
-  NoticeCard,
-  NoticeExplorer,
-} from "./notice-ui";
-import { totals } from "@/lib/opportunities";
-
-const sections = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "opportunities", label: "Opportunities", icon: ListFilter },
-  { id: "saved", label: "Saved opportunities", icon: Bookmark },
-  { id: "profile", label: "Company profile", icon: Building2 },
-  { id: "alerts", label: "Email alerts", icon: Bell },
-  { id: "subscription", label: "Subscription", icon: CreditCard },
-  { id: "settings", label: "Settings", icon: Settings },
-];
+import { NoticeExplorer, FeedStatus } from "./notice-ui";
+import { DashboardOverview } from "./dashboard-overview";
+import { SectorSelect, NewPassword } from "./auth-preview";
+import { plans, sectorCooldown } from "@/lib/membership";
+import { SECTORS } from "@/lib/opportunities";
+import { digest, validToken, type Account } from "@/lib/accounts";
+const action = "/api/auth/account";
+function Hidden({ name }: { name: string }) {
+  return <input type="hidden" name="action" value={name} />;
+}
 export function Dashboard({
   tab,
-  member = false,
-  initial = {},
+  account,
+  initial,
+  invites = [],
+  origin,
 }: {
   tab: string;
-  member?: boolean;
-  initial?: Record<string, string>;
+  account: Account;
+  initial: Record<string, string>;
+  invites?: string[];
+  origin: string;
 }) {
-  const { feed, loading, saved } = useFeed();
-  const notices = feed?.opportunities || [],
-    stats = totals(notices, feed ? Date.parse(feed.fetchedAt) : 0);
+  const { company: c, user: u, role, plan } = account,
+    admin = role === "admin",
+    pro = plan === "professional";
+  const sections = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "opportunities", label: "Opportunities", icon: ListFilter },
+    { id: "saved", label: "Saved opportunities", icon: Bookmark },
+    { id: "profile", label: "Company profile", icon: Building2 },
+    ...(admin && pro
+      ? [{ id: "team", label: "Team management", icon: Users }]
+      : []),
+    { id: "subscription", label: "Membership", icon: CreditCard },
+    { id: "settings", label: "Settings", icon: Settings },
+  ];
   const current = sections.find((s) => s.id === tab) || sections[0];
+  const available = invites
+    .filter(validToken)
+    .map((raw) => ({
+      raw,
+      member: c.members.find(
+        (m) =>
+          m.inviteHash === digest(raw) &&
+          !m.userId &&
+          m.expiresAt &&
+          m.expiresAt > new Date(),
+      ),
+    }))
+    .filter((i) => i.member);
   return (
     <div className="container dashboard-page">
       <div className="dashboard-top">
@@ -55,16 +68,18 @@ export function Dashboard({
           <h1>Your workspace</h1>
         </div>
         <span className="subtle-badge">
-          <LockKeyhole size={14} /> {member ? "Test member" : "Account preview"}
+          <LockKeyhole size={14} /> {plans[plan].name} · Test active
         </span>
       </div>
       <div className="dashboard-shell">
-        <aside className="dashboard-nav" aria-label="Dashboard navigation">
+        <aside className="dashboard-nav">
           <div className="dashboard-profile">
-            <div className="avatar">OT</div>
+            <div className="avatar">{c.name.slice(0, 2).toUpperCase()}</div>
             <div>
-              <strong>{member ? "Test workspace" : "Preview workspace"}</strong>
-              <small>{member ? "Signed in" : "Guest mode"}</small>
+              <strong>{c.name}</strong>
+              <small>
+                {u.firstName} · {admin ? "Admin" : "Team member"}
+              </small>
             </div>
           </div>
           <nav>
@@ -76,216 +91,356 @@ export function Dashboard({
               >
                 <Icon size={19} />
                 {label}
-                {id === "saved" && saved.length > 0 && (
-                  <span>{saved.length}</span>
-                )}
               </Link>
             ))}
           </nav>
           <div className="dashboard-sidebar-foot">
-            {member
-              ? "Your saved opportunities are linked to this test account."
-              : "Guest bookmarks are saved on this browser. Sign in for account-linked bookmarks."}{" "}
-            Billing services are pending.
+            Your membership and saved opportunities are linked to your account.
+            Billing is not enabled.
           </div>
         </aside>
         <div className="dashboard-content">
-          {initial.saveError && (
-            <div className="notice-banner" role="alert">
-              Could not update saved opportunities. Please try again. Guest
-              shortlists support up to 80 items.
-            </div>
-          )}
           <div className="dashboard-content-heading">
             <div>
-              <h2>
-                {current.id === "overview"
-                  ? "Your contract radar"
-                  : current.label}
-              </h2>
+              <h2>{current.label}</h2>
               <p>
-                {current.id === "overview"
-                  ? "A snapshot of the latest published sales opportunities."
-                  : "Member experience preview"}
+                {current.id === "overview" ? "Your contract radar" : c.name}
               </p>
             </div>
             {["overview", "opportunities", "saved"].includes(current.id) && (
               <FeedStatus compact />
             )}
           </div>
-          {current.id === "overview" && (
+          {initial.error && (
+            <div className="notice-banner" role="alert">
+              {initial.error}
+            </div>
+          )}
+          {initial.success && (
+            <div className="notice-banner neutral" role="status">
+              Changes saved.
+            </div>
+          )}
+          {initial.welcome && (
+            <div className="notice-banner neutral">
+              Welcome! Your test membership is active.
+            </div>
+          )}
+          {initial.saveError && (
+            <div className="notice-banner" role="alert">
+              Could not update saved opportunities.
+            </div>
+          )}
+          {current.id === "overview" && <DashboardOverview />}
+          {["opportunities", "saved"].includes(current.id) && (
             <>
-              <FeedError />
-              <div className="dashboard-stats">
-                {[
-                  [
-                    FileCheck2,
-                    "New opportunities",
-                    feed ? stats.newToday : "—",
-                  ],
-                  [Target, "Published opportunities", feed ? stats.count : "—"],
-                  [Bookmark, "Saved opportunities", saved.length],
-                ].map(([Icon, label, value]) => {
-                  const Metric = Icon as typeof Bookmark;
-                  return (
-                    <div className="surface dashboard-stat" key={String(label)}>
-                      <Metric size={21} />
-                      <span>{String(label)}</span>
-                      <strong>{String(value)}</strong>
-                    </div>
-                  );
-                })}
-              </div>
               <div className="notice-banner neutral">
-                <LockKeyhole size={18} />
-                <span>
-                  {member
-                    ? "Test member access is active. Billing and personalised matching are pending."
-                    : "Personalised matching and account features are pending. This guest dashboard shows restricted opportunity previews."}
-                </span>
+                {pro ? "All sectors" : `Your sector: ${c.sector}`}
+                {pro && (
+                  <a
+                    className="button secondary"
+                    href="/api/opportunities/export"
+                  >
+                    Export CSV
+                  </a>
+                )}
               </div>
-              <div className="dashboard-subheading">
-                <h3>Latest opportunities</h3>
-                <Link href="/dashboard?tab=opportunities">
-                  View all <ArrowRight size={16} />
-                </Link>
-              </div>
-              {!feed && loading ? (
-                <LoadingCards count={4} />
-              ) : notices.length ? (
-                <div className="notice-grid dashboard-notices">
-                  {notices.slice(0, 4).map((n) => (
-                    <NoticeCard key={n.id} notice={n} />
-                  ))}
-                </div>
-              ) : (
-                <EmptyFeed />
-              )}
+              <NoticeExplorer
+                key={JSON.stringify(initial)}
+                initial={initial}
+                formAction="/dashboard"
+                tab={current.id}
+                onlySaved={current.id === "saved"}
+                entitledOnly={current.id === "opportunities"}
+                advanced={pro}
+              />
             </>
-          )}
-          {current.id === "opportunities" && (
-            <NoticeExplorer
-              key={JSON.stringify(initial)}
-              initial={initial}
-              formAction="/dashboard"
-              tab="opportunities"
-            />
-          )}
-          {current.id === "saved" && (
-            <NoticeExplorer
-              key={JSON.stringify(initial)}
-              initial={initial}
-              formAction="/dashboard"
-              tab="saved"
-              onlySaved
-            />
           )}
           {current.id === "profile" && (
             <section className="surface preview-form">
               <h3>Business information</h3>
-              <p className="muted">
-                Profile fields for future supplier matching. Your changes are
-                not stored.
-              </p>
-              <fieldset disabled>
-                <label>
-                  Company name
-                  <input placeholder="Your company" />
-                </label>
-                <label>
-                  Products and services
-                  <textarea placeholder="Describe the products or services you supply" />
-                </label>
-                <label>
-                  Supplier sector
-                  <select>
-                    <option>Choose your sector</option>
-                    {[
-                      "Construction & infrastructure",
-                      "Electrical & security",
-                      "Heating & plumbing",
-                      "Cleaning & hygiene",
-                      "Waste management",
-                      "Machinery & equipment",
-                      "Transport & logistics",
-                      "Food & catering",
-                      "Landscaping",
-                      "Furniture & textiles",
-                    ].map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Preferred order size
-                  <select>
-                    <option>Choose an order size</option>
-                    <option>Under £10k</option>
-                    <option>£10k–£50k</option>
-                    <option>£50k+</option>
-                  </select>
-                </label>
-                <label>
-                  Service areas
-                  <input placeholder="e.g. South East England" />
-                </label>
-              </fieldset>
-              <button className="button primary" disabled>
-                Save company profile
-              </button>
-              <p className="tiny muted">
-                Available when account services are connected.
-              </p>
+              <form className="membership-stack" method="post" action={action}>
+                <Hidden name="profile" />
+                <fieldset disabled={!admin}>
+                  <label>
+                    Company name
+                    <input name="companyName" required defaultValue={c.name} />
+                  </label>
+                  <label>
+                    Website
+                    <input name="website" type="url" defaultValue={c.website} />
+                  </label>
+                  <label>
+                    Company registration number
+                    <input
+                      name="registrationNumber"
+                      defaultValue={c.registrationNumber}
+                    />
+                  </label>
+                  <label>
+                    Postcode
+                    <input name="postcode" defaultValue={c.postcode} />
+                  </label>
+                  <label>
+                    Phone
+                    <input name="phone" defaultValue={c.phone} />
+                  </label>
+                  <label>
+                    Products and services
+                    <textarea
+                      name="products"
+                      defaultValue={c.products}
+                      maxLength={2000}
+                    />
+                  </label>
+                  <label>
+                    Service areas
+                    <input name="serviceAreas" defaultValue={c.serviceAreas} />
+                  </label>
+                  <label>
+                    Preferred order size
+                    <select name="orderSize" defaultValue={c.orderSize}>
+                      <option value="">No preference</option>
+                      {["Under £10k", "£10k–£50k", "£50k–£250k", "£250k+"].map(
+                        (v) => (
+                          <option key={v}>{v}</option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                </fieldset>
+                {admin ? (
+                  <button className="button primary">
+                    Save company profile
+                  </button>
+                ) : (
+                  <p className="muted">
+                    Only the company admin can edit business information.
+                  </p>
+                )}
+              </form>
             </section>
           )}
-          {current.id === "alerts" && (
+          {current.id === "team" && admin && pro && (
             <section className="surface preview-form">
-              <h3>Opportunity notifications</h3>
+              <h3>Team members · {c.members.length}/3 seats</h3>
               <p className="muted">
-                Set your preferred email cadence once personalised matching is
-                available.
+                The admin occupies one seat. Pending invitations reserve a seat.
               </p>
-              <fieldset disabled>
-                <label>
-                  Frequency
-                  <select>
-                    <option>Daily digest</option>
-                    <option>Weekly digest</option>
-                  </select>
-                </label>
-                <label>
-                  Notification email
-                  <input type="email" placeholder="sales@company.co.uk" />
-                </label>
-              </fieldset>
-              <button className="button primary" disabled>
-                Save alerts
-              </button>
+              {c.members.map((m) => (
+                <div className="team-member" key={m.email}>
+                  <div>
+                    <strong>{m.email}</strong>
+                    <p className="tiny muted">
+                      {m.role === "admin"
+                        ? "Admin"
+                        : m.userId
+                          ? "Active member"
+                          : m.expiresAt && m.expiresAt > new Date()
+                            ? "Pending invitation"
+                            : "Expired invitation"}
+                    </p>
+                  </div>
+                  {m.role !== "admin" && (
+                    <div className="team-actions">
+                      {!m.userId && (
+                        <form action={action} method="post">
+                          <Hidden name="invite" />
+                          <input type="hidden" name="email" value={m.email} />
+                          <button className="button secondary">New link</button>
+                        </form>
+                      )}
+                      <form action={action} method="post">
+                        <Hidden name="remove" />
+                        <input type="hidden" name="email" value={m.email} />
+                        <button className="button secondary">Remove</button>
+                      </form>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {available.length > 0 && (
+                <div className="membership-stack">
+                  <h3>Invitation links</h3>
+                  <p>
+                    Copy and share privately. Each link is valid for seven days
+                    and can only be used once.
+                  </p>
+                  {available.map(({ raw, member }) => (
+                    <div key={raw}>
+                      <label>
+                        {member!.email}
+                        <input readOnly value={origin + "/join?token=" + raw} />
+                      </label>
+                      <a
+                        href={"/join?token=" + raw}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open invitation link
+                      </a>
+                      <p className="tiny muted">
+                        Share this link with the intended colleague only.
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {c.members.length < 3 && (
+                <form
+                  method="post"
+                  action={action}
+                  className="membership-stack"
+                >
+                  <Hidden name="invite" />
+                  <label>
+                    New team member email
+                    <input type="email" name="email" required maxLength={254} />
+                  </label>
+                  <button className="button primary">
+                    Create invitation link
+                  </button>
+                </form>
+              )}
             </section>
           )}
           {current.id === "subscription" && (
             <section className="surface preview-form">
-              <h3>Membership</h3>
-              <p className="muted">
-                No active membership. Billing services are not connected in this
-                preview.
+              <h3>{plans[plan].name} membership</h3>
+              <p>
+                £{plans[plan].price}/month proposed price · Active for testing ·
+                No payment collected.
               </p>
-              <Link href="/pricing" className="button primary">
-                View proposed plans <ArrowUpRight size={17} />
-              </Link>
+              <p>
+                {pro ? "All sectors · Up to 3 users" : `One user · ${c.sector}`}
+              </p>
+              {admin && (
+                <div className="membership-stack">
+                  {!pro && (
+                    <form method="post" action={action}>
+                      <Hidden name="plan" />
+                      <input type="hidden" name="plan" value="professional" />
+                      <button className="button primary">
+                        Switch to Professional (test)
+                      </button>
+                    </form>
+                  )}
+                  <form
+                    action={action}
+                    method="post"
+                    className="membership-stack"
+                  >
+                    <Hidden name="plan" />
+                    <input type="hidden" name="plan" value="starter" />
+                    <label>
+                      {pro
+                        ? "Select sector to switch to Starter"
+                        : "Change your Starter sector"}
+                      <SectorSelect selected={c.sector} />
+                    </label>
+                    {c.sectorChangedAt && (
+                      <p className="tiny muted">
+                        Next sector change:{" "}
+                        {new Date(
+                          c.sectorChangedAt.getTime() + sectorCooldown,
+                        ).toLocaleDateString("en-GB", {
+                          timeZone: "Europe/London",
+                        })}
+                        . Keeping your current sector is allowed.
+                      </p>
+                    )}
+                    {pro && (
+                      <p className="tiny muted">
+                        Remove additional users and invitations before
+                        downgrading.
+                      </p>
+                    )}
+                    <button className="button secondary">
+                      {pro ? "Switch to Starter (test)" : "Save sector"}
+                    </button>
+                  </form>
+                </div>
+              )}
             </section>
           )}
           {current.id === "settings" && (
-            <section className="surface preview-form">
-              <h3>Account settings</h3>
-              <p className="muted">
-                Account management will be enabled with authentication. This
-                workspace does not create a user account.
-              </p>
-              <Link className="button secondary" href="/login">
-                View sign-in screen <ArrowUpRight size={16} />
-              </Link>
-            </section>
+            <>
+              <section className="surface preview-form">
+                <h3>Personal information</h3>
+                <form
+                  method="post"
+                  action={action}
+                  className="membership-stack"
+                >
+                  <Hidden name="personal" />
+                  <label>
+                    Work email
+                    <input value={u._id} readOnly />
+                  </label>
+                  <label>
+                    First name
+                    <input
+                      name="firstName"
+                      defaultValue={u.firstName}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Last name
+                    <input name="lastName" defaultValue={u.lastName} required />
+                  </label>
+                  <label>
+                    Job title
+                    <input name="jobTitle" defaultValue={u.jobTitle} />
+                  </label>
+                  {pro && (
+                    <>
+                      <h3>Sector interests (optional)</h3>
+                      <p className="tiny muted">
+                        Preferences do not restrict your Professional access.
+                      </p>
+                      {SECTORS.map((s) => (
+                        <label key={s} className="membership-check">
+                          <input
+                            name="interests"
+                            type="checkbox"
+                            value={s}
+                            defaultChecked={u.interests.includes(s)}
+                          />
+                          {s}
+                        </label>
+                      ))}
+                    </>
+                  )}
+                  <button className="button primary">Save settings</button>
+                </form>
+              </section>
+              <section className="surface preview-form">
+                <h3>Change password</h3>
+                <form
+                  action={action}
+                  method="post"
+                  className="membership-stack"
+                >
+                  <Hidden name="password" />
+                  <label>
+                    Current password
+                    <input
+                      type="password"
+                      name="currentPassword"
+                      required
+                      autoComplete="current-password"
+                    />
+                  </label>
+                  <NewPassword />
+                  <button className="button primary">Change password</button>
+                </form>
+                <p className="tiny muted">
+                  Changing your password signs you out of all sessions.
+                  Email-based password reset is not available.
+                </p>
+              </section>
+            </>
           )}
         </div>
       </div>

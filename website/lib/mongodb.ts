@@ -1,3 +1,4 @@
+import { canAccess, type Access } from "./membership";
 import { MongoClient } from "mongodb";
 import { config } from "dotenv";
 import { resolve } from "node:path";
@@ -46,7 +47,7 @@ export async function connect() {
   }
   return globalMongo.opportunityMongo;
 }
-async function getPublicFeed(member: boolean): Promise<Feed> {
+async function getPublicFeed(account: Access | null): Promise<Feed> {
   const db = (await connect()).db(
     process.env.MONGODB_DATABASE || "opportunity_tracker",
   );
@@ -60,7 +61,7 @@ async function getPublicFeed(member: boolean): Promise<Feed> {
           published: 1,
           created_at: 1,
           work_location: 1,
-          ...(member
+          ...(account
             ? {
                 contractor_contact: 1,
                 "card.target": 1,
@@ -86,7 +87,9 @@ async function getPublicFeed(member: boolean): Promise<Feed> {
     .toArray();
   return {
     opportunities: docs
-      .map((doc) => toPublicOpportunity(doc, member))
+      .map((doc) =>
+        toPublicOpportunity(doc, canAccess(account, doc.card?.sectors)),
+      )
       .filter((n): n is PublicOpportunity => n !== null),
     fetchedAt: new Date().toISOString(),
   };
@@ -99,10 +102,12 @@ export type FeedResult =
 
 // Guest responses contain only public fields. Member-only details require
 // server-side session verification in the caller. No credentials are serialized.
-export async function readPublicFeed(member = false): Promise<FeedResult> {
+export async function readPublicFeed(
+  account: Access | null = null,
+): Promise<FeedResult> {
   try {
     return {
-      feed: await withinDeadline(getPublicFeed(member), 10000),
+      feed: await withinDeadline(getPublicFeed(account), 10000),
       error: null,
     };
   } catch (error) {

@@ -10,7 +10,7 @@ const plans = [
       "One supplier sector",
       "Full published opportunity details",
       "Unlimited browsing and saved leads",
-      "Daily opportunity alerts",
+      "Daily opportunity alerts (planned)",
       "One user",
     ],
   },
@@ -65,7 +65,7 @@ export function Pricing() {
               <span>/ month</span>
             </div>
             <p className="tiny muted">
-              Proposed price · billing unavailable in preview
+              Proposed price · no payment during testing
             </p>
             <Link
               href={"/register?plan=" + p.id}
@@ -77,7 +77,7 @@ export function Pricing() {
               Choose {p.name} <ArrowRight size={17} />
             </Link>
             <div className="detail-divider" />
-            <h3>Planned features</h3>
+            <h3>Membership features</h3>
             <ul>
               {p.features.map((f) => (
                 <li key={f}>
@@ -92,9 +92,8 @@ export function Pricing() {
       <div className="notice-banner neutral pricing-note">
         <Info size={20} />
         <span>
-          These plans are a design preview. No payment is collected and no
-          subscription is activated. You can browse the published opportunity
-          previews while the membership service is being built.
+          Create a test membership now to use the account features. No payment
+          is collected. Email alerts and verification are not yet available.
         </span>
       </div>
       <div className="center-links">
@@ -102,7 +101,7 @@ export function Pricing() {
           Explore opportunities <ArrowRight size={16} />
         </Link>
         <Link href="/dashboard">
-          Preview the member dashboard <ArrowRight size={16} />
+          Member dashboard <ArrowRight size={16} />
         </Link>
       </div>
     </div>

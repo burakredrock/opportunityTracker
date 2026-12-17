@@ -1,4 +1,4 @@
-import { isMember } from "@/lib/session";
+import { getAccount } from "@/lib/session";
 import type { Metadata } from "next";
 import { FileSearch, Info } from "lucide-react";
 import { NoticeExplorer, FeedStatus } from "@/components/notice-ui";
@@ -9,7 +9,7 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const member = await isMember();
+  const account = await getAccount();
   const initial = Object.fromEntries(
     Object.entries(params).filter(
       (entry): entry is [string, string] => typeof entry[1] === "string",
@@ -33,15 +33,21 @@ export default async function Page({
         <Info size={19} />
         <span>
           <strong>
-            {member ? "Test member access." : "Public opportunity preview."}
+            {account ? "Member access." : "Public opportunity preview."}
           </strong>{" "}
-          {member
-            ? "Contractor and project details are available."
+          {account
+            ? account.plan === "starter"
+              ? "Full details are available in your selected sector; others are locked."
+              : "Full details are available across all sectors."
             : "Contractor and project details are protected."}{" "}
           Estimates indicate potential sales and do not guarantee orders.
         </span>
       </div>
-      <NoticeExplorer key={JSON.stringify(initial)} initial={initial} />
+      <NoticeExplorer
+        key={JSON.stringify(initial)}
+        initial={initial}
+        advanced={account?.plan === "professional"}
+      />
     </div>
   );
 }

@@ -24,7 +24,13 @@ import {
   BasisBadge,
   Confidence,
 } from "./notice-ui";
-export function NoticeDetail({ id }: { id: string }) {
+export function NoticeDetail({
+  id,
+  signedIn = false,
+}: {
+  id: string;
+  signedIn?: boolean;
+}) {
   const { feed, loading, error } = useFeed();
   const n = feed?.opportunities.find((n) => n.id === id);
   return (
@@ -213,11 +219,16 @@ export function NoticeDetail({ id }: { id: string }) {
                   </p>
                   <div className="detail-divider" />
                   <p className="muted">
-                    Sign in to your test member account to view the available
-                    details. Paid membership is not yet connected.
+                    {signedIn
+                      ? "This opportunity is outside your Starter sector. Professional unlocks all sectors."
+                      : "Sign in with a membership covering this sector to see the full details."}
                   </p>
-                  <Link className="button primary full" href="/login">
-                    Sign in <ArrowUpRight size={16} />
+                  <Link
+                    className="button primary full"
+                    href={signedIn ? "/dashboard?tab=subscription" : "/login"}
+                  >
+                    {signedIn ? "Manage membership" : "Sign in"}{" "}
+                    <ArrowUpRight size={16} />
                   </Link>
                 </section>
               )}

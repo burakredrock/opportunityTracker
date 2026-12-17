@@ -131,7 +131,7 @@ export function Footer() {
             <h4>Account</h4>
             <Link href="/login">Sign in</Link>
             <Link href="/register">Create an account</Link>
-            <Link href="/dashboard">Dashboard preview</Link>
+            <Link href="/dashboard">Member dashboard</Link>
           </div>
           <div>
             <h4>Data source</h4>

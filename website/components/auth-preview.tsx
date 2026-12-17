@@ -1,20 +1,93 @@
-"use client";
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowRight, Eye, EyeOff, FileCheck2, LockKeyhole } from "lucide-react";
+import { ArrowRight, FileCheck2, LockKeyhole } from "lucide-react";
+import { SECTORS, type Sector } from "@/lib/opportunities";
+import { plans, isPlan } from "@/lib/membership";
 
+export function SectorSelect({
+  selected,
+  required = true,
+}: {
+  selected?: Sector | null;
+  required?: boolean;
+}) {
+  return (
+    <select name="sector" defaultValue={selected || ""} required={required}>
+      <option value="">Choose your sector</option>
+      {SECTORS.map((s) => (
+        <option key={s}>{s}</option>
+      ))}
+    </select>
+  );
+}
+export function PersonalFields() {
+  return (
+    <>
+      <label>
+        First name
+        <input
+          name="firstName"
+          required
+          maxLength={200}
+          autoComplete="given-name"
+        />
+      </label>
+      <label>
+        Last name
+        <input
+          name="lastName"
+          required
+          maxLength={200}
+          autoComplete="family-name"
+        />
+      </label>
+      <label>
+        Job title (optional)
+        <input
+          name="jobTitle"
+          maxLength={200}
+          autoComplete="organization-title"
+        />
+      </label>
+    </>
+  );
+}
+export function NewPassword() {
+  return (
+    <label>
+      Password
+      <input
+        name="password"
+        type="password"
+        required
+        minLength={12}
+        maxLength={128}
+        autoComplete="new-password"
+        placeholder="At least 12 characters"
+      />
+    </label>
+  );
+}
+export function Terms() {
+  return (
+    <label className="membership-check">
+      <input type="checkbox" name="terms" value="yes" required /> I understand
+      this is a test account, no payment is due and email verification is not
+      available yet. <Link href="/account-conditions">Account conditions</Link>
+    </label>
+  );
+}
 export function AuthPreview({
   mode,
   plan,
   error,
+  notice,
 }: {
   mode: "login" | "register";
   plan?: string;
   error?: string;
+  notice?: string;
 }) {
   const register = mode === "register";
-  const [show, setShow] = useState(false),
-    [submitted, setSubmitted] = useState(false);
   return (
     <div className="container auth-page">
       <div className="auth-layout">
@@ -24,16 +97,15 @@ export function AuthPreview({
           </span>
           <h1>Stay ahead of the next contract.</h1>
           <p>
-            Discover newly awarded public contracts and follow the businesses
-            behind them.
+            Discover newly awarded public contracts and the businesses behind
+            them.
           </p>
           <ul>
             <li>
               <FileCheck2 size={19} /> Published sales opportunities
             </li>
             <li>
-              <FileCheck2 size={19} /> Supplier sector and estimated sale
-              filters
+              <FileCheck2 size={19} /> Sector and estimated sale filters
             </li>
             <li>
               <FileCheck2 size={19} /> Your own saved opportunity shortlist
@@ -46,99 +118,163 @@ export function AuthPreview({
         <section className="auth-form">
           <div className="eyebrow">
             <LockKeyhole size={15} />{" "}
-            {register ? "ACCOUNT PREVIEW" : "TEST MEMBER ACCESS"}
+            {register ? "CREATE ACCOUNT" : "MEMBER ACCESS"}
           </div>
           <h2>{register ? "Create your account" : "Welcome back"}</h2>
-          <p className="muted">
-            {register
-              ? "Get a first look at the member experience."
-              : "Sign in with your configured test account."}
-          </p>
-          {register && plan && (
-            <div className="selected-plan">
-              Selected plan{" "}
-              <strong>
-                {plan === "professional"
-                  ? "Professional · £59/month"
-                  : "Starter · £29/month"}
-              </strong>
+          {error && (
+            <div className="notice-banner" role="alert">
+              {error}
             </div>
           )}
-          <form
-            method="post"
-            action={register ? undefined : "/api/auth/login"}
-            onSubmit={
-              register
-                ? (e) => {
-                    e.preventDefault();
-                    e.currentTarget.reset();
-                    setSubmitted(true);
-                    setShow(false);
-                  }
-                : undefined
-            }
-          >
-            {register && (
+          {notice === "password" && (
+            <div className="notice-banner neutral">
+              Password updated. Sign in with your new password.
+            </div>
+          )}
+          {register && !isPlan(plan) ? (
+            <div className="membership-stack">
+              <p>
+                Choose your membership to get started. No payment is required
+                during testing.
+              </p>
+              {Object.entries(plans).map(([id, p]) => (
+                <Link
+                  key={id}
+                  className="button secondary full"
+                  href={"/register?plan=" + id}
+                >
+                  {p.name} · £{p.price}/month <ArrowRight size={17} />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <form
+              method="post"
+              action={register ? "/api/auth/register" : "/api/auth/login"}
+            >
+              {register && isPlan(plan) && (
+                <>
+                  <input type="hidden" name="plan" value={plan} />
+                  <div className="selected-plan">
+                    Selected plan{" "}
+                    <strong>
+                      {plans[plan].name} · £{plans[plan].price}/month
+                    </strong>{" "}
+                    <Link href="/register">Change</Link>
+                  </div>
+                  <h3>Company information</h3>
+                  <label>
+                    Company name
+                    <input
+                      name="companyName"
+                      required
+                      maxLength={200}
+                      autoComplete="organization"
+                    />
+                  </label>
+                  <details>
+                    <summary>Additional company details (optional)</summary>
+                    <div className="membership-stack">
+                      <label>
+                        Website
+                        <input
+                          name="website"
+                          type="url"
+                          maxLength={500}
+                          placeholder="https://"
+                        />
+                      </label>
+                      <label>
+                        Company registration number
+                        <input name="registrationNumber" />
+                      </label>
+                      <label>
+                        Postcode
+                        <input name="postcode" autoComplete="postal-code" />
+                      </label>
+                      <label>
+                        Telephone
+                        <input name="phone" type="tel" autoComplete="tel" />
+                      </label>
+                    </div>
+                  </details>
+                  <h3>Company administrator</h3>
+                  <PersonalFields />
+                </>
+              )}
               <label>
-                Company name
+                Work email
                 <input
+                  type="email"
+                  name="email"
                   required
-                  autoComplete="organization"
-                  placeholder="Your company"
+                  maxLength={254}
+                  autoComplete="email"
+                  placeholder="name@company.co.uk"
                 />
               </label>
-            )}
-            <label>
-              Work email
-              <input
-                type="email"
-                name="email"
-                required
-                autoComplete="email"
-                placeholder="name@company.co.uk"
-              />
-            </label>
-            <label>
-              Password
-              <div className="password-field">
-                <input
-                  type={show ? "text" : "password"}
-                  name="password"
-                  required
-                  minLength={register ? 8 : 1}
-                  autoComplete={register ? "new-password" : "current-password"}
-                  placeholder={
-                    register ? "At least 8 characters" : "Enter your password"
-                  }
-                />
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => setShow(!show)}
-                  aria-label={show ? "Hide password" : "Show password"}
-                >
-                  {show ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </label>
-            <button className="button primary full" type="submit">
-              {register ? "Create account" : "Sign in"} <ArrowRight size={18} />
-            </button>
-          </form>
-          <div className="auth-note" role="status">
-            {!register
-              ? error === "rate"
-                ? "Too many attempts. Try again in a minute."
-                : error
-                  ? "Incorrect email or password, or test account not configured."
-                  : "Local test account only. Paid membership is not connected."
-              : submitted
-                ? "Account services are not connected. No information has been sent or saved."
-                : "Preview only. Use sample details to explore the interface; no details or passwords are sent or saved."}
-          </div>
-          <Link className="button secondary full" href="/dashboard">
-            Open dashboard preview <ArrowRight size={16} />
-          </Link>
+              {register ? (
+                <NewPassword />
+              ) : (
+                <label>
+                  Password
+                  <input
+                    name="password"
+                    type="password"
+                    required
+                    maxLength={128}
+                    autoComplete="current-password"
+                  />
+                </label>
+              )}
+              {register && (
+                <>
+                  {plan === "starter" ? (
+                    <>
+                      <h3>Your supplier sector</h3>
+                      <label>
+                        Sector
+                        <SectorSelect />
+                      </label>
+                      <p className="tiny muted">
+                        Full details in one sector. You may change it once every
+                        30 days.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <h3>Invite your team (optional)</h3>
+                      <p className="tiny muted">
+                        Your account uses one of three seats. Add colleagues now
+                        or later.
+                      </p>
+                      <label>
+                        Team member 2
+                        <input type="email" name="invite1" maxLength={254} />
+                      </label>
+                      <label>
+                        Team member 3
+                        <input type="email" name="invite2" maxLength={254} />
+                      </label>
+                      <p className="tiny muted">
+                        You will receive manual invitation links; no emails are
+                        sent.
+                      </p>
+                    </>
+                  )}
+                  <Terms />
+                </>
+              )}
+              <button className="button primary full" type="submit">
+                {register ? "Create account" : "Sign in"}{" "}
+                <ArrowRight size={18} />
+              </button>
+            </form>
+          )}
+          <p className="auth-note">
+            Test membership only. Payments and email verification are not
+            connected.
+          </p>
           <div className="auth-switch">
             {register ? "Already registered?" : "New to Opportunity Tracker?"}{" "}
             <Link href={register ? "/login" : "/register"}>

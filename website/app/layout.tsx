@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { FeedProvider } from "@/components/feed-provider";
 import { Header, Footer } from "@/components/chrome";
 import "./globals.css";
-import { isMember } from "@/lib/session";
+import { getAccount } from "@/lib/session";
 import { readSaved } from "@/lib/saved";
 import { readPublicFeed } from "@/lib/mongodb";
 
@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export const metadata: Metadata = {
+  referrer: "same-origin",
   title: {
     default: "Opportunity Tracker — UK contract intelligence",
     template: "%s | Opportunity Tracker",
@@ -24,9 +25,9 @@ export default async function RootLayout({
 }) {
   // Render actual public opportunities in the initial HTML. Hydration is only
   // needed for interactions and subsequent refreshes.
-  const member = await isMember();
+  const account = await getAccount();
   const [initial, bookmarks] = await Promise.all([
-    readPublicFeed(member),
+    readPublicFeed(account),
     readSaved(),
   ]);
   return (
@@ -38,7 +39,7 @@ export default async function RootLayout({
           initialSaved={bookmarks.ids}
           initialSavedError={bookmarks.error}
         >
-          <Header member={member} />
+          <Header member={!!account} />
           <main id="main">{children}</main>
           <Footer />
         </FeedProvider>
