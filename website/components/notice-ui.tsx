@@ -11,6 +11,7 @@ import {
   FileSearch,
   LoaderCircle,
   LockKeyhole,
+  MapPin,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -131,10 +132,20 @@ export function NoticeCard({ notice: n }: { notice: PublicOpportunity }) {
       </div>
       <div className="notice-category">{n.sectors.join(" · ")}</div>
       <Link href={"/opportunities/" + n.id} className="notice-title">
-        {n.title}
+        {n.member?.offer || n.title}
       </Link>
       <p className="notice-buyer">
-        <LockKeyhole size={13} /> Product and contractor details locked
+        {n.member ? (
+          n.member.contractor
+        ) : (
+          <>
+            <LockKeyhole size={13} /> Product and contractor details locked
+          </>
+        )}
+      </p>
+      <p className="notice-buyer">
+        <MapPin size={14} />{" "}
+        {n.locations.join(", ") || "Work location not stated"}
       </p>
       <div className="notice-facts">
         <div>
@@ -211,18 +222,39 @@ export function EmptyFeed({
 }
 export function NoticeExplorer({
   onlySaved = false,
-  initialCategory = "all",
+  initial = {},
+  formAction = "/opportunities",
+  tab,
 }: {
   onlySaved?: boolean;
-  initialCategory?: string;
+  initial?: Record<string, string>;
+  formAction?: string;
+  tab?: string;
 }) {
   const { feed, loading, saved, toggleSaved } = useFeed();
-  const [search, setSearch] = useState(""),
-    [category, setCategory] = useState(initialCategory),
-    [confidence, setConfidence] = useState("all"),
-    [value, setValue] = useState("all"),
-    [sort, setSort] = useState("latest"),
-    [page, setPage] = useState(1);
+  const [search, setSearch] = useState(initial.q || ""),
+    [category, setCategory] = useState(initial.category || "all"),
+    [confidence, setConfidence] = useState(initial.confidence || "all"),
+    [value, setValue] = useState(initial.value || "all"),
+    [location, setLocation] = useState(initial.location || "all"),
+    [sort, setSort] = useState(initial.sort || "latest"),
+    [page, setPage] = useState(Math.max(1, Number(initial.page) || 1));
+  const href = (p: number, reset = false) => {
+    const params = new URLSearchParams(tab ? { tab } : {});
+    if (!reset) {
+      for (const [k, v] of Object.entries({
+        q: search,
+        category,
+        confidence,
+        value,
+        location,
+        sort,
+        page: String(p),
+      }))
+        if (v) params.set(k, v);
+    }
+    return formAction + "?" + params.toString();
+  };
   const source = useMemo(
     () =>
       (feed?.opportunities || []).filter(
@@ -236,18 +268,42 @@ export function NoticeExplorer({
       ...(category === "all" ? [] : [category]),
     ]),
   ].sort();
+  const locations = [...new Set(source.flatMap((n) => n.locations))].sort();
   const filtered = source
     .filter((n) => {
       const q = search.trim().toLowerCase();
-      if (q && !n.sectors.join(" ").toLowerCase().includes(q)) return false;
+      const text = [
+        n.title,
+        ...n.sectors,
+        ...n.locations,
+        n.member?.contractor,
+        n.member?.offer,
+        n.member?.tender,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (q && !q.split(/\s+/).every((term) => text.includes(term)))
+        return false;
+      if (location !== "all" && !n.locations.includes(location)) return false;
       if (category !== "all" && !n.sectors.some((s) => s === category))
         return false;
       if (confidence !== "all" && n.confidence !== confidence) return false;
       if (value === "unknown") return n.minGbp === null;
       if (value !== "all") {
-        if (n.minGbp === null || n.maxGbp === null) return false;
         const [low, high] = value.split(":").map(Number);
-        if (n.minGbp >= high || n.maxGbp < low) return false;
+        const bands: Record<string, [number, number]> = {
+          Micro: [0, 2000],
+          Small: [2000, 10000],
+          Medium: [10000, 50000],
+          Large: [50000, 250000],
+          Enterprise: [250000, 1000000],
+          Major: [1000000, Infinity],
+        };
+        if (n.minGbp === null || n.maxGbp === null) {
+          const band = bands[n.band];
+          if (!band || band[0] >= high || band[1] <= low) return false;
+        } else if (n.minGbp >= high || n.maxGbp < low) return false;
       }
       return true;
     })
@@ -259,16 +315,12 @@ export function NoticeExplorer({
   const pageSize = 12,
     pages = Math.max(1, Math.ceil(filtered.length / pageSize)),
     current = Math.min(page, pages);
-  const clear = () => {
-    setSearch("");
-    setCategory("all");
-    setConfidence("all");
-    setValue("all");
-    setSort("latest");
-    setPage(1);
-  };
   const filters =
-    search || category !== "all" || confidence !== "all" || value !== "all";
+    search ||
+    category !== "all" ||
+    confidence !== "all" ||
+    value !== "all" ||
+    location !== "all";
   const missing =
     onlySaved && feed
       ? saved.filter((id) => !source.some((n) => n.id === id))
@@ -276,12 +328,14 @@ export function NoticeExplorer({
   return (
     <div className="explorer">
       <FeedError />
-      <div className="filter-panel">
+      <form className="filter-panel" method="get" action={formAction}>
+        {tab && <input type="hidden" name="tab" value={tab} />}
         <label className="search-box">
           <Search size={20} />
           <input
+            name="q"
             value={search}
-            placeholder="Search supplier sectors"
+            placeholder="Search sector, location or opportunity"
             aria-label="Search opportunities"
             onChange={(e) => {
               setSearch(e.target.value);
@@ -290,6 +344,7 @@ export function NoticeExplorer({
           />
           {search && (
             <button
+              type="button"
               className="icon-button"
               onClick={() => {
                 setSearch("");
@@ -306,6 +361,7 @@ export function NoticeExplorer({
           <label>
             <span>Supplier sector</span>
             <select
+              name="category"
               value={category}
               onChange={(e) => {
                 setCategory(e.target.value);
@@ -321,6 +377,7 @@ export function NoticeExplorer({
           <label>
             <span>Price confidence</span>
             <select
+              name="confidence"
               value={confidence}
               onChange={(e) => {
                 setConfidence(e.target.value);
@@ -337,6 +394,7 @@ export function NoticeExplorer({
           <label>
             <span>Estimated sale (GBP)</span>
             <select
+              name="value"
               value={value}
               onChange={(e) => {
                 setValue(e.target.value);
@@ -352,33 +410,53 @@ export function NoticeExplorer({
               <option value="unknown">No numeric estimate</option>
             </select>
           </label>
-          <button
-            className="text-button"
-            onClick={clear}
-            disabled={!filters && sort === "latest"}
-          >
+          <label>
+            <span>Work location</span>
+            <select
+              name="location"
+              value={location}
+              onChange={(e) => {
+                setLocation(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">All locations</option>
+              {locations.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="filter-actions">
+          <label className="sort-label">
+            Sort by{" "}
+            <select
+              name="sort"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="latest">Latest published</option>
+              <option value="highest">Highest estimated value</option>
+            </select>
+          </label>
+          <a className="text-button" href={href(1, true)}>
             Reset
+          </a>
+          <button className="button primary" type="submit">
+            Apply filters
           </button>
         </div>
-      </div>
+      </form>
       <div className="result-bar">
         <div>
           <strong>{feed ? filtered.length : "—"}</strong>{" "}
           {onlySaved ? "saved opportunities" : "opportunities found"}
         </div>
-        <label className="sort-label">
-          Sort by{" "}
-          <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="latest">Latest published</option>
-            <option value="highest">Highest estimated value</option>
-          </select>
-        </label>
       </div>
       {!feed && loading ? (
         <LoadingCards count={6} />
@@ -395,23 +473,27 @@ export function NoticeExplorer({
       ) : null}
       {pages > 1 && (
         <nav className="pagination" aria-label="Opportunity pagination">
-          <button
-            className="button secondary small"
-            disabled={current === 1}
-            onClick={() => setPage(current - 1)}
-          >
-            <ChevronLeft size={16} /> Previous
-          </button>
+          {current > 1 ? (
+            <a className="button secondary small" href={href(current - 1)}>
+              <ChevronLeft size={16} /> Previous
+            </a>
+          ) : (
+            <button disabled className="button secondary small">
+              <ChevronLeft size={16} /> Previous
+            </button>
+          )}
           <span>
             Page {current} of {pages}
           </span>
-          <button
-            className="button secondary small"
-            disabled={current === pages}
-            onClick={() => setPage(current + 1)}
-          >
-            Next <ChevronRight size={16} />
-          </button>
+          {current < pages ? (
+            <a className="button secondary small" href={href(current + 1)}>
+              Next <ChevronRight size={16} />
+            </a>
+          ) : (
+            <button disabled className="button secondary small">
+              Next <ChevronRight size={16} />
+            </button>
+          )}
         </nav>
       )}
       {missing.length > 0 && (

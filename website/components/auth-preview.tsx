@@ -6,9 +6,11 @@ import { ArrowRight, Eye, EyeOff, FileCheck2, LockKeyhole } from "lucide-react";
 export function AuthPreview({
   mode,
   plan,
+  error,
 }: {
   mode: "login" | "register";
   plan?: string;
+  error?: string;
 }) {
   const register = mode === "register";
   const [show, setShow] = useState(false),
@@ -43,13 +45,14 @@ export function AuthPreview({
         </div>
         <section className="auth-form">
           <div className="eyebrow">
-            <LockKeyhole size={15} /> ACCOUNT PREVIEW
+            <LockKeyhole size={15} />{" "}
+            {register ? "ACCOUNT PREVIEW" : "TEST MEMBER ACCESS"}
           </div>
           <h2>{register ? "Create your account" : "Welcome back"}</h2>
           <p className="muted">
             {register
               ? "Get a first look at the member experience."
-              : "Sign-in interface preview."}
+              : "Sign in with your configured test account."}
           </p>
           {register && plan && (
             <div className="selected-plan">
@@ -62,12 +65,18 @@ export function AuthPreview({
             </div>
           )}
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              e.currentTarget.reset();
-              setSubmitted(true);
-              setShow(false);
-            }}
+            method="post"
+            action={register ? undefined : "/api/auth/login"}
+            onSubmit={
+              register
+                ? (e) => {
+                    e.preventDefault();
+                    e.currentTarget.reset();
+                    setSubmitted(true);
+                    setShow(false);
+                  }
+                : undefined
+            }
           >
             {register && (
               <label>
@@ -83,6 +92,7 @@ export function AuthPreview({
               Work email
               <input
                 type="email"
+                name="email"
                 required
                 autoComplete="email"
                 placeholder="name@company.co.uk"
@@ -93,6 +103,7 @@ export function AuthPreview({
               <div className="password-field">
                 <input
                   type={show ? "text" : "password"}
+                  name="password"
                   required
                   minLength={register ? 8 : 1}
                   autoComplete={register ? "new-password" : "current-password"}
@@ -115,9 +126,15 @@ export function AuthPreview({
             </button>
           </form>
           <div className="auth-note" role="status">
-            {submitted
-              ? "Account services are not connected. No information has been sent or saved."
-              : "Preview only. Use sample details to explore the interface; no details or passwords are sent or saved."}
+            {!register
+              ? error === "rate"
+                ? "Too many attempts. Try again in a minute."
+                : error
+                  ? "Incorrect email or password, or test account not configured."
+                  : "Local test account only. Paid membership is not connected."
+              : submitted
+                ? "Account services are not connected. No information has been sent or saved."
+                : "Preview only. Use sample details to explore the interface; no details or passwords are sent or saved."}
           </div>
           <Link className="button secondary full" href="/dashboard">
             Open dashboard preview <ArrowRight size={16} />

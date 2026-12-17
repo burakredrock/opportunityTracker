@@ -73,3 +73,26 @@ Yeni analizde AI kabul ettiği her satış kartı için bir MongoDB belgesi kayd
 Delete opportunity yalnız ilgili MongoDB belgesini fiziksel olarak siler. Geçmiş ve API maliyeti SQLite'ta korunur; silinen kart geçmişte işaretlenir. Müşteri sitesi yeni sorguda kartı göstermez ve açık sayfayı yaklaşık 30 saniyede bir yeniler. Analizi baştan çalıştırmak yeni yayın oluşturabilir.
 
 Müşteri sitesini ayrı terminalde çalıştırın: `cd website && npm ci && npm run dev`. İki uygulama aynı database adını kullanır. Üyelik ve ödeme henüz gerçek değildir. Web sunucusu yalnız sabit sektör etiketlerini, tahmini satış aralığını, grubu, dönemi, güven seviyesini, kayıt tarihini ve rastgele fırsat kimliğini döndürür. Firma/ihale adları, ham ilan, orijinal bağlantı, teklif metni ve AI açıklamaları sunucuda kalır. Üyelik etkinleştirilene kadar herkese aynı kısıtlı görünüm verilir. Eski Tender API endpoint'i kaldırılmıştır.
+
+## v0.8 — Search, test member and work location
+
+The customer search supports a normal GET form (sector, text, price, confidence, location, sort and pagination), including before client JavaScript has loaded. Test sign-in uses a single locally configured account. Add these three variables to the ignored root `.env` file (choose your own email/password and a random signing secret of at least 32 characters):
+
+```dotenv
+DEMO_LOGIN_EMAIL=demo@example.invalid
+DEMO_LOGIN_PASSWORD=your-local-test-password
+DEMO_SESSION_SECRET=your-random-signing-secret-at-least-32-characters
+```
+
+Restart the website and sign in through `/login`. The server checks the credentials and sets an eight-hour HttpOnly signed cookie. The signed-in test account can see the contractor, offer, tender description, rationale and original notice link. Sign out removes the cookie. Registration, payments and real subscriber account management are still pending; do not deploy this shared test account as production authentication.
+
+New analyses extract explicitly stated work towns/cities with a source excerpt. Structured delivery addresses take precedence over registered company addresses (which are never used as work locations); region codes and country are displayed when no city is known. Existing MongoDB cards can get structured location fields without new AI calls:
+
+```sh
+source .venv/bin/activate
+python -m opportunity_store backfill-locations
+```
+
+This does not change the original creation date or re-analyse the record. If the source only contains a region, the exact city remains unknown until it is confirmed from the scope. In admin, past records show the available location based on their stored raw notice.
+
+Test work-location extraction with `python location_test.py`. After building the website, run `python website_browser_test.py` with Chromium from Playwright (or explicitly set CHROMIUM_PATH). The test uses a local simulated MongoDB server, never Atlas.

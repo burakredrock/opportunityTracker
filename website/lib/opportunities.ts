@@ -36,6 +36,15 @@ export type PublicOpportunity = {
   confidence: "low" | "medium" | "high" | "unknown";
   period: keyof typeof PERIODS | null;
   basis: "explicit" | "hypothesis";
+  locations: string[];
+  member?: {
+    contractor: string;
+    offer: string;
+    tender: string;
+    description: string;
+    rationale: string;
+    noticeUrl: string | null;
+  };
 };
 export type Feed = { opportunities: PublicOpportunity[]; fetchedAt: string };
 type RecordLike = Record<string, unknown>;
@@ -64,7 +73,57 @@ function sizeBand(n: number) {
               : 5
   ];
 }
-export function toPublicOpportunity(raw: unknown): PublicOpportunity | null {
+const REGION_NAMES: Record<string, string> = {
+  UKC: "North East England",
+  UKD: "North West England",
+  UKE: "Yorkshire and the Humber",
+  UKF: "East Midlands",
+  UKG: "West Midlands",
+  UKH: "East of England",
+  UKI: "London",
+  UKJ: "South East England",
+  UKK: "South West England",
+  UKL: "Wales",
+  UKM: "Scotland",
+  UKN: "Northern Ireland",
+};
+export function locationLabels(raw: unknown): string[] {
+  const loc = object(raw);
+  const cities = Array.isArray(loc.cities)
+    ? loc.cities.filter(
+        (c): c is string =>
+          typeof c === "string" &&
+          c.length <= 64 &&
+          /^[\p{L}][\p{L} .’'-]+$/u.test(c),
+      )
+    : [];
+  const regions = Array.isArray(loc.regions)
+    ? loc.regions.filter(
+        (r): r is string =>
+          typeof r === "string" && /^UK[A-Z0-9]{0,3}$/.test(r),
+      )
+    : [];
+  return [
+    ...new Set(
+      cities.length
+        ? cities
+        : regions.length
+          ? regions.map((r) =>
+              r === "UK"
+                ? "United Kingdom"
+                : (REGION_NAMES[r.slice(0, 3)] || "Region") + " (" + r + ")",
+            )
+          : Array.isArray(loc.countries) &&
+              loc.countries.includes("United Kingdom")
+            ? ["United Kingdom"]
+            : [],
+    ),
+  ];
+}
+export function toPublicOpportunity(
+  raw: unknown,
+  member = false,
+): PublicOpportunity | null {
   const doc = object(raw),
     card = object(doc.card),
     sale = object(card.sale);
@@ -97,6 +156,9 @@ export function toPublicOpportunity(raw: unknown): PublicOpportunity | null {
     ) || null;
   // Only controlled categories, numeric estimates and opaque identifiers.
   // Never expose the raw notice or any model-generated prose to guests.
+  const notice = object(doc.raw_notice),
+    tender = object(notice.tender);
+  const safeText = (v: unknown) => (typeof v === "string" ? v : "");
   return {
     id: doc._id,
     sectors,
@@ -108,6 +170,24 @@ export function toPublicOpportunity(raw: unknown): PublicOpportunity | null {
     confidence,
     period,
     basis: card.basis === "explicit" ? "explicit" : "hypothesis",
+    locations: locationLabels(doc.work_location),
+    ...(member
+      ? {
+          member: {
+            contractor: safeText(card.target),
+            offer: safeText(card.offer),
+            tender: safeText(tender.title),
+            description: safeText(tender.description),
+            rationale: safeText(card.rationale),
+            noticeUrl:
+              typeof doc.notice_id === "string" &&
+              /^\d{6}-\d{4}$/.test(doc.notice_id)
+                ? "https://www.find-tender.service.gov.uk/Notice/" +
+                  doc.notice_id
+                : null,
+          },
+        }
+      : {}),
   };
 }
 export function formatRange(n: PublicOpportunity, compact = false) {

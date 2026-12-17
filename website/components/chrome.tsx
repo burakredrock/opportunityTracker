@@ -16,7 +16,7 @@ export function Wordmark() {
     </Link>
   );
 }
-export function Header() {
+export function Header({ member = false }: { member?: boolean }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const navigation = [
@@ -56,25 +56,53 @@ export function Header() {
             </Link>
           ))}
           <div className="mobile-actions">
-            <Link href="/login" onClick={() => setOpen(false)}>
-              Sign in
-            </Link>
-            <Link
-              className="button primary"
-              href="/register"
-              onClick={() => setOpen(false)}
-            >
-              Get started
-            </Link>
+            {member ? (
+              <>
+                <Link href="/dashboard">Dashboard</Link>
+                <form method="post" action="/api/auth/logout">
+                  <button className="button secondary" type="submit">
+                    Sign out
+                  </button>
+                </form>
+              </>
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setOpen(false)}>
+                  Sign in
+                </Link>
+                <Link
+                  className="button primary"
+                  href="/register"
+                  onClick={() => setOpen(false)}
+                >
+                  Get started
+                </Link>
+              </>
+            )}
           </div>
         </nav>
         <div className="nav-actions">
-          <Link className="text-link" href="/login">
-            Sign in
-          </Link>
-          <Link className="button primary" href="/register">
-            Get started <ArrowUpRight size={16} />
-          </Link>
+          {member ? (
+            <>
+              <Link className="text-link" href="/dashboard">
+                Dashboard
+              </Link>
+              <form method="post" action="/api/auth/logout">
+                <button className="button secondary" type="submit">
+                  Sign out
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <Link className="text-link" href="/login">
+                Sign in
+              </Link>
+              <Link className="button primary" href="/register">
+                Get started <ArrowUpRight size={16} />
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

@@ -917,6 +917,11 @@
             "</div>",
         ) +
         contractFacts(a) +
+        field("Work location", e(
+          x.work_location?.cities?.length ? x.work_location.cities.join(", ") :
+          x.work_location?.regions?.length ? x.work_location.regions.map(r => r === "UK" ? "United Kingdom" : "Region " + r).join(", ") :
+          x.work_location?.countries?.join(", ") || "Not stated"
+        )) +
         (r
           ? r.cards
               .map(

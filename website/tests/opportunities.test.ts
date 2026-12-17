@@ -53,6 +53,7 @@ test("public preview never serializes private names, source IDs, links or AI fre
       "confidence",
       "period",
       "basis",
+      "locations",
     ].sort(),
   );
   assert(!JSON.stringify(result).includes("SECRET"));
@@ -114,4 +115,27 @@ test("website sector allowlist matches the admin analysis sectors", () => {
     readFileSync(new URL("../../ai/sectors.json", import.meta.url), "utf8"),
   );
   assert.deepEqual([...SECTORS], Object.values(admin));
+});
+
+test("work locations are shown without private contractor details; only an explicit member projection unlocks them", () => {
+  const doc = {
+    ...privateDoc,
+    work_location: {
+      cities: ["Edgware"],
+      regions: ["UKI"],
+      countries: ["United Kingdom"],
+    },
+  };
+  const guest = toPublicOpportunity(doc)!;
+  assert.deepEqual(guest.locations, ["Edgware"]);
+  assert.equal(guest.member, undefined);
+  assert.equal(
+    toPublicOpportunity(doc, true)!.member!.contractor,
+    "SECRET COMPANY",
+  );
+  assert.deepEqual(
+    toPublicOpportunity({ ...doc, work_location: { regions: ["UKH16"] } })!
+      .locations,
+    ["East of England (UKH16)"],
+  );
 });

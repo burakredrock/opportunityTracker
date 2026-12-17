@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FeedProvider } from "@/components/feed-provider";
 import { Header, Footer } from "@/components/chrome";
 import "./globals.css";
+import { isMember } from "@/lib/session";
 import { readPublicFeed } from "@/lib/mongodb";
 
 export const dynamic = "force-dynamic";
@@ -22,12 +23,13 @@ export default async function RootLayout({
 }) {
   // Render actual public opportunities in the initial HTML. Hydration is only
   // needed for interactions and subsequent refreshes.
-  const initial = await readPublicFeed();
+  const member = await isMember();
+  const initial = await readPublicFeed(member);
   return (
     <html lang="en-GB">
       <body>
         <FeedProvider initialFeed={initial.feed} initialError={initial.error}>
-          <Header />
+          <Header member={member} />
           <main id="main">{children}</main>
           <Footer />
         </FeedProvider>

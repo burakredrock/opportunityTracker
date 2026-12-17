@@ -46,7 +46,7 @@ async function connect() {
   }
   return globalMongo.opportunityMongo;
 }
-async function getPublicFeed(): Promise<Feed> {
+async function getPublicFeed(member: boolean): Promise<Feed> {
   const db = (await connect()).db(
     process.env.MONGODB_DATABASE || "opportunity_tracker",
   );
@@ -59,6 +59,17 @@ async function getPublicFeed(): Promise<Feed> {
           _id: 1,
           published: 1,
           created_at: 1,
+          work_location: 1,
+          ...(member
+            ? {
+                "card.target": 1,
+                "card.offer": 1,
+                "card.rationale": 1,
+                "raw_notice.tender.title": 1,
+                "raw_notice.tender.description": 1,
+                notice_id: 1,
+              }
+            : {}),
           "card.sectors": 1,
           "card.basis": 1,
           "card.sale.min_gbp": 1,
@@ -74,7 +85,7 @@ async function getPublicFeed(): Promise<Feed> {
     .toArray();
   return {
     opportunities: docs
-      .map(toPublicOpportunity)
+      .map((doc) => toPublicOpportunity(doc, member))
       .filter((n): n is PublicOpportunity => n !== null),
     fetchedAt: new Date().toISOString(),
   };
@@ -85,11 +96,14 @@ class ConfigurationError extends Error {}
 export type FeedResult =
   { feed: Feed; error: null } | { feed: null; error: string };
 
-// Used by both the initial server render and the refresh endpoint. No private
-// document fields or database credentials can enter either result.
-export async function readPublicFeed(): Promise<FeedResult> {
+// Guest responses contain only public fields. Member-only details require
+// server-side session verification in the caller. No credentials are serialized.
+export async function readPublicFeed(member = false): Promise<FeedResult> {
   try {
-    return { feed: await withinDeadline(getPublicFeed(), 10000), error: null };
+    return {
+      feed: await withinDeadline(getPublicFeed(member), 10000),
+      error: null,
+    };
   } catch (error) {
     const message =
       error instanceof ConfigurationError

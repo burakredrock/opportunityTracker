@@ -3,6 +3,8 @@ import hashlib
 import json
 import os
 import uuid
+import sys
+from work_location import work_location
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -48,7 +50,8 @@ def save_card(raw, card, result, version, run_id, stage):
     key = fingerprint(raw["id"], card)
     values = {
         "notice_id": raw["id"], "ocid": raw.get("ocid"), "stage": stage,
-        "raw_notice": raw, "card": card, "analysis_reason": result.get("reason"),
+        "raw_notice": raw, "card": card,
+        "work_location": work_location(raw, result), "analysis_reason": result.get("reason"),
         "analysis_warnings": result.get("warnings", []), "analysis_sources": result.get("sources", []),
         "analysis_version": version, "analysis_run": run_id,
         "updated_at": stamp, "published": True,
@@ -84,8 +87,20 @@ def delete_card(opportunity_id):
         raise StoreError("MongoDB delete failed. Check the connection and try again.") from None
 
 
+def backfill_locations():
+    col = collection()
+    count = 0
+    for doc in col.find({"work_location": {"$exists": False}}, {"raw_notice": 1}):
+        col.update_one({"_id": doc["_id"], "work_location": {"$exists": False}},
+                       {"$set": {"work_location": work_location(doc.get("raw_notice") or {})}})
+        count += 1
+    return count
+
+
 if __name__ == "__main__":
     try:
+        if "backfill-locations" in sys.argv:
+            print(f"Locations added: {backfill_locations()}")
         count = collection().count_documents({"published": True})
         print(f"MongoDB connection OK. Published opportunities: {count}")
     except Exception:

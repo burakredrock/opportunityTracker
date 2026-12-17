@@ -153,12 +153,32 @@
         ],
         "additionalProperties": false
       }
+    },
+    "work_cities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
     }
   },
   "required": [
     "reason",
     "review",
-    "cards"
+    "cards",
+    "work_cities"
   ],
   "additionalProperties": false
 }

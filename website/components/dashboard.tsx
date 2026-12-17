@@ -34,7 +34,15 @@ const sections = [
   { id: "subscription", label: "Subscription", icon: CreditCard },
   { id: "settings", label: "Settings", icon: Settings },
 ];
-export function Dashboard({ tab }: { tab: string }) {
+export function Dashboard({
+  tab,
+  member = false,
+  initial = {},
+}: {
+  tab: string;
+  member?: boolean;
+  initial?: Record<string, string>;
+}) {
   const { feed, loading, saved } = useFeed();
   const notices = feed?.opportunities || [],
     stats = totals(notices, feed ? Date.parse(feed.fetchedAt) : 0);
@@ -47,7 +55,7 @@ export function Dashboard({ tab }: { tab: string }) {
           <h1>Your workspace</h1>
         </div>
         <span className="subtle-badge">
-          <LockKeyhole size={14} /> Account preview
+          <LockKeyhole size={14} /> {member ? "Test member" : "Account preview"}
         </span>
       </div>
       <div className="dashboard-shell">
@@ -55,8 +63,8 @@ export function Dashboard({ tab }: { tab: string }) {
           <div className="dashboard-profile">
             <div className="avatar">OT</div>
             <div>
-              <strong>Preview workspace</strong>
-              <small>Guest mode</small>
+              <strong>{member ? "Test workspace" : "Preview workspace"}</strong>
+              <small>{member ? "Signed in" : "Guest mode"}</small>
             </div>
           </div>
           <nav>
@@ -123,8 +131,9 @@ export function Dashboard({ tab }: { tab: string }) {
               <div className="notice-banner neutral">
                 <LockKeyhole size={18} />
                 <span>
-                  Personalised matching and account features are pending. This
-                  guest dashboard shows restricted opportunity previews.
+                  {member
+                    ? "Test member access is active. Billing and personalised matching are pending."
+                    : "Personalised matching and account features are pending. This guest dashboard shows restricted opportunity previews."}
                 </span>
               </div>
               <div className="dashboard-subheading">
@@ -146,8 +155,23 @@ export function Dashboard({ tab }: { tab: string }) {
               )}
             </>
           )}
-          {current.id === "opportunities" && <NoticeExplorer />}
-          {current.id === "saved" && <NoticeExplorer onlySaved />}
+          {current.id === "opportunities" && (
+            <NoticeExplorer
+              key={JSON.stringify(initial)}
+              initial={initial}
+              formAction="/dashboard"
+              tab="opportunities"
+            />
+          )}
+          {current.id === "saved" && (
+            <NoticeExplorer
+              key={JSON.stringify(initial)}
+              initial={initial}
+              formAction="/dashboard"
+              tab="saved"
+              onlySaved
+            />
+          )}
           {current.id === "profile" && (
             <section className="surface preview-form">
               <h3>Business information</h3>

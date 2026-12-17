@@ -112,7 +112,7 @@ export function Home() {
                   <FileCheck2 size={19} />
                 </span>
                 <div className="console-row-text">
-                  <strong>{n.title}</strong>
+                  <strong>{n.member?.offer || n.title}</strong>
                   <small>
                     {n.band} · {dateLabel(n.createdAt)}
                   </small>
@@ -188,7 +188,12 @@ export function Home() {
         </div>
         <div className="feed-info-bar">
           <FeedStatus />
-          <span>AI-assessed potential sales · Contractor details locked</span>
+          <span>
+            AI-assessed potential sales ·{" "}
+            {notices.some((n) => n.member)
+              ? "Test member access"
+              : "Contractor details locked"}
+          </span>
         </div>
         <FeedError />
         {!feed && loading ? (

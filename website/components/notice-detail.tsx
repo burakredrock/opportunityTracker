@@ -7,6 +7,7 @@ import {
   FileText,
   Info,
   LockKeyhole,
+  MapPin,
   PoundSterling,
   Tag,
 } from "lucide-react";
@@ -50,10 +51,16 @@ export function NoticeDetail({ id }: { id: string }) {
                 {" "}
                 · Published {dateLabel(n.createdAt)}
               </span>
-              <h1>{n.title}</h1>
+              <h1>{n.member?.offer || n.title}</h1>
               <p>
-                <LockKeyhole size={18} /> Contractor and project identity are
-                members-only details.
+                {n.member ? (
+                  n.member.contractor
+                ) : (
+                  <>
+                    <LockKeyhole size={18} /> Contractor and project identity
+                    are members-only details.
+                  </>
+                )}
               </p>
             </div>
             <SaveButton id={n.id} label />
@@ -88,6 +95,10 @@ export function NoticeDetail({ id }: { id: string }) {
                   ))}
                 </ul>
                 <p>
+                  <MapPin size={16} /> Work location:{" "}
+                  {n.locations.join(", ") || "Not stated"}
+                </p>
+                <p>
                   <CalendarDays size={16} /> Published {dateLabel(n.createdAt)}
                 </p>
               </section>
@@ -104,24 +115,44 @@ export function NoticeDetail({ id }: { id: string }) {
               </section>
             </div>
             <aside className="detail-side">
-              <section className="surface detail-section">
-                <h2>
-                  <LockKeyhole size={20} /> Members-only information
-                </h2>
-                <p className="muted">
-                  The contractor identity, specific product, contact
-                  information, original contract, full evidence and dates are
-                  protected.
-                </p>
-                <div className="detail-divider" />
-                <p className="muted">
-                  Membership activation is not yet connected. All visitors
-                  currently see the same restricted preview.
-                </p>
-                <Link className="button primary full" href="/pricing">
-                  View membership plans <ArrowUpRight size={16} />
-                </Link>
-              </section>
+              {n.member ? (
+                <section className="surface detail-section">
+                  <h2>Contract details</h2>
+                  <h3>{n.member.tender}</h3>
+                  <p>{n.member.description}</p>
+                  <h3>Acceptance rationale</h3>
+                  <p>{n.member.rationale}</p>
+                  {n.member.noticeUrl && (
+                    <a
+                      className="button secondary full"
+                      href={n.member.noticeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Original notice <ArrowUpRight size={16} />
+                    </a>
+                  )}
+                </section>
+              ) : (
+                <section className="surface detail-section">
+                  <h2>
+                    <LockKeyhole size={20} /> Members-only information
+                  </h2>
+                  <p className="muted">
+                    The contractor identity, specific product, contact
+                    information, original contract, full evidence and dates are
+                    protected.
+                  </p>
+                  <div className="detail-divider" />
+                  <p className="muted">
+                    Sign in to your test member account to view the available
+                    details. Paid membership is not yet connected.
+                  </p>
+                  <Link className="button primary full" href="/login">
+                    Sign in <ArrowUpRight size={16} />
+                  </Link>
+                </section>
+              )}
             </aside>
           </div>
         </>

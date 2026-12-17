@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ai.context import build, read
 from pathlib import Path
 import opportunity_store
+from work_location import work_location
 
 os.chdir(Path(__file__).parent)
 DB = "data/history.db"
@@ -514,6 +515,7 @@ def row(x):
     return dict(
         a=a,
         stage=stage(a),
+        work_location=work_location(a, json.loads(x["result"] or "null")),
         result=json.loads(x["result"] or "null"),
         note=x["note"],
         version=x["version"],
@@ -581,7 +583,7 @@ def action(d):
                 (a["id"],),
             ).fetchone()
             out.append(
-                (row(old) if old else {})
+                (row(old) if old else {"work_location": work_location(a)})
                 | dict(a=a, stage=stage(a), division=division(a))
             )
         return out

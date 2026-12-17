@@ -2187,3 +2187,9 @@ textarea {
 .confidence-tag.medium { background: #fff1ce; color: #80601b; }
 .confidence-tag.high { background: #dcf1df; color: #225c3b; }
 .notice-buyer svg { vertical-align: -2px; }
+
+/* Search remains usable as a plain GET form even before hydration. */
+.explorer .filter-row { grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); }
+.explorer .filter-row > .filter-icon { display:none; }
+.filter-actions { display:flex; justify-content:flex-end; align-items:center; gap:16px; flex-wrap:wrap; margin-top:16px; }
+.filter-actions .sort-label { margin-right:auto; }
