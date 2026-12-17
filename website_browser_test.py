@@ -98,9 +98,41 @@ try:
         page.goto(base+"/opportunities")
         assert "PRIVATE" not in page.content()
         assert "PRIVATE" not in json.dumps(ctx.request.get(base+"/api/opportunities").json())
+        # Latest feed works without hydration, wraps seamlessly and caps at 15 unique cards.
+        page.goto(base+"/")
+        assert page.locator(".ticker-original").count() == 2
+        assert page.locator(".ticker-cycle").count() == 2
+        assert page.locator(".ticker-cycle").first.evaluate("el => el.scrollWidth") >= page.locator(".ticker-viewport").evaluate("el => el.clientWidth")
+        docs.extend({**docs[1], "_id": f"{i:032x}"} for i in range(1, 15))
+        page.reload()
+        assert page.locator(".ticker-original").count() == 15
+        assert page.locator(".ticker-card").count() == 30
+        assert page.locator(".ticker-duplicate a[tabindex='-1']").count() == 30
+        track = page.locator(".ticker-track")
+        assert track.evaluate("el => getComputedStyle(el).animationName") == "ticker-slide"
+        assert track.evaluate("""el => {
+          const animation = el.getAnimations()[0];
+          animation.pause();
+          animation.currentTime = 0;
+          const start = el.querySelector(".ticker-cycle").getBoundingClientRect().left;
+          animation.currentTime = animation.effect.getTiming().duration - 0.001;
+          const end = el.querySelector(".ticker-copy").getBoundingClientRect().left;
+          animation.play();
+          return Math.abs(start - end) < 1;
+        }""")
+        page.get_by_label("Pause scrolling").check()
+        assert track.evaluate("el => getComputedStyle(el).animationName") == "none"
+        assert page.locator(".ticker-copy").is_hidden()
+        assert page.locator(".ticker-viewport").evaluate("el => el.scrollWidth > el.clientWidth")
+        page.get_by_label("Pause scrolling").uncheck()
+        page.set_viewport_size({"width": 390, "height": 844})
+        assert page.locator(".ticker-card").first.evaluate("el => el.getBoundingClientRect().width") <= page.locator(".ticker-viewport").evaluate("el => el.clientWidth")
+        page.emulate_media(reduced_motion="reduce")
+        assert track.evaluate("el => getComputedStyle(el).animationName") == "none"
+        assert page.locator(".ticker-copy").is_hidden()
         ctx.close()
         browser.close()
-    print("Website native filters, locations, login, protected details, logout OK")
+    print("Website native filters, locations, login, protected details, logout, looping latest opportunities OK")
 finally:
     os.killpg(p.pid, signal.SIGTERM)
     p.wait(timeout=10)

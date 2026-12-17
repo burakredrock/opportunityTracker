@@ -2193,3 +2193,85 @@ textarea {
 .explorer .filter-row > .filter-icon { display:none; }
 .filter-actions { display:flex; justify-content:flex-end; align-items:center; gap:16px; flex-wrap:wrap; margin-top:16px; }
 .filter-actions .sort-label { margin-right:auto; }
+
+/* Latest opportunities: a CSS-only, seamlessly repeating horizontal feed. */
+.opportunity-ticker {
+  --ticker-card-width: min(350px, calc(100vw - 48px));
+  --ticker-gap: 16px;
+  min-width: 0;
+}
+.ticker-pause {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--green);
+  vertical-align: middle;
+  margin: 0 6px 10px 0;
+}
+.ticker-control {
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  vertical-align: 3px;
+}
+.ticker-viewport {
+  overflow: hidden;
+  padding-block: 2px 8px;
+}
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker-slide var(--ticker-duration) linear infinite;
+}
+.ticker-cycle {
+  display: flex;
+  gap: var(--ticker-gap);
+  padding-right: var(--ticker-gap);
+  flex-shrink: 0;
+}
+.ticker-card {
+  display: flex;
+  width: var(--ticker-card-width);
+  flex: 0 0 var(--ticker-card-width);
+}
+.ticker-card .notice-card,
+.opportunity-ticker-single .notice-card {
+  width: 100%;
+}
+.opportunity-ticker-single {
+  max-width: var(--ticker-card-width);
+}
+@keyframes ticker-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (hover: hover) {
+  .ticker-viewport:hover .ticker-track {
+    animation-play-state: paused;
+  }
+}
+.ticker-viewport:focus-within .ticker-track {
+  animation-play-state: paused;
+}
+/* Explicit pause and keyboard navigation turn the ticker into a regular,
+   manually scrollable row, without redundant copies. */
+.ticker-pause:checked ~ .ticker-viewport,
+.ticker-viewport:has(.ticker-original :focus-visible) {
+  overflow-x: auto;
+}
+.ticker-pause:checked ~ .ticker-viewport .ticker-track,
+.ticker-viewport:has(.ticker-original :focus-visible) .ticker-track {
+  animation: none;
+}
+.ticker-pause:checked ~ .ticker-viewport .ticker-duplicate,
+.ticker-pause:checked ~ .ticker-viewport .ticker-copy,
+.ticker-viewport:has(.ticker-original :focus-visible) .ticker-duplicate,
+.ticker-viewport:has(.ticker-original :focus-visible) .ticker-copy {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-pause, .ticker-control, .ticker-copy, .ticker-duplicate {
+    display: none;
+  }
+  .ticker-viewport { overflow-x: auto; }
+  .ticker-track { animation: none; }
+}

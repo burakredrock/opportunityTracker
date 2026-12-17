@@ -15,14 +15,9 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
-import {
-  FeedStatus,
-  FeedError,
-  LoadingCards,
-  NoticeCard,
-  EmptyFeed,
-} from "./notice-ui";
+import { FeedStatus, FeedError, LoadingCards, EmptyFeed } from "./notice-ui";
 import { useFeed } from "./feed-provider";
+import { OpportunityTicker } from "./opportunity-ticker";
 import { formatRange, dateLabel, totals } from "@/lib/opportunities";
 
 export function Home() {
@@ -199,11 +194,7 @@ export function Home() {
         {!feed && loading ? (
           <LoadingCards />
         ) : notices.length ? (
-          <div className="notice-grid">
-            {notices.slice(0, 6).map((n) => (
-              <NoticeCard key={n.id} notice={n} />
-            ))}
-          </div>
+          <OpportunityTicker notices={notices} />
         ) : (
           <EmptyFeed />
         )}

@@ -101,9 +101,11 @@ export function FeedError() {
 export function SaveButton({
   id,
   label = false,
+  duplicate = false,
 }: {
   id: string;
   label?: boolean;
+  duplicate?: boolean;
 }) {
   const { saved, toggleSaved } = useFeed();
   const selected = saved.includes(id);
@@ -115,6 +117,7 @@ export function SaveButton({
       }
       aria-label={selected ? "Remove saved opportunity" : "Save opportunity"}
       aria-pressed={selected}
+      tabIndex={duplicate ? -1 : undefined}
       title={selected ? "Remove saved opportunity" : "Save opportunity"}
       onClick={() => toggleSaved(id)}
     >
@@ -123,15 +126,25 @@ export function SaveButton({
     </button>
   );
 }
-export function NoticeCard({ notice: n }: { notice: PublicOpportunity }) {
+export function NoticeCard({
+  notice: n,
+  duplicate = false,
+}: {
+  notice: PublicOpportunity;
+  duplicate?: boolean;
+}) {
   return (
     <article className="notice-card">
       <div className="notice-top">
         <BasisBadge basis={n.basis} />
-        <SaveButton id={n.id} />
+        <SaveButton id={n.id} duplicate={duplicate} />
       </div>
       <div className="notice-category">{n.sectors.join(" · ")}</div>
-      <Link href={"/opportunities/" + n.id} className="notice-title">
+      <Link
+        href={"/opportunities/" + n.id}
+        tabIndex={duplicate ? -1 : undefined}
+        className="notice-title"
+      >
         {n.member?.offer || n.title}
       </Link>
       <p className="notice-buyer">
@@ -166,7 +179,10 @@ export function NoticeCard({ notice: n }: { notice: PublicOpportunity }) {
         <span>
           <CalendarDays size={14} /> {dateLabel(n.createdAt)}
         </span>
-        <Link href={"/opportunities/" + n.id}>
+        <Link
+          href={"/opportunities/" + n.id}
+          tabIndex={duplicate ? -1 : undefined}
+        >
           View opportunity <ArrowUpRight size={15} />
         </Link>
       </div>
