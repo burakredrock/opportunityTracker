@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Contract Hunter</title>
+  /><title>Opportunity Tracker · Admin</title>
   <style>
     * {
       box-sizing: border-box;
@@ -309,46 +309,69 @@
     .cost-grid div { background:#f0f6f5; padding:12px; border-radius:8px; }
     .cost-grid strong { display:block; font-size:20px; }
     .remove-opportunity { background:#fff2ef; border-color:#e2a09a; color:#9b3027; }
+    [hidden] { display:none !important; }
+    main { width:min(1240px,94%); margin:32px auto; }
+    .admin-header { margin-bottom:22px; }
+    .admin-brand { display:flex; gap:12px; align-items:center; }
+    .admin-brand-mark { display:grid; place-items:center; width:42px; height:42px; border-radius:11px; background:#153642; color:white; font-weight:750; }
+    .admin-brand h1 { font-size:24px; line-height:1.2; }
+    .admin-brand small { color:#647781; }
+    .admin-status { font-size:13px; color:#526770; padding:8px 12px; border:1px solid #dce4e7; border-radius:8px; background:white; }
+    .admin-status[data-busy="true"] { color:#075944; background:#e4f4ed; }
+    #workspaceTabs { display:flex; flex-wrap:nowrap; align-items:stretch; gap:4px; padding:5px; background:white; border:1px solid #dce4e7; border-radius:12px; overflow-x:auto; margin-bottom:24px; }
+    #workspaceTabs button { flex:1 0 auto; border:1px solid transparent; border-radius:8px; background:transparent; color:#526770; font-weight:600; white-space:nowrap; padding:12px 16px; }
+    #workspaceTabs button:hover { background:#edf4f2; color:#153642; }
+    #workspaceTabs button[aria-selected="true"] { background:#153642; color:white; }
+    .workspace-heading { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
+    .workspace-heading h2 { margin:0; font-size:23px; letter-spacing:-.4px; }
+    #dataset { color:#526770; font-size:14px; margin:4px 0; }
+    .admin-tools { margin:0; }
+    .admin-tools h2 { margin:0; }
+    #managementBusy { color:#526770; background:#edf4f2; padding:10px 12px; border-radius:8px; }
+    @media(max-width:600px) { main { margin:18px auto; } .admin-brand h1 {font-size:20px;} #workspaceTabs button { padding:10px 12px; } .admin-tools {padding:14px;} }
   </style>
   <main>
-    <header>
-      <div>
-        <small>UK PROCUREMENT　 /　 V0.6</small>
-        <h1>Contract Hunter</h1>
-      </div>
-      <div class="line">
-        <button onclick="load('demo')">3 local examples</button
-        ><button onclick="load('live')">Load last 24 hours</button
-        ><button onclick="load('history')">History</button><button onclick="openManagement()">Manage opportunities</button><button onclick="openCosts()">Cost dashboard</button><button onclick="openRevenue()">Revenue dashboard</button>
-      </div>
+    <header class="admin-header">
+      <div class="admin-brand"><span class="admin-brand-mark" aria-hidden="true">OT</span><div><h1>Opportunity Tracker</h1><small>Admin workspace</small></div></div>
+      <span class="admin-status" id="workspaceStatus" role="status" data-busy="false">Ready</span>
     </header>
-    <section class="admin-tools" id="management" hidden>
-      <div class="line" style="justify-content:space-between"><h2>Opportunity management</h2><button onclick="closeAdminTools()">Close</button></div>
+    <nav id="workspaceTabs" aria-label="Admin sections" role="tablist" onkeydown="workspaceKeys(event)">
+      <button id="nav-live" role="tab" aria-controls="analysisWorkspace" aria-selected="true" onclick="openDataset('live')">Live analysis</button>
+      <button id="nav-demo" role="tab" aria-controls="analysisWorkspace" aria-selected="false" onclick="openDataset('demo')">Local examples</button>
+      <button id="nav-history" role="tab" aria-controls="analysisWorkspace" aria-selected="false" onclick="openDataset('history')">History &amp; runs</button>
+      <button id="nav-management" role="tab" aria-controls="management" aria-selected="false" onclick="openManagement()">Opportunities</button>
+      <button id="nav-cost" role="tab" aria-controls="costDashboard" aria-selected="false" onclick="openCosts()">AI costs</button>
+      <button id="nav-revenue" role="tab" aria-controls="revenueDashboard" aria-selected="false" onclick="openRevenue()">Revenue</button>
+    </nav>
+    <section class="admin-tools" id="management" role="tabpanel" aria-labelledby="nav-management" hidden>
+      <div class="workspace-heading"><h2>Opportunity management</h2></div>
       <p><small>Archived and expired cards are hidden from customers. Editing does not change the original notice or AI history.</small></p>
       <form class="line" onsubmit="event.preventDefault(); showManagement(1)">
         <label>Status <select id="manageStatus" onchange="showManagement(1)"><option value="all">All</option><option value="active">Active</option><option value="expired">Expired</option><option value="archived">Archived</option><option value="duplicate">Consolidated duplicates</option></select></label>
         <input id="manageQuery" aria-label="Search published opportunities" placeholder="Company, offer, notice or ID">
         <button>Search</button>
       </form>
+      <p id="managementBusy" hidden>Read-only while analysis is running. Editing resumes when the run finishes.</p>
       <div id="manageResults" aria-live="polite"></div>
     </section>
-    <section class="admin-tools" id="costDashboard" hidden>
-      <div class="line" style="justify-content:space-between"><h2>AI cost dashboard</h2><button onclick="closeAdminTools()">Close</button></div>
+    <section class="admin-tools" id="costDashboard" role="tabpanel" aria-labelledby="nav-cost" hidden>
+      <div class="workspace-heading"><h2>AI cost dashboard</h2></div>
       <label>Reporting period <select id="costDays" onchange="openCosts()"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All history</option></select></label>
       <p><small>Estimated OpenAI charges in USD from stored API token usage and historical rates. Unknown costs are not counted as zero. Hosting, MongoDB and Resend charges are not included.</small></p>
       <div id="costResults" aria-live="polite"></div>
     </section>
-    <section class="admin-tools" id="revenueDashboard" hidden>
-      <div class="line" style="justify-content:space-between"><h2>Revenue dashboard</h2><button onclick="closeAdminTools()">Close</button></div>
+    <section class="admin-tools" id="revenueDashboard" role="tabpanel" aria-labelledby="nav-revenue" hidden>
+      <div class="workspace-heading"><h2>Revenue dashboard</h2></div>
       <div class="line"><label>Environment <select id="revenueMode" onchange="openRevenue()"><option value="test">Stripe test — simulated</option><option value="live">Stripe live</option></select></label>
       <label>Invoice period <select id="revenueDays" onchange="openRevenue()"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All history</option></select></label></div>
       <p><small>Based on synced Stripe subscription and paid invoice records. MRR normalises annual prices over 12 months; gross invoice payments are not net revenue or cash settlements (refunds, tax and provider fees are not deducted). Test and live records are separate.</small></p>
       <div id="revenueResults" aria-live="polite"></div>
     </section>
-    <div id="dataset" role="status">Loading Find a Tender…</div>
+    <section id="analysisWorkspace" role="tabpanel" aria-labelledby="nav-live">
+    <div class="workspace-heading"><div><h2 id="analysisTitle">Live analysis</h2><div id="dataset" role="status">Loading Find a Tender…</div></div><button id="reloadDataset" onclick="load(analysisView)">Load last 24 hours</button></div>
     <div class="panel">
       <div class="line">
-        <label
+        <label id="selectionField"
           >Selection<select id="method" onchange="controls()">
             <option value="latest">Latest</option>
             <option value="random">Random</option>
@@ -356,7 +379,7 @@
             <option value="manual">Manual</option>
           </select></label
         >
-        <label
+        <label id="countField"
           >Count<select id="limit" onchange="controls()">
             <option>10</option>
             <option>20</option>
@@ -385,7 +408,7 @@
         >
         <label>Instruction version<select id="skill"></select></label>
       </div>
-      <p>
+      <p id="pendingField">
         <label
           ><input id="pending" type="checkbox" checked onchange="controls()" />
           Pending only</label
@@ -452,6 +475,7 @@
     <div id="stats"></div>
     <nav id="tabs"></nav>
     <div id="items"></div>
+    </section>
   </main>
   <script>
     let rows = [],
@@ -487,25 +511,83 @@
     const opt = (id, name) =>
       '<option value="' + e(id) + '">' + e(name) + "</option>";
     let managementRows=[], managePage=1, eligibleSectors=[];
-    function closeAdminTools(){ $("management").hidden=true; $("costDashboard").hidden=true; $("revenueDashboard").hidden=true; }
+    const workspacePanels = {live:"analysisWorkspace",demo:"analysisWorkspace",history:"analysisWorkspace",management:"management",cost:"costDashboard",revenue:"revenueDashboard"};
+    let activeWorkspace = "live", analysisView = "live";
+    const datasets = new Map(), requests = {management:0,cost:0,revenue:0};
+    function selectWorkspace(key) {
+      activeWorkspace = key;
+      for (const id of new Set(Object.values(workspacePanels))) $(id).hidden = id !== workspacePanels[key];
+      for (const name of Object.keys(workspacePanels)) {
+        const button = $("nav-"+name);
+        button.setAttribute("aria-selected", String(name === key));
+        button.tabIndex = name === key ? 0 : -1;
+      }
+      $(workspacePanels[key]).setAttribute("aria-labelledby","nav-"+key);
+    }
+    function workspaceKeys(event) {
+      if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
+      const tabs = [...$("workspaceTabs").querySelectorAll("button:not(:disabled)")];
+      const i = tabs.indexOf(event.target);
+      if (i < 0) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length-1 : (i + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[next].focus(); tabs[next].click();
+    }
+    function updateAnalysisHeading() {
+      $("analysisTitle").textContent = {live:"Live analysis",demo:"Local examples",history:"History & runs"}[analysisView];
+      $("reloadDataset").textContent = {live:"Load last 24 hours",demo:"Load 3 examples",history:"Refresh history"}[analysisView];
+      const history = analysisView === "history";
+      for(const id of ["selectionField","countField","pendingField","go"]) $(id).hidden=history;
+      $("compare").hidden = !history;
+      if (analysisView === "history") $("compare").open = true;
+    }
+    function rememberDataset() {
+      datasets.set(analysisView, {rows,tab,source,current,pair,selected,method:val("method"),info:$("info").textContent,comparison:pair?$("items").innerHTML:""});
+    }
+    function openDataset(key) {
+      if (busy && key !== analysisView) return;
+      if (key !== analysisView) {
+        rememberDataset();
+        analysisView = key;
+        updateAnalysisHeading();
+        const saved = datasets.get(key);
+        if (saved) {
+          ({rows,tab,source,current,pair,selected}=saved);
+          $("method").value=saved.method;
+          info(saved.info);
+          if(pair) {
+            $("stats").innerHTML=""; $("tabs").innerHTML=""; $("items").innerHTML=saved.comparison;
+            checkFit(); lock(false);
+          } else draw();
+        } else {
+          selectWorkspace(key);
+          return load(key);
+        }
+      }
+      selectWorkspace(key);
+    }
+    function updateManagementLock() {
+      $("managementBusy").hidden = !busy;
+      $("manageResults").querySelectorAll("button,input,select,textarea").forEach(x=>x.disabled=busy);
+    }
     function openManagement(id){
-      if(busy)return;
-      $("management").hidden=false; $("costDashboard").hidden=true; $("revenueDashboard").hidden=true;
-      $("manageStatus").value="all"; $("manageQuery").value=id||"";
-      $("management").scrollIntoView({behavior:"smooth"});
-      return showManagement(1);
+      selectWorkspace("management");
+      if(id) { $("manageStatus").value="all"; $("manageQuery").value=id; }
+      return showManagement(id ? 1 : managePage);
     }
     async function showManagement(page=managePage) {
-      if(busy)return;
+      const request=++requests.management;
       managePage=page;
       $("manageResults").textContent="Loading opportunities…";
       try {
         const data=await api("opportunities",{page,state:val("manageStatus"),query:val("manageQuery")});
+        if(request!==requests.management)return;
         managementRows=data.rows;
         $("manageResults").innerHTML="<p>"+e(data.count)+" matching opportunities</p>"+ (data.rows.map((d,i)=>manageCard(d,i)).join("")||"<p>No opportunities match.</p>")+
           '<div class="line">'+(page>1?'<button onclick="showManagement('+ (page-1)+')">Previous</button>':'')+
           '<span>Page '+e(page)+'</span>'+(page*30<data.count?'<button onclick="showManagement('+(page+1)+')">Next</button>':'')+'</div>';
-      } catch(err){$("manageResults").textContent=String(err);}
+        updateManagementLock();
+      } catch(err){if(request===requests.management)$("manageResults").textContent=String(err);}
     }
     function manageCard(d,i){
       const c=d.card||{}, s=c.sale||{}, options=(values,selected)=>values.map(([v,l])=>'<option value="'+e(v)+'" '+(v===selected?'selected':'')+'>'+e(l)+'</option>').join("");
@@ -529,7 +611,7 @@
       const f=new FormData(form), number=k=>f.get(k)===""?null:Number(f.get(k));
       try{
         await api("edit_opportunity",{id:managementRows[i].id,data:{offer:f.get("offer"),rationale:f.get("rationale"),uncertainty:f.get("uncertainty"),sectors:f.getAll("sectors"),low:number("low"),high:number("high"),confidence:f.get("confidence"),period:f.get("period")||null}});
-        await showManagement();info("Opportunity updated.");
+        await showManagement();
       }catch(err){alert(String(err))}
     }
     async function manageLifecycle(i,action){
@@ -538,28 +620,29 @@
       const day=val("expiry-"+i);
       try{
         await api("opportunity_lifecycle",{id:managementRows[i].id,action,expiry:day?day+"T23:59:59Z":null});
-        await showManagement();info("Opportunity lifecycle updated.");
+        await showManagement();
       }catch(err){alert(String(err))}
     }
     async function openRevenue(){
-      closeAdminTools(); $("revenueDashboard").hidden=false;
-      $("revenueDashboard").scrollIntoView({behavior:"smooth"});
+      selectWorkspace("revenue");
+      const request=++requests.revenue;
       $("revenueResults").textContent="Loading revenue…";
       try{
         const d=await api("revenue_dashboard",{mode:val("revenueMode"),days:Number(val("revenueDays"))});
+        if(request!==requests.revenue)return;
         const money=v=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(v/100);
         const metrics=[["Active paying companies",d.active],["Current MRR",money(d.mrrPence)],["Annualised recurring value",money(d.arrPence)],["Gross paid invoices",money(d.paidPence)],["Paid invoices",d.paidInvoices],["Scheduled cancellations",d.scheduledCancel]];
         const list=(items,format=v=>v)=>Object.entries(items).map(([k,v])=>'<li>'+e(k.replaceAll("_"," "))+' — '+e(format(v))+'</li>').join("")||"<li>No records</li>";
         $("revenueResults").innerHTML='<div class="cost-grid">'+metrics.map(([k,v])=>'<div><small>'+e(k)+'</small><strong>'+e(v)+'</strong></div>').join("")+'</div><p>Last subscription sync: '+e(d.lastSync||"Never")+'</p><h3>Current active plan distribution</h3><ul>'+list(d.plans)+'</ul><h3>Subscription states</h3><ul>'+list(d.statuses)+'</ul><h3>Gross paid invoices by day (UTC)</h3><ul>'+list(d.daily,money)+'</ul>';
-      }catch(err){$("revenueResults").textContent=String(err)}
+      }catch(err){if(request===requests.revenue)$("revenueResults").textContent=String(err)}
     }
     async function openCosts(){
-      if(busy)return;
-      $("costDashboard").hidden=false;$("management").hidden=true;$("revenueDashboard").hidden=true;
-      $("costDashboard").scrollIntoView({behavior:"smooth"});
+      selectWorkspace("cost");
+      const request=++requests.cost;
       $("costResults").textContent="Loading cost history…";
       try {
         const d=await api("cost_dashboard",{days:Number(val("costDays"))}),t=d.totals;
+        if(request!==requests.cost)return;
         const fmt=n=>Number(n).toLocaleString("en-GB"), cash=n=>"$"+Number(n).toFixed(5);
         const summary=[["Known estimated cost",cash(t.usd)],["Notices",fmt(t.notices)],["Recorded model calls",fmt(t.calls)],["Unknown costs",fmt(t.unpriced)],["Input tokens",fmt(t.input)],["Cached input",fmt(t.cached)],["Output tokens",fmt(t.output)],["Opportunity cards generated",fmt(t.cards)],["Errors",fmt(t.errors)],["Mean known cost / notice",t.notices&&!t.unpriced?cash(t.usd/t.notices):"Incomplete"]];
         const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th>'+e(x)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+e(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
@@ -567,7 +650,7 @@
           '<h3>Cost by model</h3>'+table(["Model","Calls","Known cost","Unpriced","Input","Cached","Output"],d.models.map(m=>[m.model,fmt(m.calls),cash(m.usd),fmt(m.unpriced),fmt(m.input),fmt(m.cached),fmt(m.output)]))+
           '<h3>Daily usage (UTC)</h3>'+table(["Date","Calls","Known cost","Unpriced"],d.daily.map(m=>[m.date,fmt(m.calls),cash(m.usd),fmt(m.unpriced)]))+
           (t.unknown_date?'<p><small>'+e(t.unknown_date)+' older records have no date; only shown in all history.</small></p>':'');
-      }catch(err){$("costResults").textContent=String(err)}
+      }catch(err){if(request===requests.cost)$("costResults").textContent=String(err)}
     }
     async function refresh() {
       const c = await api("settings"),
@@ -606,7 +689,7 @@
     function controls() {
       const manual = val("method") === "manual";
       $("limit").disabled = busy || manual;
-      $("custom").hidden = manual || val("limit") !== "custom";
+      $("custom").hidden = analysisView === "history" || manual || val("limit") !== "custom";
       $("pending").disabled = busy || manual;
       const limit = Number(
         val("limit") === "custom" ? val("custom") : val("limit"),
@@ -623,7 +706,7 @@
         history: "History",
         batch: "Saved run",
         compare: "Comparison",
-        loading: "Loading Find a Tender…",
+        loading: "Loading notices…",
         failed: "Could not load notices. Please try again.",
       };
       $("dataset").textContent =
@@ -646,13 +729,19 @@
     function lock(b) {
       busy = b;
       document
-        .querySelectorAll("button,select,input")
+        .querySelectorAll("#analysisWorkspace button,#analysisWorkspace select,#analysisWorkspace input")
         .forEach((x) => (x.disabled = b));
       $("stop").disabled = false;
+      for(const key of ["live","demo","history"]) $("nav-"+key).disabled = b && key !== analysisView;
+      $("workspaceStatus").dataset.busy=String(b);
+      $("workspaceStatus").textContent=b ? "Analysis workspace busy · "+{live:"Live analysis",demo:"Local examples",history:"History & runs"}[analysisView] : "Ready";
+      updateManagementLock();
       controls();
     }
     async function load(op, batch) {
       if (busy) return;
+      rows=[]; current=[]; selected=new Set(); pair=null; tab=2; source="loading";
+      draw();
       lock(true);
       info(op === "live" ? "Querying Find a Tender…" : "Loading…");
       try {
@@ -672,13 +761,7 @@
           }[op],
         );
       } catch (err) {
-        if (op === "live") {
-          rows = [];
-          pair = null;
-          current = [];
-          source = "failed";
-          tab = 2;
-        }
+        source = "failed";
         info(err);
       } finally {
         lock(false);
@@ -1164,9 +1247,9 @@
     }
     async function save(i, b) {
       try {
-        let note = $("n" + i).value;
-        await api("note", { n: rows[i].n, note });
-        rows[i].note = note;
+        const row = rows[i], note = $("n" + i).value;
+        await api("note", { n: row.n, note });
+        row.note = note;
         b.textContent = "Saved";
       } catch (err) {
         alert(err);
@@ -1331,6 +1414,7 @@
           if (manual) $("method").value = "latest";
         }
         await refresh();
+        if (analysisView !== "history") datasets.delete("history");
         $("right").value = batch;
         if (repeat) $("left").value = original;
         info(
@@ -1357,8 +1441,11 @@
         draw();
       }
     }
+    selectWorkspace("live");
+    updateAnalysisHeading();
+    lock(true);
     refresh()
-      .then(() => load("live"))
-      .catch(info);
+      .then(() => { lock(false); return load("live"); })
+      .catch(err => { lock(false); source="failed"; controls(); info(err); });
   </script>
 </html>

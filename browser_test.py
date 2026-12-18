@@ -121,7 +121,22 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     )
     assert "Accepted · 10" in t.inner_text("#tabs")
     assert mock_opportunities.count_documents({}) == 10
-    t.get_by_role("button",name="Manage opportunities",exact=True).click()
+    def visible_workspace(name):
+        assert t.locator('[role="tabpanel"]:visible').count() == 1
+        assert t.locator("#"+name).is_visible()
+        assert t.locator('[role="tab"][aria-selected="true"]').count() == 1
+    t.click("#nav-revenue")
+    t.get_by_text("Active paying companies",exact=True).wait_for()
+    visible_workspace("revenueDashboard")
+    t.click("#nav-demo")
+    t.wait_for_function("document.getElementById('dataset').innerText.includes('3 notices')")
+    visible_workspace("analysisWorkspace")
+    assert t.locator("article").count() == 3
+    t.click("#nav-live")
+    visible_workspace("analysisWorkspace")
+    assert "Accepted · 10" in t.inner_text("#tabs")
+    t.click("#nav-management")
+    visible_workspace("management")
     t.locator("#manageResults .manage-card").first.wait_for()
     managed=t.locator("#manageResults .manage-card").first
     managed.locator("summary").click()
@@ -133,10 +148,12 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     if managed.get_by_role("button",name="Archive",exact=True).count():
         managed.get_by_role("button",name="Archive",exact=True).click()
         t.get_by_text("archived",exact=True).first.wait_for()
-    t.get_by_role("button",name="Cost dashboard",exact=True).click()
+    t.click("#nav-cost")
+    visible_workspace("costDashboard")
     t.get_by_text("Known estimated cost",exact=True).wait_for()
     assert "Cost by model" in t.inner_text("#costResults")
-    t.locator("#costDashboard").get_by_role("button",name="Close").click()
+    t.click("#nav-live")
+    visible_workspace("analysisWorkspace")
     first.locator("button.remove-opportunity").click()
     t.wait_for_function("document.getElementById('info').innerText.includes('deleted from MongoDB')")
     assert mock_opportunities.count_documents({}) == 9
@@ -154,7 +171,7 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     assert "Within capacity" in t.locator(".fit").first.inner_text()
     t.fill("#capacity", "500")
     assert "Above capacity" in t.locator(".fit").first.inner_text()
-    t.locator("header button").first.click()
+    t.click("#nav-demo")
     t.wait_for_function(
         "document.getElementById('dataset').innerText.includes('Local examples')"
     )
@@ -170,7 +187,10 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.locator("article").first.get_by_role("button", name="Save note").click()
     t.select_option("#model", "gpt-4.1")
     t.select_option("#mode", "full")
-    t.click("#compare summary")
+    t.click("#nav-history")
+    t.wait_for_function("document.getElementById('dataset').innerText === 'History'")
+    visible_workspace("analysisWorkspace")
+    assert t.locator("#compare").is_visible()
     t.select_option("#left", "2")
     t.get_by_text("Replay A").click()
     t.wait_for_function(
@@ -179,7 +199,7 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.get_by_text("Compare A and B").click()
     t.wait_for_selector(".cols")
     assert len(t.query_selector_all("article")) == 4
-    t.get_by_text("3 local examples").click()
+    t.click("#nav-demo")
     t.wait_for_selector("article input[type=checkbox]")
     t.locator("article input[type=checkbox]").last.check()
     t.click("#go")
