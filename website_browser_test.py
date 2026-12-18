@@ -116,8 +116,24 @@ try:
     with sync_playwright() as pw:
         # API integration runs independently of the browser executable.
         api = pw.request.new_context(base_url=base)
-        payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes"}
+        # Legal pages are public; old account-conditions URL remains valid.
+        for route, heading in [("/privacy-policy", "Privacy Policy"), ("/terms-and-conditions", "Terms &amp; Conditions"), ("/cookie-policy", "Cookie Policy")]:
+            legal = api.get(route)
+            assert legal.ok and heading in legal.text(), route
+            assert "18 December 2026" in legal.text()
+            assert 'href="/privacy-policy"' in legal.text()
+        assert "/terms-and-conditions" in api.get("/account-conditions").url
+        cookie_html = api.get("/cookie-policy").text()
+        assert "ot_session" in cookie_html and "ot_guest_saved" in cookie_html
+        form_html = api.get("/register?plan=starter").text()
+        assert 'name="termsVersion"' in form_html and 'href="/terms-and-conditions"' in form_html
+        payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-18"}
+        for invalid in [{"terms":"no"}, {"termsVersion":"old"}]:
+            rejected = api.post("/api/auth/register", form={**payload, **invalid})
+            assert "error=" in rejected.url and not db.users.find_one({"_id":payload["email"]})
         r = api.post("/api/auth/register", form=payload)
+        accepted = db.users.find_one({"_id":payload["email"]})
+        assert accepted["termsVersion"] == "2026-12-18" and accepted["termsAcceptedAt"]
         assert "/verify-email?status=sent" in r.url, r.url
         assert "PRIVATE" not in json.dumps(api.get("/api/opportunities").json())
         assert api.get("/api/opportunities/export").status == 403
@@ -144,7 +160,7 @@ try:
         assert "emailSent=1" in r.headers["location"]
         invite = parse_qs(urlparse(email_link("api-team@example.invalid","/join")).query)["token"][0]
         invitee = pw.request.new_context(base_url=base)
-        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes"})
+        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes","termsVersion":"2026-12-18"})
         assert "/verify-email" in r.url, r.url
         assert invitee.get("/api/opportunities/export").status == 403
         assert "/dashboard" in verify(invitee,"api-team@example.invalid","api-team-password").url

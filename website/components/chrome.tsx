@@ -150,6 +150,12 @@ export function Footer() {
               Open Government Licence <ArrowUpRight size={13} />
             </a>
           </div>
+          <div>
+            <h4>Legal</h4>
+            <Link href="/privacy-policy">Privacy Policy</Link>
+            <Link href="/terms-and-conditions">Terms &amp; Conditions</Link>
+            <Link href="/cookie-policy">Cookie Policy</Link>
+          </div>
         </div>
         <div className="footer-bottom">
           <span>Opportunity Tracker · Product preview</span>

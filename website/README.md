@@ -53,3 +53,26 @@ New and existing unverified accounts must verify email before they can sign in o
 Forgot password on the sign-in page sends a one-time Resend link (30 minutes), with a neutral response for unknown accounts. Reset tokens are stored only as hashes, resend is throttled to one minute per address, and reset invalidates existing sessions. Existing email verification status is retained.
 
 The feed and CSV enforce lifecycle and expiry server-side, including when the admin is closed. Legacy documents without expiry use a 30-day fallback. Admin management initializes lifecycle metadata, allows archive/restore, and edits accepted opportunity cards without changing the original AI history. Expired or consolidated bookmarks no longer resolve to active cards; old duplicate IDs are not remapped.
+
+### Legal pages (product preview)
+
+The footer and registration/team invitation forms link to the Privacy Policy,
+Terms & Conditions and Cookie Policy. New account acceptance stores
+`termsVersion` and `termsAcceptedAt`; existing acceptance records are not
+retroactively changed. `/account-conditions` redirects to the terms.
+
+Set `LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_ADDRESS`, and
+`LEGAL_CONTACT_EMAIL` in the root .env or deployed server environment. If
+incorporated, also configure `LEGAL_COMPANY_NUMBER` and
+`LEGAL_COMPANY_JURISDICTION`. Use the real legal operator and monitored mailbox.
+Incomplete identity is explicitly labelled preview on legal pages.
+
+These B2B preview documents are not final commercial legal advice. Before public
+launch, review with UK counsel: operator identity, notices to publicly sourced
+individuals (UK GDPR Article 14), lawful basis/legitimate interests assessment,
+data subject request and deletion procedure, actual retention and backups,
+processor agreements and international transfers, and paid subscription terms.
+Review production hosting and cookie inventory. The existing first-party
+session/guest shortlist cookies support requested functionality; no optional
+tracking is added here. If optional cookies are added later, implement suitable
+consent or an applicable exemption before enabling them.

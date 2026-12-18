@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, FileCheck2, LockKeyhole } from "lucide-react";
 import { SECTORS, type Sector } from "@/lib/opportunities";
 import { plans, isPlan } from "@/lib/membership";
+import { LEGAL_VERSION } from "@/lib/legal";
 
 export function SectorSelect({
   selected,
@@ -69,11 +70,14 @@ export function NewPassword() {
 }
 export function Terms() {
   return (
-    <label className="membership-check">
-      <input type="checkbox" name="terms" value="yes" required /> I understand
-      this is a test account, no payment is due and email verification is
-      required. <Link href="/account-conditions">Account conditions</Link>
-    </label>
+    <div className="legal-acceptance">
+      <input type="hidden" name="termsVersion" value={LEGAL_VERSION} />
+      <label className="membership-check">
+        <input type="checkbox" name="terms" value="yes" required />
+        <span>I agree to the <Link href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</Link> for this test account. No payment is due and email verification is required.</span>
+      </label>
+      <p className="tiny muted">Read our <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</Link> and <Link href="/cookie-policy" target="_blank" rel="noopener noreferrer">Cookie Policy</Link> to understand how we handle information.</p>
+    </div>
   );
 }
 export function AuthPreview({

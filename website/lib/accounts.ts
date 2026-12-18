@@ -7,6 +7,7 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import { connect } from "./mongodb";
+import { LEGAL_VERSION } from "./legal";
 import {
   canChangeSector,
   isPlan,
@@ -60,6 +61,7 @@ type User = {
   passwordHash: string;
   createdAt: Date;
   termsAcceptedAt: Date;
+  termsVersion?: string;
   interests: Sector[];
   emailVerifiedAt?: Date;
   verificationHash?: string;
@@ -163,8 +165,8 @@ async function makeUser(
   address: string,
   companyId: string,
 ): Promise<User> {
-  if (f.get("terms") !== "yes")
-    return fail("Please acknowledge the test account conditions.");
+  if (f.get("terms") !== "yes" || f.get("termsVersion") !== LEGAL_VERSION)
+    return fail("Please accept the current Terms & Conditions.");
   return {
     _id: address,
     userId: randomUUID(),
@@ -175,6 +177,7 @@ async function makeUser(
     passwordHash: await hashPassword(password(f)),
     createdAt: new Date(),
     termsAcceptedAt: new Date(),
+    termsVersion: LEGAL_VERSION,
     interests: [],
   };
 }

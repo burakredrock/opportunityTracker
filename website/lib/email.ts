@@ -92,7 +92,7 @@ export function sendTeamInvite(address: string, raw: string, company: string) {
       " has invited you to join its Opportunity Tracker workspace. Create your own account to get started.",
     button: "Accept invitation",
     link: appOrigin() + "/join?token=" + raw,
-    note: "This link expires in 7 days. If you were not expecting an invitation, ignore this email.",
+    note: "This link expires in 7 days. If you were not expecting an invitation, ignore this email. Your company supplied your work email for this invitation. Privacy Policy: " + appOrigin() + "/privacy-policy",
     key: "invite/" + digest(raw),
   });
 }
