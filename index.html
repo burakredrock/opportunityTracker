@@ -319,7 +319,7 @@
       <div class="line">
         <button onclick="load('demo')">3 local examples</button
         ><button onclick="load('live')">Load last 24 hours</button
-        ><button onclick="load('history')">History</button><button onclick="openManagement()">Manage opportunities</button><button onclick="openCosts()">Cost dashboard</button>
+        ><button onclick="load('history')">History</button><button onclick="openManagement()">Manage opportunities</button><button onclick="openCosts()">Cost dashboard</button><button onclick="openRevenue()">Revenue dashboard</button>
       </div>
     </header>
     <section class="admin-tools" id="management" hidden>
@@ -337,6 +337,13 @@
       <label>Reporting period <select id="costDays" onchange="openCosts()"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All history</option></select></label>
       <p><small>Estimated OpenAI charges in USD from stored API token usage and historical rates. Unknown costs are not counted as zero. Hosting, MongoDB and Resend charges are not included.</small></p>
       <div id="costResults" aria-live="polite"></div>
+    </section>
+    <section class="admin-tools" id="revenueDashboard" hidden>
+      <div class="line" style="justify-content:space-between"><h2>Revenue dashboard</h2><button onclick="closeAdminTools()">Close</button></div>
+      <div class="line"><label>Environment <select id="revenueMode" onchange="openRevenue()"><option value="test">Stripe test — simulated</option><option value="live">Stripe live</option></select></label>
+      <label>Invoice period <select id="revenueDays" onchange="openRevenue()"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All history</option></select></label></div>
+      <p><small>Based on synced Stripe subscription and paid invoice records. MRR normalises annual prices over 12 months; gross invoice payments are not net revenue or cash settlements (refunds, tax and provider fees are not deducted). Test and live records are separate.</small></p>
+      <div id="revenueResults" aria-live="polite"></div>
     </section>
     <div id="dataset" role="status">Loading Find a Tender…</div>
     <div class="panel">
@@ -480,10 +487,10 @@
     const opt = (id, name) =>
       '<option value="' + e(id) + '">' + e(name) + "</option>";
     let managementRows=[], managePage=1, eligibleSectors=[];
-    function closeAdminTools(){ $("management").hidden=true; $("costDashboard").hidden=true; }
+    function closeAdminTools(){ $("management").hidden=true; $("costDashboard").hidden=true; $("revenueDashboard").hidden=true; }
     function openManagement(id){
       if(busy)return;
-      $("management").hidden=false; $("costDashboard").hidden=true;
+      $("management").hidden=false; $("costDashboard").hidden=true; $("revenueDashboard").hidden=true;
       $("manageStatus").value="all"; $("manageQuery").value=id||"";
       $("management").scrollIntoView({behavior:"smooth"});
       return showManagement(1);
@@ -534,9 +541,21 @@
         await showManagement();info("Opportunity lifecycle updated.");
       }catch(err){alert(String(err))}
     }
+    async function openRevenue(){
+      closeAdminTools(); $("revenueDashboard").hidden=false;
+      $("revenueDashboard").scrollIntoView({behavior:"smooth"});
+      $("revenueResults").textContent="Loading revenue…";
+      try{
+        const d=await api("revenue_dashboard",{mode:val("revenueMode"),days:Number(val("revenueDays"))});
+        const money=v=>new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(v/100);
+        const metrics=[["Active paying companies",d.active],["Current MRR",money(d.mrrPence)],["Annualised recurring value",money(d.arrPence)],["Gross paid invoices",money(d.paidPence)],["Paid invoices",d.paidInvoices],["Scheduled cancellations",d.scheduledCancel]];
+        const list=(items,format=v=>v)=>Object.entries(items).map(([k,v])=>'<li>'+e(k.replaceAll("_"," "))+' — '+e(format(v))+'</li>').join("")||"<li>No records</li>";
+        $("revenueResults").innerHTML='<div class="cost-grid">'+metrics.map(([k,v])=>'<div><small>'+e(k)+'</small><strong>'+e(v)+'</strong></div>').join("")+'</div><p>Last subscription sync: '+e(d.lastSync||"Never")+'</p><h3>Current active plan distribution</h3><ul>'+list(d.plans)+'</ul><h3>Subscription states</h3><ul>'+list(d.statuses)+'</ul><h3>Gross paid invoices by day (UTC)</h3><ul>'+list(d.daily,money)+'</ul>';
+      }catch(err){$("revenueResults").textContent=String(err)}
+    }
     async function openCosts(){
       if(busy)return;
-      $("costDashboard").hidden=false;$("management").hidden=true;
+      $("costDashboard").hidden=false;$("management").hidden=true;$("revenueDashboard").hidden=true;
       $("costDashboard").scrollIntoView({behavior:"smooth"});
       $("costResults").textContent="Loading cost history…";
       try {

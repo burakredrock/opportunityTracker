@@ -7,7 +7,7 @@ test("legal identity never invents missing operator or email details", () => {
   assert.equal(empty.complete, false);
   assert.equal(empty.name, "");
   assert.equal(empty.email, "");
-  assert.match(LEGAL_VERSION, /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(LEGAL_VERSION, /^\d{4}-\d{2}-\d{2}(?:-[a-z0-9-]+)?$/);
 });
 
 test("configured operator identity requires valid contact and company jurisdiction if registered", () => {

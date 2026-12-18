@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, FileCheck2, LockKeyhole } from "lucide-react";
 import { SECTORS, type Sector } from "@/lib/opportunities";
 import { plans, isPlan } from "@/lib/membership";
+import { prices, money, isInterval } from "@/lib/billing-model";
 import { LEGAL_VERSION } from "@/lib/legal";
 
 export function SectorSelect({
@@ -74,7 +75,7 @@ export function Terms() {
       <input type="hidden" name="termsVersion" value={LEGAL_VERSION} />
       <label className="membership-check">
         <input type="checkbox" name="terms" value="yes" required />
-        <span>I agree to the <Link href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</Link> for this test account. No payment is due and email verification is required.</span>
+        <span>I agree to the <Link href="/terms-and-conditions" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</Link> and understand email verification is required before any payment.</span>
       </label>
       <p className="tiny muted">Read our <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer">Privacy Policy</Link> and <Link href="/cookie-policy" target="_blank" rel="noopener noreferrer">Cookie Policy</Link> to understand how we handle information.</p>
     </div>
@@ -83,15 +84,18 @@ export function Terms() {
 export function AuthPreview({
   mode,
   plan,
+  interval,
   error,
   notice,
 }: {
   mode: "login" | "register";
   plan?: string;
+  interval?: string;
   error?: string;
   notice?: string;
 }) {
   const register = mode === "register";
+  const period = isInterval(interval) ? interval : "month";
   return (
     <div className="container auth-page">
       <div className="auth-layout">
@@ -138,8 +142,7 @@ export function AuthPreview({
           {register && !isPlan(plan) ? (
             <div className="membership-stack">
               <p>
-                Choose your membership to get started. No payment is required
-                during testing.
+                Choose your membership to get started. Verify your email before checkout.
               </p>
               {Object.entries(plans).map(([id, p]) => (
                 <Link
@@ -147,7 +150,7 @@ export function AuthPreview({
                   className="button secondary full"
                   href={"/register?plan=" + id}
                 >
-                  {p.name} · £{p.price}/month <ArrowRight size={17} />
+                  {p.name} · £{p.price}/month or £{p.yearly}/year <ArrowRight size={17} />
                 </Link>
               ))}
             </div>
@@ -159,10 +162,11 @@ export function AuthPreview({
               {register && isPlan(plan) && (
                 <>
                   <input type="hidden" name="plan" value={plan} />
+                  <label>Billing interval<select name="interval" defaultValue={period}><option value="month">{money(prices[plan].month)} / month</option><option value="year">{money(prices[plan].year)} / year</option></select></label>
                   <div className="selected-plan">
                     Selected plan{" "}
                     <strong>
-                      {plans[plan].name} · £{plans[plan].price}/month
+                      {plans[plan].name}
                     </strong>{" "}
                     <Link href="/register">Change</Link>
                   </div>

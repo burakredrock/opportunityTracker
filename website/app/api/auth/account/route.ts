@@ -16,7 +16,7 @@ export async function POST(r: Request) {
   const tab =
     action === "profile"
       ? "profile"
-      : action === "plan"
+      : ["plan","sector"].includes(action)
         ? "subscription"
         : ["invite", "remove"].includes(action)
           ? "team"

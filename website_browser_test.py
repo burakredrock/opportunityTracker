@@ -1,5 +1,6 @@
 """Integration test: real Next server, wire-protocol mock Mongo, no live credentials."""
 import json
+import hashlib, hmac
 import mongomock
 from pymongo.errors import DuplicateKeyError
 import os
@@ -99,6 +100,14 @@ def verify(api,address,password):
 
 env = {**os.environ, "RESEND_API_KEY":"re_test_mock","RESEND_FROM_EMAIL":"Opportunity Tracker <onboarding@resend.dev>", "APP_URL":base,"MOCK_RESEND_LOG":mail_log,"NODE_OPTIONS":"--require="+os.path.abspath("website/tests/mock-resend.cjs"), "MONGODB_URI": server.uri + "/?directConnection=true",
        "MONGODB_DATABASE": "opportunity_tracker"}
+billing_test = os.getenv("BILLING_TEST") == "1"
+stripe_file = os.path.join(mail_dir.name,"stripe.json")
+if billing_test:
+    with open(stripe_file,"w") as f: json.dump({"products":{},"prices":{},"sessions":{},"calls":[],"invoices":[],"subscription":None},f)
+    env.update({"STRIPE_API_KEY":"sk_test_mock","STRIPE_BILLING_MODE":"test","STRIPE_WEBHOOK_SECRET":"whsec_mock","MOCK_STRIPE_STATE":stripe_file,
+        "NODE_OPTIONS":env["NODE_OPTIONS"]+" --require="+os.path.abspath("website/tests/mock-stripe.cjs")})
+else:
+    for k in ("STRIPE_API_KEY","STRIPE_BILLING_MODE","STRIPE_WEBHOOK_SECRET"): env.pop(k,None)
 p = subprocess.Popen(["npm", "run", "start", "--", "--hostname", "127.0.0.1", "--port", "3001"],
                      cwd="website", env=env, start_new_session=True)
 try:
@@ -127,13 +136,82 @@ try:
         assert "ot_session" in cookie_html and "ot_guest_saved" in cookie_html
         form_html = api.get("/register?plan=starter").text()
         assert 'name="termsVersion"' in form_html and 'href="/terms-and-conditions"' in form_html
-        payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-18"}
+        payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-18-billing-v1"}
+        if billing_test:
+            assert "/verify-email" in api.post("/api/auth/register",form={**payload,"interval":"year"}).url
+            assert "tab=subscription" in verify(api,payload["email"],payload["password"]).url
+            def visible(): return [bool(n.get("member")) for n in api.get("/api/opportunities").json()["opportunities"]]
+            def stripe_read():
+                with open(stripe_file) as f: return json.load(f)
+            def stripe_write(s):
+                with open(stripe_file,"w") as f: json.dump(s,f)
+            def event(kind, id="evt_mock"):
+                body=json.dumps({"id":id,"livemode":False,"type":kind,"data":{"object":{"customer":"cus_mock"}}},separators=(",",":"))
+                t=int(time.time()); sig=hmac.new(b"whsec_mock",f"{t}.{body}".encode(),hashlib.sha256).hexdigest()
+                return api.post("/api/billing/webhook",data=body,headers={"Content-Type":"application/json","Stripe-Signature":f"t={t},v1={sig}"})
+            assert visible()==[False,False]
+            assert api.get("/api/opportunities/export").status==403
+            assert "error=" in api.post("/api/auth/account",form={"action":"plan","plan":"professional"}).url
+            assert api.post("/api/billing/webhook",data="{}").status==400
+            assert pw.request.new_context(base_url=base).post("/api/billing/checkout",form={"plan":"starter","interval":"year"}).status==403
+            checkout=api.post("/api/billing/checkout",form={"plan":"starter","interval":"year"},max_redirects=0)
+            assert checkout.status==303 and checkout.headers["location"].startswith("https://checkout.stripe.com/"),checkout.headers
+            again=api.post("/api/billing/checkout",form={"plan":"starter","interval":"year"},max_redirects=0)
+            assert again.headers["location"]==checkout.headers["location"]
+            s=stripe_read()
+            assert len(s["sessions"])==1
+            session=next(iter(s["sessions"].values()))
+            assert s["prices"][session["price"]]["unit_amount"]==37999
+            assert visible()==[False,False]
+            session["status"]="complete";session["subscription"]="sub_mock"
+            invoice={"id":"in_mock","customer":"cus_mock","livemode":False,"currency":"gbp","status":"paid","amount_paid":37999,"amount_due":37999,"number":"TEST-1","created":int(time.time()),"status_transitions":{"paid_at":int(time.time())},"hosted_invoice_url":"https://invoice.stripe.com/i/mock","invoice_pdf":"https://pay.stripe.com/invoice/mock/pdf"}
+            s["subscription"]={"id":"sub_mock","customer":"cus_mock","livemode":False,"status":"active","latest_invoice":invoice,"cancel_at_period_end":False,"items":{"data":[{"quantity":1,"price":s["prices"][session["price"]],"current_period_end":int(time.time())+86400}]}}
+            s["invoices"]=[invoice];stripe_write(s)
+            assert event("checkout.session.completed").ok
+            assert visible()==[True,False]
+            assert db.billing_invoices.count_documents({})==1
+            assert event("checkout.session.completed").ok
+            assert db.billing_invoices.count_documents({})==1
+            assert "TEST-1" in api.get("/dashboard?tab=subscription").text()
+            portal=api.post("/api/billing/portal",max_redirects=0)
+            assert portal.headers["location"].startswith("https://billing.stripe.com/"),portal.headers
+            s=stripe_read();assert len(s["prices"])==4
+            assert sorted(p["unit_amount"] for p in s["prices"].values())==[3999,6999,37999,74999]
+            s["subscription"]["items"]["data"][0]["price"]=s["prices"]["price_ot_professional_month_6999"]
+            stripe_write(s);assert event("customer.subscription.updated","evt_upgrade").ok
+            assert visible()==[True,True] and api.get("/api/opportunities/export").ok
+            # Team seat entitlement follows the paid plan, not the signup choice.
+            assert "emailSent=1" in api.post("/api/auth/account",form={"action":"invite","email":"billing-team@example.invalid"}).url
+            team=pw.request.new_context(base_url=base)
+            team_token=parse_qs(urlparse(email_link("billing-team@example.invalid","/join")).query)["token"][0]
+            assert "/verify-email" in team.post("/api/auth/join",form={"token":team_token,"firstName":"Bill","lastName":"Team","password":"team-password-123","terms":"yes","termsVersion":"2026-12-18-billing-v1"}).url
+            assert "/dashboard" in verify(team,"billing-team@example.invalid","team-password-123").url
+            assert team.get("/api/opportunities/export").ok
+            assert team.post("/api/billing/portal").status==403
+            s=stripe_read();s["subscription"]["items"]["data"][0]["price"]=s["prices"]["price_ot_starter_month_3999"];stripe_write(s)
+            assert event("customer.subscription.updated","evt_downgrade").ok
+            assert visible()==[True,False]
+            assert [bool(n.get("member")) for n in team.get("/api/opportunities").json()["opportunities"]]==[False,False]
+            assert team.get("/api/opportunities/export").status==403
+            s=stripe_read();s["subscription"]["items"]["data"][0]["price"]=s["prices"]["price_ot_professional_month_6999"];stripe_write(s)
+            assert event("customer.subscription.updated","evt_reupgrade").ok
+            s=stripe_read();s["subscription"]["status"]="past_due";stripe_write(s)
+            assert event("invoice.payment_failed","evt_failed").ok
+            assert visible()==[False,False] and api.get("/api/opportunities/export").status==403
+            s=stripe_read();s["subscription"]["status"]="active";s["subscription"]["cancel_at_period_end"]=True;stripe_write(s)
+            assert event("customer.subscription.updated","evt_cancel_later").ok
+            assert visible()==[True,True]
+            s=stripe_read();s["subscription"]["status"]="canceled";stripe_write(s)
+            assert event("customer.subscription.deleted","evt_cancel").ok
+            assert visible()==[False,False]
+            print("Stripe mocked integration: signup/paywall, exact annual amount, idempotent checkout, signed replay, invoice history, portal, upgrade, payment failure, cancel OK",flush=True)
+            raise SystemExit(0)
         for invalid in [{"terms":"no"}, {"termsVersion":"old"}]:
             rejected = api.post("/api/auth/register", form={**payload, **invalid})
             assert "error=" in rejected.url and not db.users.find_one({"_id":payload["email"]})
         r = api.post("/api/auth/register", form=payload)
         accepted = db.users.find_one({"_id":payload["email"]})
-        assert accepted["termsVersion"] == "2026-12-18" and accepted["termsAcceptedAt"]
+        assert accepted["termsVersion"] == "2026-12-18-billing-v1" and accepted["termsAcceptedAt"]
         assert "/verify-email?status=sent" in r.url, r.url
         assert "PRIVATE" not in json.dumps(api.get("/api/opportunities").json())
         assert api.get("/api/opportunities/export").status == 403
@@ -160,7 +238,7 @@ try:
         assert "emailSent=1" in r.headers["location"]
         invite = parse_qs(urlparse(email_link("api-team@example.invalid","/join")).query)["token"][0]
         invitee = pw.request.new_context(base_url=base)
-        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes","termsVersion":"2026-12-18"})
+        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes","termsVersion":"2026-12-18-billing-v1"})
         assert "/verify-email" in r.url, r.url
         assert invitee.get("/api/opportunities/export").status == 403
         assert "/dashboard" in verify(invitee,"api-team@example.invalid","api-team-password").url

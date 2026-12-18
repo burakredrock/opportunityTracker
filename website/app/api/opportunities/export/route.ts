@@ -8,7 +8,7 @@ function cell(value: unknown) {
 }
 export async function GET() {
   const a = await getAccount();
-  if (a?.plan !== "professional")
+  if (!a?.entitled || a.plan !== "professional")
     return new Response("Professional membership required", { status: 403 });
   const result = await readPublicFeed(a);
   if (!result.feed) return new Response(result.error, { status: 503 });

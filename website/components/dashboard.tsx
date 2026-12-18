@@ -10,6 +10,7 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import { NoticeExplorer, FeedStatus } from "./notice-ui";
+import { BillingPanel } from "./billing-panel";
 import { DashboardOverview } from "./dashboard-overview";
 import { SectorSelect, NewPassword } from "./auth-preview";
 import { plans, sectorCooldown } from "@/lib/membership";
@@ -40,7 +41,7 @@ export function Dashboard({
     { id: "opportunities", label: "Opportunities", icon: ListFilter },
     { id: "saved", label: "Saved opportunities", icon: Bookmark },
     { id: "profile", label: "Company profile", icon: Building2 },
-    ...(admin && pro
+    ...(admin && (pro || c.members.length > 1)
       ? [{ id: "team", label: "Team management", icon: Users }]
       : []),
     { id: "subscription", label: "Membership", icon: CreditCard },
@@ -68,7 +69,7 @@ export function Dashboard({
           <h1>Your workspace</h1>
         </div>
         <span className="subtle-badge">
-          <LockKeyhole size={14} /> {plans[plan].name} · Test active
+          <LockKeyhole size={14} /> {plans[plan].name} · {account.billingMode === "preview" ? "Test active" : account.entitled ? "Active" : "Inactive"}
         </span>
       </div>
       <div className="dashboard-shell">
@@ -96,7 +97,7 @@ export function Dashboard({
           </nav>
           <div className="dashboard-sidebar-foot">
             Your membership and saved opportunities are linked to your account.
-            Billing is not enabled.
+            {account.billingMode === "preview" ? "Billing is not enabled." : "Manage your subscription in Membership."}
           </div>
         </aside>
         <div className="dashboard-content">
@@ -134,7 +135,7 @@ export function Dashboard({
           )}
           {initial.welcome && (
             <div className="notice-banner neutral">
-              Welcome! Your test membership is active.
+              {account.billingMode === "preview" ? "Welcome! Your test membership is active." : "Welcome! Complete checkout to activate your membership."}
             </div>
           )}
           {initial.saveError && (
@@ -142,12 +143,13 @@ export function Dashboard({
               Could not update saved opportunities.
             </div>
           )}
-          {current.id === "overview" && <DashboardOverview />}
+          {!account.entitled && current.id!=="subscription" && <div className="notice-banner neutral">Opportunity details are locked. <Link href="/dashboard?tab=subscription">View membership</Link></div>}
+          {current.id === "overview" && <DashboardOverview member={account.entitled} preview={account.billingMode==="preview"} />}
           {["opportunities", "saved"].includes(current.id) && (
             <>
               <div className="notice-banner neutral">
                 {pro ? "All sectors" : `Your sector: ${c.sector}`}
-                {pro && (
+                {pro && account.entitled && (
                   <a
                     className="button secondary"
                     href="/api/opportunities/export"
@@ -163,7 +165,7 @@ export function Dashboard({
                 tab={current.id}
                 onlySaved={current.id === "saved"}
                 entitledOnly={current.id === "opportunities"}
-                advanced={pro}
+                advanced={pro && account.entitled}
               />
             </>
           )}
@@ -315,7 +317,8 @@ export function Dashboard({
               )}
             </section>
           )}
-          {current.id === "subscription" && (
+          {current.id === "subscription" && account.billingMode !== "preview" && <BillingPanel account={account} initial={initial}/>}
+          {current.id === "subscription" && account.billingMode === "preview" && (
             <section className="surface preview-form">
               <h3>{plans[plan].name} membership</h3>
               <p>

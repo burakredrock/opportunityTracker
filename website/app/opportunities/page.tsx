@@ -9,7 +9,8 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const account = await getAccount();
+  const signedIn = await getAccount();
+  const account = signedIn?.entitled ? signedIn : null;
   const initial = Object.fromEntries(
     Object.entries(params).filter(
       (entry): entry is [string, string] => typeof entry[1] === "string",

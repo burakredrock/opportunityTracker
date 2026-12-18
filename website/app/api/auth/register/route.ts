@@ -20,6 +20,7 @@ export async function POST(r: Request) {
     return redirectTo(
       "/register?plan=" +
         (f.get("plan") === "professional" ? "professional" : "starter") +
+        "&interval=" + (f.get("interval") === "year" ? "year" : "month") +
         "&error=" +
         encodeURIComponent(errorText(e)),
     );

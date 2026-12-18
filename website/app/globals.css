@@ -2328,3 +2328,9 @@ textarea {
   .legal-identity dl { grid-template-columns: 1fr; gap: 4px; }
   .legal-identity dd + dt { margin-top: 8px; }
 }
+.billing-choices { border:1px solid var(--line); border-radius:10px; padding:14px; display:grid; gap:10px; }
+.billing-choices legend { padding-inline:6px; font-weight:600; }
+.billing-choices label { display:flex; align-items:center; gap:10px; padding:10px; border:1px solid var(--line); border-radius:8px; }
+.billing-choices input { width:auto; height:auto; }
+.billing-choices span { display:grid; gap:4px; }
+.billing-choices small { color:var(--muted); font-weight:400; }

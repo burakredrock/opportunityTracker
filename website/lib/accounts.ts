@@ -15,6 +15,8 @@ import {
   plans,
   type Plan,
 } from "./membership";
+import { billingMode, isInterval, type Interval, type BillingState } from "./billing-model";
+import { companyEntitlement } from "./billing";
 import type { Sector } from "./opportunities";
 
 const derive = promisify(scrypt);
@@ -44,6 +46,7 @@ type Company = {
   serviceAreas: string;
   orderSize: string;
   plan: Plan;
+  billingInterval?: Interval;
   sector: Sector | null;
   sectorChangedAt: Date | null;
   status: "test_active";
@@ -95,6 +98,9 @@ export type Account = {
   >;
   company: Company;
   role: Member["role"];
+  entitled: boolean;
+  billing: BillingState | null;
+  billingMode: ReturnType<typeof billingMode>;
   plan: Plan;
   sector: Sector | null;
 };
@@ -232,6 +238,7 @@ export async function register(f: FormData) {
     _id: id,
     ...business,
     plan,
+    billingInterval: isInterval(f.get("interval")) ? f.get("interval") as Interval : "month",
     sector: plan === "starter" && isSector(sector) ? sector : null,
     sectorChangedAt: plan === "starter" ? now : null,
     status: "test_active",
@@ -329,19 +336,18 @@ export async function loadAccount(raw: string): Promise<Account | null> {
     passwordVersion: _pv,
     ...user
   } = record;
+  const billing = await companyEntitlement(company._id);
+  const plan = billing.data?.plan || company.plan;
   return {
-    user,
-    company,
-    role: slot.role,
-    plan: company.plan,
-    sector: company.sector,
+    user, company, role: slot.role, plan, sector: company.sector,
+    entitled: billing.active && (plan === "professional" || (slot.role === "admin" && !!company.sector)),
+    billing: billing.data, billingMode: billing.mode,
   };
 }
 export async function getInvitation(raw: string) {
   if (!validToken(raw)) return null;
   const { companies } = await collections();
   const company = await companies.findOne({
-    plan: "professional",
     status: "test_active",
     "members.inviteHash": digest(raw),
   });
@@ -352,7 +358,10 @@ export async function getInvitation(raw: string) {
       m.expiresAt &&
       m.expiresAt > new Date(),
   );
-  return company && member ? { company, member } : null;
+  if (!company || !member) return null;
+  const billing = await companyEntitlement(company._id);
+  if ((billing.data?.plan || company.plan) !== "professional") return null;
+  return { company, member };
 }
 async function changeCompany(company: Company, changes: Partial<Company>) {
   const { companies } = await collections();
@@ -433,7 +442,13 @@ export async function updateAccount(a: Account, f: FormData) {
   if (a.role !== "admin")
     return fail("Only the company admin can make this change.");
   if (action === "profile") await changeCompany(company, profile(f));
-  else if (action === "plan") {
+  else if (action === "sector") {
+    const next = field(f, "sector");
+    if (!isSector(next)) return fail("Select a supplier sector.");
+    if (!canChangeSector(company.sector, next, company.sectorChangedAt)) return fail("The sector can be changed once every 30 days.");
+    await changeCompany(company, {sector:next,sectorChangedAt:company.sector===next?company.sectorChangedAt:new Date()});
+  } else if (action === "plan") {
+    if (billingMode() !== "preview") return fail("Manage your paid membership through Stripe.");
     const next = field(f, "plan");
     if (!isPlan(next)) return fail("Invalid plan.");
     if (next === "starter") {
@@ -453,7 +468,7 @@ export async function updateAccount(a: Account, f: FormData) {
       });
     } else await changeCompany(company, { plan: next });
   } else if (action === "invite") {
-    if (a.plan !== "professional")
+    if (a.plan !== "professional" || !a.entitled)
       return fail("Team management requires Professional.");
     const target = email(field(f, "email", 254));
     const prior = company.members.find((m) => m.email === target);

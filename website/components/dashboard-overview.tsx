@@ -10,7 +10,7 @@ import {
 import { useFeed } from "./feed-provider";
 import { EmptyFeed, FeedError, LoadingCards, NoticeCard } from "./notice-ui";
 import { totals } from "@/lib/opportunities";
-export function DashboardOverview({ member = true }: { member?: boolean }) {
+export function DashboardOverview({ member = true, preview = true }: { member?: boolean; preview?: boolean }) {
   const { feed, loading, saved } = useFeed();
   const notices = (feed?.opportunities || []).filter((n) => n.member),
     stats = totals(notices, feed ? Date.parse(feed.fetchedAt) : 0);
@@ -39,8 +39,8 @@ export function DashboardOverview({ member = true }: { member?: boolean }) {
             <LockKeyhole size={18} />
             <span>
               {member
-                ? "Your membership is active for testing. No payment is collected."
-                : "Guest preview."}
+                ? preview ? "Your membership is active for testing. No payment is collected." : "Your membership is active."
+                : "Membership access is not active."}
             </span>
           </div>
           <div className="dashboard-subheading">

@@ -6,13 +6,14 @@ export const metadata: Metadata = { title: "Register" };
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string; error?: string }>;
+  searchParams: Promise<{ plan?: string; interval?: string; error?: string }>;
 }) {
   if (await getAccount()) redirect("/dashboard");
-  const { plan, error } = await searchParams;
+  const { plan, interval, error } = await searchParams;
   return (
     <AuthPreview
       mode="register"
+      interval={typeof interval === "string" ? interval : undefined}
       plan={typeof plan === "string" ? plan : undefined}
       error={typeof error === "string" ? error : undefined}
     />

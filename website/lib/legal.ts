@@ -1,6 +1,6 @@
 // Change the version when new account terms take effect. Existing accounts
 // retain their original acceptance record.
-export const LEGAL_VERSION = "2026-12-18";
+export const LEGAL_VERSION = "2026-12-18-billing-v1";
 export const LEGAL_DATE = "18 December 2026";
 
 export function legalIdentity(env: Record<string, string | undefined> = process.env) {

@@ -76,3 +76,61 @@ Review production hosting and cookie inventory. The existing first-party
 session/guest shortlist cookies support requested functionality; no optional
 tracking is added here. If optional cookies are added later, implement suitable
 consent or an applicable exemption before enabling them.
+
+### Stripe billing
+
+Set `STRIPE_API_KEY=sk_test_...` in root .env and restart Next. Test mode is
+automatic for a test key. If no key/mode is configured, the existing free
+preview remains. If configured incorrectly, paid access is locked. Never
+commit a key. On first checkout the service creates or finds the GBP prices
+using deterministic lookup keys (Starter £39.99/month, £379.99/year;
+Professional £69.99/month, £749.99/year). The Stripe key must allow customer,
+product, price, subscription, Checkout, invoice and Billing Portal operations.
+No manual product setup is needed. Stripe hosts Checkout and the billing portal.
+
+After validating an email, the company admin chooses a plan/interval in
+Membership, confirms checkout, and returns to the app. The app reads actual
+Stripe subscriptions, never unlocks access solely based on a redirect or an
+unverified webhook, and stores billing state per company and environment.
+Starter team members outside the single administrator seat lose access on
+downgrade; their account data is retained. Sector selection is required.
+Active subscriptions with a paid latest invoice and a future period end grant
+access. Past-due/unpaid/expired access is locked. No free trial is configured.
+
+Local automatic billing events require the Stripe CLI:
+```sh
+stripe login
+stripe listen --forward-to localhost:3000/api/billing/webhook
+```
+Set the printed `whsec_...` as `STRIPE_WEBHOOK_SECRET` and restart the website.
+For hosted deployment use the HTTPS webhook URL /api/billing/webhook and its
+endpoint signing secret. Subscribe to checkout.session.completed/expired,
+checkout.session.async_payment_succeeded/failed, customer.subscription.created/
+updated/deleted, invoice.paid/payment_failed/payment_action_required/voided/
+marked_uncollectible and charge.refunded. Stripe retries failed deliveries;
+handlers verify raw-body signatures and reconcile current provider state rather
+than trusting event ordering. Refresh billing (or the authenticated Stripe
+return route) also reconciles. Without a configured webhook, automatic renewal
+or cancellation changes are not received until manually refreshed.
+
+The admin Revenue dashboard reports synced gross invoice payments and
+normalised recurring contract values by environment. It is not a Stripe payout
+or net accounting ledger; refunds, fees and tax are not deducted. The portal
+provides the full invoice history; the local reconciliation retrieves the latest
+300 invoices per customer and retains previously synced records.
+
+Test mode defaults to inclusive sticker prices and automatic tax disabled.
+Live billing remains disabled until a live key, STRIPE_BILLING_MODE=live,
+STRIPE_LIVE_APPROVED=yes, STRIPE_WEBHOOK_SECRET, STRIPE_TAX_BEHAVIOR=inclusive
+or exclusive and STRIPE_AUTOMATIC_TAX=true or false are explicitly configured.
+Review UK VAT treatment, Stripe Tax registration/configuration, legal operator,
+terms and production security before enabling live. Test and live subscriptions
+and revenue are separate. Stripe prices have immutable tax behaviour; changing
+it after catalogue creation requires a new price/catalogue migration.
+
+For a successful test payment use Stripe's documented test card
+`4242 4242 4242 4242` (any future expiry and any test CVC) only in test mode.
+Automated test suite: `npm run test`, `npm run build`, then from the repo root
+`BILLING_TEST=1 API_ONLY=1 python website_browser_test.py` (mock Stripe,
+Resend and MongoDB) and `python revenue_test.py`. Do not use real card details
+in test mode.

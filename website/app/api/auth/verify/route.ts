@@ -1,5 +1,6 @@
 import { confirmEmail, prepareSignupInvitations, validToken, database } from "@/lib/accounts";
 import { sameOrigin, redirectTo, signIn, errorText, teamLocation } from "@/lib/auth-http";
+import { billingMode } from "@/lib/billing-model";
 import { sendTeamInvite } from "@/lib/email";
 const attempts: number[] = [];
 export async function POST(r:Request) {
@@ -25,6 +26,7 @@ export async function POST(r:Request) {
         path=teamLocation(failed)+(failed.length?"&emailFailed=1":"&emailSent=1");
       }
     } catch { path="/dashboard?tab=team&emailFailed=1"; }
+    if(billingMode() !== "preview") path="/dashboard?tab=subscription&welcome=1";
     return await signIn(r,user,path);
   } catch(e) {
     return redirectTo("/verify-email?"+(validToken(raw)?"token="+raw+"&":"")+"error="+encodeURIComponent(errorText(e)));

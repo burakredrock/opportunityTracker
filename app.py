@@ -580,6 +580,9 @@ def cost_dashboard(days=30):
 
 def action(d):
     op = d["op"]
+    if op == "revenue_dashboard":
+        from revenue_dashboard import report
+        return report(d.get("mode","test"),d.get("days",30))
     if op == "cost_dashboard":
         return cost_dashboard(d.get("days",30))
     if op == "opportunities":
