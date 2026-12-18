@@ -757,7 +757,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
+        # no-referrer can cause a same-origin HTML form POST to carry
+        # Origin: null. Keep origin information on our own loopback host,
+        # without leaking a referrer to external notice links.
+        self.send_header("Referrer-Policy", "same-origin")
         for k,v in (extra or {}).items():
             self.send_header(k,v)
         self.end_headers()
@@ -766,7 +769,13 @@ class Handler(BaseHTTPRequestHandler):
     def safe_request(self):
         host=self.headers.get("Host")
         origin=self.headers.get("Origin")
-        return host=="127.0.0.1:8741" and (not origin or origin=="http://127.0.0.1:8741") and self.headers.get("Sec-Fetch-Site")!="cross-site"
+        site=self.headers.get("Sec-Fetch-Site")
+        # Some browsers send Origin: null for forms under a restrictive
+        # referrer policy. Accept that only with browser-generated proof
+        # of same-origin initiation; a sandboxed/cross-site origin remains
+        # forbidden. All protected POSTs still require a session + CSRF token.
+        same_origin = not origin or origin=="http://127.0.0.1:8741" or (origin=="null" and site=="same-origin")
+        return host=="127.0.0.1:8741" and same_origin and site!="cross-site"
 
     def login_page(self, error="", status=200):
         self.send(Path("admin-login.html").read_text().replace("__ERROR__", '<p class="error">'+error+'</p>' if error else ""), "text/html",status)
