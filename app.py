@@ -528,6 +528,88 @@ def row(x):
     )
 
 
+# Broad delivery regions use the same code prefixes as the customer website.
+HISTORY_REGIONS = {
+    "UKC", "UKD", "UKE", "UKF", "UKG", "UKH", "UKI", "UKJ",
+    "UKK", "UKL", "UKM", "UKN", "UK", "unknown",
+}
+
+
+def history_results(c, filters):
+    """Filter the entire saved history before paging, using the analysis date."""
+    def date_filter(key):
+        value = filters.get(key) or ""
+        if value:
+            if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+                raise ValueError("Invalid analysis date.")
+            datetime.strptime(value, "%Y-%m-%d")
+        return value
+
+    start, end = date_filter("from"), date_filter("to")
+    if start and end and start > end:
+        raise ValueError("Start date must not be after end date.")
+    sector, region = filters.get("sector") or "", filters.get("region") or ""
+    if sector and sector not in ALLOWED.values():
+        raise ValueError("Invalid sector.")
+    if region and region not in HISTORY_REGIONS:
+        raise ValueError("Invalid region.")
+    outcome = filters.get("outcome", "all")
+    if outcome not in ("all", "accepted", "rejected"):
+        raise ValueError("Invalid outcome.")
+    page = max(1, int(filters.get("page", 1)))
+    size = 25
+    # Unknown legacy dates remain accessible when no date filter is selected.
+    date_expr = "date(coalesce(r.finished_at, b.created))"
+    where, args = [], []
+    if start:
+        where.append(date_expr + " >= ?")
+        args.append(start)
+    if end:
+        where.append(date_expr + " <= ?")
+        args.append(end)
+    sql = ("select r.*, coalesce(r.finished_at, b.created) as analysed_at "
+           "from runs r left join batches b on r.batch=b.id")
+    if where:
+        sql += " where " + " and ".join(where)
+    sql += " order by r.n desc"
+    counts = {"all": 0, "accepted": 0, "rejected": 0}
+    matches = []
+    for rec in c.execute(sql, args):
+        result = json.loads(rec["result"] or "null")
+        cards = (result or {}).get("cards", [])
+        if sector and not any(sector in (card.get("sectors") or []) for card in cards):
+            continue
+        if region:
+            loc = work_location(json.loads(rec["raw"]), result)
+            regions = loc["regions"]
+            if region == "unknown":
+                found = not regions and not loc["countries"]
+            elif region == "UK":
+                found = "UK" in regions or (not regions and "United Kingdom" in loc["countries"])
+            else:
+                found = any(code.startswith(region) for code in regions)
+            if not found:
+                continue
+        status = "accepted" if cards else "rejected" if result is not None else "error"
+        counts["all"] += 1
+        if status != "error":
+            counts[status] += 1
+        if outcome == "all" or outcome == status:
+            matches.append(rec["n"])
+    pages = max(1, (len(matches) + size - 1) // size)
+    page = min(page, pages)
+    ids = matches[(page-1)*size:page*size]
+    records = []
+    if ids:
+        marks = ",".join("?" for _ in ids)
+        for rec in c.execute(
+            "select r.*, coalesce(r.finished_at, b.created) as analysed_at from runs r "
+            "left join batches b on r.batch=b.id where r.n in (" + marks + ") order by r.n desc", ids
+        ):
+            records.append(row(rec) | {"analysed_at": rec["analysed_at"]})
+    return {"rows": records, "counts": counts, "page": page, "pages": pages, "total": len(matches)}
+
+
 def cost_dashboard(days=30):
     days=int(days)
     if days not in (1,7,30,90,0):
@@ -614,10 +696,10 @@ def action(d):
             )
             return {}
         if op == "history":
-            return [
-                row(x)
-                for x in c.execute("select * from runs order by n desc limit 300")
-            ]
+            if "page" in d:
+                return history_results(c, d)
+            # Keep the existing internal API shape for older clients.
+            return [row(x) for x in c.execute("select * from runs order by n desc")]
         if op == "batch":
             return [
                 row(x)

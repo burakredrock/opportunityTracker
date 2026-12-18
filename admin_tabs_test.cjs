@@ -18,6 +18,7 @@ function setup() {
     const next = queue.shift();
     assert.ok(next, 'Unexpected API: '+data.op);
     assert.equal(data.op,next.op);
+    if(next.check) next.check(data);
     return {json:async()=>await next.result};
   }});
   const run = cmd => vm.runInContext(cmd,ctx);
@@ -42,16 +43,19 @@ test('independent views, return to previous dataset and explicit reload',async()
   queue.push({op:'demo',result:[]});
   await run('openDataset("demo")');
   visible('analysisWorkspace','demo');
-  assert.equal(node('compare').hidden,true);
+  assert.equal(node('historyFilters').hidden,true);
   assert.equal(node('reloadDataset').textContent,'Load 3 examples');
   await run('openDataset("live")');
   visible('analysisWorkspace','live');
   assert.equal(node('info').textContent,'Previous run complete');
   assert.equal(run('tab'),0);
-  queue.push({op:'history',result:[]});
+  queue.push({op:'history',result:{rows:[],counts:{all:0,accepted:0,rejected:0},page:1,pages:1,total:0}});
   await run('openDataset("history")');
   visible('analysisWorkspace','history');
-  assert.equal(node('compare').hidden,false);
+  assert.equal(node('historyFilters').hidden,false);
+  assert.equal(node('analysisSettings').hidden,true);
+  assert.equal(node('scope').hidden,true);
+  assert.match(node('historyPagination').innerHTML,/Page 1 of 1/);
   assert.equal(node('go').hidden,true);
   queue.push({op:'opportunities',result:{rows:[],count:0}});
   await run('openManagement()');
@@ -84,4 +88,26 @@ test('pending analysis and stale revenue requests never change active view',asyn
   run('openDataset("live")');
   visible('analysisWorkspace','live');
   assert.match(node('dataset').textContent,/Last 24 hours/);
+});
+
+test('history filters are sent with pagination and outcome, not AI settings',async()=>{
+  const {run,node,queue,visible}=setup();
+  const empty={rows:[],counts:{all:301,accepted:250,rejected:51},page:1,pages:13,total:301};
+  queue.push({op:'history',result:empty,check:d=>assert.equal(d.outcome,'all')});
+  await run('openDataset("history")');
+  visible('analysisWorkspace','history');
+  node('historyFrom').value='2026-01-01'; node('historyTo').value='2026-12-18';
+  node('historySector').value='Cleaning and hygiene'; node('historyRegion').value='UKI';
+  queue.push({op:'history',result:empty,check:d=>{
+    assert.equal(d.from,'2026-01-01'); assert.equal(d.to,'2026-12-18');
+    assert.equal(d.sector,'Cleaning and hygiene'); assert.equal(d.region,'UKI');
+  }});
+  await run('applyHistoryFilters()');
+  queue.push({op:'history',result:{...empty,page:2},check:d=>{assert.equal(d.page,2); assert.equal(d.outcome,'accepted')}});
+  await run('loadHistory(2,0)');
+  assert.match(node('historyPagination').innerHTML,/Page 2 of 13/);
+  assert.match(node('tabs').innerHTML,/Accepted · 250/);
+  queue.push({op:'history',result:empty,check:d=>{assert.equal(d.from,'');assert.equal(d.region,'');assert.equal(d.sector,'')}});
+  await run('clearHistoryFilters()');
+  assert.equal(queue.length,0);
 });

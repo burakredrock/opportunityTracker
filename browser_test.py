@@ -178,7 +178,6 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.select_option("#limit", "custom")
     t.fill("#custom", "2")
     t.click("#go")
-    t.wait_for_selector("#right option", state="attached")
     t.wait_for_function(
         "document.getElementById('info').innerText.includes('#2 · 2 / 2 notices')"
     )
@@ -188,23 +187,23 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.select_option("#model", "gpt-4.1")
     t.select_option("#mode", "full")
     t.click("#nav-history")
-    t.wait_for_function("document.getElementById('dataset').innerText === 'History'")
+    t.wait_for_function("document.getElementById('dataset').innerText.includes('12 matching analyses')")
     visible_workspace("analysisWorkspace")
-    assert t.locator("#compare").is_visible()
-    t.select_option("#left", "2")
-    t.get_by_text("Replay A").click()
-    t.wait_for_function(
-        "document.getElementById('info').innerText.includes('#3 · 2 / 2 notices')"
-    )
-    t.get_by_text("Compare A and B").click()
-    t.wait_for_selector(".cols")
-    assert len(t.query_selector_all("article")) == 4
+    assert t.locator("#historyFilters").is_visible()
+    assert not t.locator("#analysisSettings").is_visible()
+    assert not t.locator("#scope").is_visible()
+    t.fill("#historyFrom", "1900-01-01")
+    t.fill("#historyTo", "1900-12-31")
+    t.get_by_role("button",name="Apply filters").click()
+    t.get_by_text("No results match these filters.").wait_for()
+    t.get_by_role("button",name="Clear filters").click()
+    t.wait_for_function("document.getElementById('dataset').innerText.includes('12 matching analyses')")
     t.click("#nav-demo")
     t.wait_for_selector("article input[type=checkbox]")
     t.locator("article input[type=checkbox]").last.check()
     t.click("#go")
     t.wait_for_function(
-        "document.getElementById('info').innerText.includes('#4 · 1 / 1 notices')"
+        "document.getElementById('info').innerText.includes('#3 · 1 / 1 notices')"
     )
     print(t.inner_text("#stats"))
     print("browser OK")

@@ -329,6 +329,13 @@
     .admin-tools h2 { margin:0; }
     #managementBusy { color:#526770; background:#edf4f2; padding:10px 12px; border-radius:8px; }
     @media(max-width:600px) { main { margin:18px auto; } .admin-brand h1 {font-size:20px;} #workspaceTabs button { padding:10px 12px; } .admin-tools {padding:14px;} }
+    .history-filter-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:14px; }
+    .history-filter-grid label { display:grid; gap:6px; font-weight:600; }
+    .history-filter-grid input,.history-filter-grid select { width:100%; min-width:0; }
+    .history-filter-actions { margin-top:14px; }
+    .primary { background:#153642; color:white; }
+    #historyPagination { justify-content:center; margin:20px 0; }
+    #historyPagination span { font-size:13px; color:#526770; }
   </style>
   <main>
     <header class="admin-header">
@@ -369,7 +376,7 @@
     </section>
     <section id="analysisWorkspace" role="tabpanel" aria-labelledby="nav-live">
     <div class="workspace-heading"><div><h2 id="analysisTitle">Live analysis</h2><div id="dataset" role="status">Loading Find a Tender…</div></div><button id="reloadDataset" onclick="load(analysisView)">Load last 24 hours</button></div>
-    <div class="panel">
+    <div class="panel" id="analysisSettings">
       <div class="line">
         <label id="selectionField"
           >Selection<select id="method" onchange="controls()">
@@ -427,8 +434,8 @@
       <button id="stop" hidden onclick="stopped = true">
         Stop after this notice
       </button>
-      <span id="info" role="status"></span>
     </div>
+    <span id="info" role="status"></span>
     <details class="panel" id="scope">
       <summary>Ten eligible sectors and capacity check</summary>
       <ol id="allowed"></ol>
@@ -455,26 +462,29 @@
         before matching. Historical results retain their original language.
       </p>
     </details>
-    <details class="panel" id="compare">
-      <summary>Replay or compare saved runs</summary>
-      <p>
-        Replay uses the original notices, date and notes with the selected model
-        and instructions. Website content is fetched again when enabled.
-      </p>
-      <div class="line">
-        <label>Run A<select id="left"></select></label
-        ><button onclick="openBatch()">Open A</button
-        ><button onclick="run(null, true)">Replay A</button>
+    <form class="panel" id="historyFilters" hidden onsubmit="event.preventDefault(); applyHistoryFilters()">
+      <div class="history-filter-grid">
+        <label>Analysis date from (UTC)<input id="historyFrom" type="date"></label>
+        <label>Analysis date to (UTC)<input id="historyTo" type="date"></label>
+        <label>Opportunity sector<select id="historySector" onchange="applyHistoryFilters()"><option value="">All sectors</option></select></label>
+        <label>Work region<select id="historyRegion" onchange="applyHistoryFilters()">
+          <option value="">All regions</option>
+          <option value="UKC">North East England</option><option value="UKD">North West England</option>
+          <option value="UKE">Yorkshire and the Humber</option><option value="UKF">East Midlands</option>
+          <option value="UKG">West Midlands</option><option value="UKH">East of England</option>
+          <option value="UKI">London</option><option value="UKJ">South East England</option>
+          <option value="UKK">South West England</option><option value="UKL">Wales</option>
+          <option value="UKM">Scotland</option><option value="UKN">Northern Ireland</option>
+          <option value="UK">United Kingdom — region unspecified</option><option value="unknown">Region not stated</option>
+        </select></label>
       </div>
-      <br />
-      <div class="line">
-        <label>Run B<select id="right"></select></label
-        ><button onclick="compareRuns()">Compare A and B</button>
-      </div>
-    </details>
+      <div class="line history-filter-actions"><button class="primary" type="submit">Apply filters</button><button type="button" onclick="clearHistoryFilters()">Clear filters</button></div>
+    </form>
+    <p id="historyStatsLabel" hidden><small>Statistics for this page</small></p>
     <div id="stats"></div>
     <nav id="tabs"></nav>
     <div id="items"></div>
+    <nav id="historyPagination" aria-label="History pages" hidden></nav>
     </section>
   </main>
   <script>
@@ -537,11 +547,13 @@
       $("analysisTitle").textContent = {live:"Live analysis",demo:"Local examples",history:"History & runs"}[analysisView];
       $("reloadDataset").textContent = {live:"Load last 24 hours",demo:"Load 3 examples",history:"Refresh history"}[analysisView];
       const history = analysisView === "history";
-      for(const id of ["selectionField","countField","pendingField","go"]) $(id).hidden=history;
-      $("compare").hidden = !history;
-      if (analysisView === "history") $("compare").open = true;
+      for(const id of ["analysisSettings","scope","selectionField","countField","pendingField","go"]) $(id).hidden=history;
+      $("historyFilters").hidden = !history;
+      $("historyPagination").hidden = !history;
+      $("historyStatsLabel").hidden = !history;
     }
     function rememberDataset() {
+      if (analysisView === "history") return;
       datasets.set(analysisView, {rows,tab,source,current,pair,selected,method:val("method"),info:$("info").textContent,comparison:pair?$("items").innerHTML:""});
     }
     function openDataset(key) {
@@ -550,6 +562,7 @@
         rememberDataset();
         analysisView = key;
         updateAnalysisHeading();
+        if (key === "history") { rows=[]; current=[]; pair=null; source="loading"; historyMeta=null; selectWorkspace(key); draw(); return loadHistory(1, 2); }
         const saved = datasets.get(key);
         if (saved) {
           ({rows,tab,source,current,pair,selected}=saved);
@@ -666,25 +679,9 @@
         .map((m) => opt(m, m + (m === c.current ? " · current" : "")))
         .join("");
       $("skill").value = skill || c.current;
-      for (let key of ["left", "right"])
-        $("" + key).innerHTML = c.batches
-          .map((b) =>
-            opt(
-              b.id,
-              "#" +
-                b.id +
-                " · " +
-                b.model +
-                " · " +
-                b.mode +
-                " · " +
-                b.skill.slice(0, 6) +
-                " · " +
-                b.created.slice(0, 16),
-            ),
-          )
-          .join("");
-      if (c.batches.length > 1) $("left").selectedIndex = 1;
+      const sector = val("historySector");
+      $("historySector").innerHTML = opt("", "All sectors") + c.sectors.map(x=>opt(x,x)).join("");
+      $("historySector").value = c.sectors.includes(sector) ? sector : "";
     }
     function controls() {
       const manual = val("method") === "manual";
@@ -703,7 +700,7 @@
       const labels = {
         demo: "Local examples",
         live: "Find a Tender · Last 24 hours",
-        history: "History",
+        history: historyMeta ? historyMeta.counts.all + " matching analyses" : "History",
         batch: "Saved run",
         compare: "Comparison",
         loading: "Loading notices…",
@@ -738,7 +735,29 @@
       updateManagementLock();
       controls();
     }
+    let historyMeta = null;
+    const historyOutcomes = ["accepted","rejected","all"];
+    function applyHistoryFilters() { return loadHistory(1, 2); }
+    function clearHistoryFilters() {
+      for(const id of ["historyFrom","historyTo","historySector","historyRegion"]) $(id).value="";
+      return applyHistoryFilters();
+    }
+    async function loadHistory(page=1, outcomeTab=tab) {
+      if(busy) return;
+      const from=val("historyFrom"), to=val("historyTo");
+      if(from && to && from>to) { info("Start date must not be after end date."); return; }
+      rows=[]; current=[]; selected=new Set(); pair=null; source="loading"; tab=outcomeTab; historyMeta=null;
+      draw();
+      lock(true); info("Loading saved analyses…");
+      try {
+        const data=await api("history",{page,from,to,sector:val("historySector"),region:val("historyRegion"),outcome:historyOutcomes[tab]});
+        historyMeta=data; rows=data.rows; current=rows; source="history";
+        info("");
+      } catch(err) { source="failed"; info(err); }
+      finally { lock(false); draw(); }
+    }
     async function load(op, batch) {
+      if (op === "history") return loadHistory(1, 2);
       if (busy) return;
       rows=[]; current=[]; selected=new Set(); pair=null; tab=2; source="loading";
       draw();
@@ -756,7 +775,6 @@
           {
             demo: "11 December 2026 · Local examples",
             live: "Last 24 hours · UTC",
-            history: "Last 300 results",
             batch: "Run #" + batch,
           }[op],
         );
@@ -1067,6 +1085,7 @@
       lock(true);
       try {
         const updated = await api("publish_card", {n: rows[i].n, index: cardIndex});
+        if (rows[i].analysed_at) updated.analysed_at = rows[i].analysed_at;
         rows[i] = updated;
         current = current.map(x => x.n === updated.n ? updated : x);
         const status = updated.publication?.[cardIndex];
@@ -1108,7 +1127,7 @@
         encodeURIComponent(a.id) +
         '">' +
         e(a.id) +
-        '</a></small><div class="heading"><h4>Tender title</h4><h3>' +
+        '</a></small>' + (source === "history" ? '<p><small>Analysed: ' + e(x.analysed_at || "Unknown date") + '</small></p>' : '') + '<div class="heading"><h4>Tender title</h4><h3>' +
         e(a.tender?.title || "Untitled notice") +
         "</h3>" +
         e(a.buyer?.name) +
@@ -1215,6 +1234,22 @@
     }
     function draw() {
       if (pair) return;
+      if (analysisView === "history") {
+        $("historyStatsLabel").hidden = !rows.length;
+        $("stats").innerHTML = rows.length ? stats(rows) : "";
+        $("tabs").innerHTML = historyMeta ? ["Accepted","Rejected","All"].map((label,i)=>
+          '<button class="'+(tab===i?'on':'')+'" onclick="loadHistory(1,'+i+')">'+label+' · '+historyMeta.counts[historyOutcomes[i]]+'</button>').join("") : "";
+        $("items").innerHTML = rows.map((x,i)=>article(x,i)).join("") || (source==="history" ? "<p>No results match these filters.</p>" : "");
+        $("historyPagination").innerHTML = historyMeta ?
+          '<button '+(historyMeta.page<=1?'disabled':'')+' onclick="loadHistory('+(historyMeta.page-1)+')">Previous</button><span>Page '+historyMeta.page+' of '+historyMeta.pages+' · '+historyMeta.total+' results</span><button '+(historyMeta.page>=historyMeta.pages?'disabled':'')+' onclick="loadHistory('+(historyMeta.page+1)+')">Next</button>' : "";
+        lock(busy);
+        // lock(false) enables ordinary buttons; pagination boundaries must remain disabled.
+        if (historyMeta && !busy) {
+          const buttons=$("historyPagination").querySelectorAll("button");
+          if(buttons.length){buttons[0].disabled=historyMeta.page<=1;buttons[1].disabled=historyMeta.page>=historyMeta.pages;}
+        }
+        return;
+      }
       $("stats").innerHTML = current.length ? stats(current) : "";
       let sets = [
         rows.filter((x) => x.result?.cards.length),
@@ -1255,92 +1290,19 @@
         alert(err);
       }
     }
-    function openBatch() {
-      if (val("left")) load("batch", +val("left"));
-    }
-    async function compareRuns() {
-      let A = +val("left"),
-        B = +val("right");
-      if (!A || !B || A === B) return info("Select two different runs.");
-      lock(true);
-      try {
-        const [a, b] = await Promise.all(
-          [A, B].map((batch) => api("batch", { batch })),
-        );
-        let pairs = a
-          .map((x) => [x, b.find((y) => y.a.id === x.a.id)])
-          .filter((p) => p[1]);
-        if (!pairs.length) return info("No common notices.");
-        pair = pairs;
-        source = "compare";
-        $("tabs").innerHTML = "";
-        $("stats").innerHTML = "";
-        let title = (id, group) =>
-          "<div><b>#" +
-          id +
-          " · " +
-          e(group[0].version) +
-          "</b><p>" +
-          group.length +
-          " shared notices · " +
-          group.reduce((s, x) => s + (x.result?.cards.length || 0), 0) +
-          " cards · " +
-          (group.every((x) => x.metrics?.usd != null)
-            ? usd(group.reduce((s, x) => s + x.metrics.usd, 0))
-            : "Missing cost") +
-          " · " +
-          group.reduce((s, x) => s + (x.metrics?.seconds || 0), 0).toFixed(2) +
-          " s</p></div>";
-        $("items").innerHTML =
-          '<div class="cols">' +
-          title(
-            A,
-            pairs.map((p) => p[0]),
-          ) +
-          title(
-            B,
-            pairs.map((p) => p[1]),
-          ) +
-          "</div>" +
-          pairs
-            .map(
-              (p) =>
-                '<div class="cols">' +
-                p.map((x) => article(x, 0, true)).join("") +
-                "</div>",
-            )
-            .join("");
-        checkFit();
-        info(
-          "Comparing " +
-            pairs.length +
-            " shared notices · A " +
-            a.length +
-            " / B " +
-            b.length,
-        );
-      } catch (err) {
-        info(err);
-      } finally {
-        lock(false);
-      }
-    }
-    async function run(i = null, repeat = false) {
-      if (busy) return;
+    async function run(i = null) {
+      if (busy || !["live","demo"].includes(source)) return;
       let manual = i !== null || val("method") === "manual",
         checked = i !== null ? [rows[i].a.id] : [...selected],
         limit =
           val("limit") === "custom" ? Number(val("custom")) : +val("limit");
       if (
-        !repeat &&
         !manual &&
         (!Number.isInteger(limit) ||
           limit < 0 ||
           (val("limit") === "custom" && !limit))
       )
         return info("Enter a positive count.");
-      let original = +val("left");
-      if (repeat && !original) return;
       let pending = !manual && $("pending").checked;
       let count = manual
         ? checked.length
@@ -1350,16 +1312,10 @@
           );
       lock(true);
       try {
-        let frozen = repeat ? await api("source", { batch: original }) : null;
-        if (repeat) count = frozen.length;
         if (!count) return info("No eligible notices.");
         if (
           !confirm(
-            (repeat
-              ? "Saved run"
-              : source === "demo"
-                ? "Local examples"
-                : "Find a Tender · Last 24 hours") +
+            (source === "demo" ? "Local examples" : "Find a Tender · Last 24 hours") +
               "\n" +
               count +
               " initial calls" +
@@ -1378,8 +1334,7 @@
           return;
         let { batch } = await api("start", {
           research: $("research").checked,
-          repeat: repeat ? original : null,
-          ids: repeat ? [] : rows.map((x) => x.a.id),
+          ids: rows.map((x) => x.a.id),
           count,
           method: manual ? "manual" : val("method"),
           checked,
@@ -1389,12 +1344,6 @@
           mode: val("mode"),
           skill: val("skill"),
         });
-        if (repeat) {
-          rows = frozen;
-          source = "batch";
-          pair = null;
-          tab = 2;
-        }
         current = [];
         tab = 2;
         stopped = false;
@@ -1407,7 +1356,7 @@
           $("stats").innerHTML = stats(current);
           if (x.metrics?.halt) break;
         }
-        if (!repeat && i === null) {
+        if (i === null) {
           const done = new Set(current.map((x) => x.a.id));
           rows = [...current, ...rows.filter((x) => !done.has(x.a.id))];
           selected.clear();
@@ -1415,8 +1364,6 @@
         }
         await refresh();
         if (analysisView !== "history") datasets.delete("history");
-        $("right").value = batch;
-        if (repeat) $("left").value = original;
         info(
           "Latest run #" +
             batch +
