@@ -22,6 +22,12 @@ export function SectorSelect({
     </select>
   );
 }
+export function PreferencePrices({min,max}: {min?:number|null;max?:number|null}) {
+  return <><div className="form-row">
+    <label>Minimum preferred sale (£, optional)<input name="preferredMinGbp" type="number" min="0" max="1000000000" step="0.01" defaultValue={min??""}/></label>
+    <label>Maximum preferred sale (£, optional)<input name="preferredMaxGbp" type="number" min="0" max="1000000000" step="0.01" defaultValue={max??""}/></label>
+  </div><p className="tiny muted">We prioritise overlapping estimated sale values as listed. Other opportunities remain visible.</p></>;
+}
 export function PersonalFields() {
   return (
     <>
@@ -121,11 +127,15 @@ function Registration({plan, interval, error}: {plan:Plan; interval:Interval; er
             <label>Work email<input type="email" name="email" required maxLength={254} autoComplete="email" placeholder="name@company.co.uk"/></label>
             <NewPassword/>
           </div>
-          {plan==="starter"?<div className="form-group registration-divider">
-            <h2>Your supplier sector</h2>
-            <label>Sector<SectorSelect/></label>
-            <p className="tiny muted">Full details in one sector. You may change it once every 30 days.</p>
-          </div>:<details className="optional-fields registration-divider">
+          <div className="form-group registration-divider">
+            <h2>Opportunity preferences</h2>
+            <label>Primary supplier sector<SectorSelect/></label>
+            <p className="tiny muted">{plan==="starter"?"Full details in one sector. You may change it once every 30 days.":"Your primary sector appears first. Professional still includes every sector."}</p>
+            <PreferencePrices/>
+            {plan==="professional"&&<details className="optional-fields"><summary>Other sector interests (optional)</summary>
+            {SECTORS.map(s=><label key={s} className="membership-check"><input type="checkbox" name="interests" value={s}/>{s}</label>)}</details>}
+          </div>
+          {plan==="professional"&&<details className="optional-fields registration-divider">
             <summary>Invite your team <span>(optional)</span></summary>
             <div className="form-group optional-content">
               <p className="tiny muted">Add up to two colleagues now or later. Invitations are sent after you verify your email.</p>

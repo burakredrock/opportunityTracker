@@ -1,3 +1,4 @@
+import { recordEvent } from "./system-events";
 import { visibleOpportunityQuery } from "./lifecycle";
 import { canAccess, type Access } from "./membership";
 import { MongoClient } from "mongodb";
@@ -34,6 +35,7 @@ export async function connect() {
     globalMongo.opportunityMongo = withinDeadline(connection, 6000).catch(
       (error) => {
         globalMongo.opportunityMongo = undefined;
+        recordEvent("mongodb","connection_failed");
         // A timed-out DNS/connection attempt must not poison future attempts.
         // Close when the original attempt settles, without delaying the response.
         void connection
@@ -116,6 +118,7 @@ export async function readPublicFeed(
           ? "Opportunity feed timed out. Please retry."
           : "The opportunity feed is temporarily unavailable. Please try again.";
     console.error("[opportunity-feed]", message);
+    recordEvent("mongodb","feed_unavailable");
     return { feed: null, error: message };
   }
 }

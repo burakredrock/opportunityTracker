@@ -1,3 +1,4 @@
+import { preferencesFor } from "@/lib/preferences";
 import { getAccount } from "@/lib/session";
 import type { Metadata } from "next";
 import { FileSearch, Info } from "lucide-react";
@@ -48,6 +49,7 @@ export default async function Page({
         key={JSON.stringify(initial)}
         initial={initial}
         advanced={account?.plan === "professional"}
+        preferences={preferencesFor(account)}
       />
     </div>
   );

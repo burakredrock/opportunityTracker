@@ -157,7 +157,7 @@ try:
         assert form.controls("interval")==[("input",{"type":"hidden","name":"interval","value":"year"})],form.controls("interval")
         assert "£379.99" in form_html and len(form.controls("sector"))==1
         pro_form=api.get("/register?plan=professional&interval=month").text()
-        assert "£69.99" in pro_form and not Markup(pro_form).controls("sector")
+        assert "£69.99" in pro_form and len(Markup(pro_form).controls("sector"))==1
 
         assert 'name="termsVersion"' in form_html and 'href="/terms-and-conditions"' in form_html
         payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-18-billing-v1"}
@@ -324,12 +324,27 @@ try:
         assert api.get("/api/opportunities/export").status == 403
         # Initial team invitations must wait until the company admin verifies.
         pro = pw.request.new_context(base_url=base)
-        pro_payload={**payload,"plan":"professional","email":"pro-admin@example.invalid","invite1":"initial-team@example.invalid"}
+        pro_payload={**payload,"plan":"professional","email":"pro-admin@example.invalid","invite1":"initial-team@example.invalid","preferredMinGbp":"2000","preferredMaxGbp":"5000"}
+        assert "error=" in pro.post("/api/auth/register",form={**pro_payload,"sector":""}).url
         assert "/verify-email" in pro.post("/api/auth/register",form=pro_payload).url
         with open(mail_log) as f:
             assert "initial-team@example.invalid" not in f.read()
         assert "emailSent=1" in verify(pro,pro_payload["email"],pro_payload["password"]).url
         assert "/join?token=" in email_link("initial-team@example.invalid","/join")
+        account_user=db.users.find_one({"_id":pro_payload["email"]})
+        company=db.companies.find_one({"_id":account_user["companyId"]})
+        assert company["sector"]==payload["sector"] and company["preferredMinGbp"]==2000 and company["preferredMaxGbp"]==5000
+        assert account_user.get("lastLoginAt")
+        assert 'Recommended for you' in pro.get("/opportunities").text()
+        assert "success=1" in pro.post("/api/auth/account",form={"action":"preferences","sector":"Cleaning and hygiene","preferredMinGbp":"10000","preferredMaxGbp":"35000"}).url
+        assert db.companies.find_one({"_id":company["_id"]})["sector"]=="Cleaning and hygiene"
+        from admin_members import set_member_status
+        set_member_status(company["_id"],"suspended",db)
+        assert pro.get("/api/opportunities/export").status==403
+        assert "error=" in pro.post("/api/auth/login",form={"email":pro_payload["email"],"password":pro_payload["password"]}).url
+        set_member_status(company["_id"],"test_active",db)
+        assert "/dashboard" in pro.post("/api/auth/login",form={"email":pro_payload["email"],"password":pro_payload["password"]}).url
+        assert pro.get("/api/opportunities/export").status==200
         pro.dispose()
         failure = pw.request.new_context(base_url=base)
         fail_payload={**payload,"email":"fail-admin@example.invalid"}

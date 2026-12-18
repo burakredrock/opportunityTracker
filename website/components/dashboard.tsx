@@ -12,9 +12,10 @@ import {
 import { NoticeExplorer, FeedStatus } from "./notice-ui";
 import { BillingPanel } from "./billing-panel";
 import { DashboardOverview } from "./dashboard-overview";
-import { SectorSelect, NewPassword } from "./auth-preview";
+import { SectorSelect, NewPassword, PreferencePrices } from "./auth-preview";
 import { plans, sectorCooldown } from "@/lib/membership";
 import { SECTORS } from "@/lib/opportunities";
+import { preferencesFor } from "@/lib/preferences";
 import { digest, validToken, type Account } from "@/lib/accounts";
 const action = "/api/auth/account";
 function Hidden({ name }: { name: string }) {
@@ -166,6 +167,7 @@ export function Dashboard({
                 onlySaved={current.id === "saved"}
                 entitledOnly={current.id === "opportunities"}
                 advanced={pro && account.entitled}
+                preferences={current.id==="opportunities"?preferencesFor(account):undefined}
               />
             </>
           )}
@@ -379,6 +381,15 @@ export function Dashboard({
           )}
           {current.id === "settings" && (
             <>
+              {admin&&<section className="surface preview-form"><h3>Opportunity preferences</h3>
+                <form method="post" action={action} className="membership-stack">
+                  <Hidden name="preferences"/>
+                  <label>Primary supplier sector<SectorSelect selected={c.sector}/></label>
+                  <p className="tiny muted">{pro?"All other sectors remain available.":"Starter sector changes are limited to once every 30 days."}</p>
+                  <PreferencePrices min={c.preferredMinGbp} max={c.preferredMaxGbp}/>
+                  <button className="button primary">Save preferences</button>
+                </form></section>}
+
               <section className="surface preview-form">
                 <h3>Personal information</h3>
                 <form

@@ -18,6 +18,7 @@ import {
 import { billingMode, isInterval, hasCurrentSubscription, type Interval, type BillingState } from "./billing-model";
 import { companyEntitlement } from "./billing";
 import type { Sector } from "./opportunities";
+import { readPricePreference } from "./preferences";
 
 const derive = promisify(scrypt);
 export const digest = (s: string) =>
@@ -49,7 +50,9 @@ type Company = {
   billingInterval?: Interval;
   sector: Sector | null;
   sectorChangedAt: Date | null;
-  status: "test_active";
+  status: "test_active" | "suspended";
+  preferredMinGbp?: number | null;
+  preferredMaxGbp?: number | null;
   revision: number;
   members: Member[];
   createdAt: Date;
@@ -66,6 +69,7 @@ type User = {
   termsAcceptedAt: Date;
   termsVersion?: string;
   interests: Sector[];
+  lastLoginAt?: Date;
   emailVerifiedAt?: Date;
   verificationHash?: string;
   verificationExpiresAt?: Date;
@@ -213,11 +217,13 @@ export async function register(f: FormData) {
   const plan = field(f, "plan");
   if (!isPlan(plan)) return fail("Select a membership plan.");
   const sector = field(f, "sector");
-  if (plan === "starter" && !isSector(sector))
-    return fail("Select your supplier sector.");
+  if (!isSector(sector)) return fail("Select your primary supplier sector.");
+  let price: ReturnType<typeof readPricePreference>;
+  try { price = readPricePreference(f); } catch (e) { return fail((e as Error).message); }
   const address = email(field(f, "email", 254));
   const id = randomUUID();
   const user = await makeUser(f, address, id);
+  if (plan === "professional") user.interests = [...new Set(f.getAll("interests").filter(isSector))];
   const business = profile(f);
   const invited =
     plan === "professional"
@@ -239,7 +245,8 @@ export async function register(f: FormData) {
     ...business,
     plan,
     billingInterval: isInterval(f.get("interval")) ? f.get("interval") as Interval : "month",
-    sector: plan === "starter" && isSector(sector) ? sector : null,
+    sector,
+    preferredMinGbp: price.min, preferredMaxGbp: price.max,
     sectorChangedAt: plan === "starter" ? now : null,
     status: "test_active",
     revision: 0,
@@ -281,14 +288,14 @@ export const sessionTTL = 8 * 3600;
 export async function issueSession(
   user: Pick<User, "_id" | "userId" | "passwordHash">,
 ) {
-  const { sessions, users } = await collections();
+  const { sessions, users, companies } = await collections();
   const record = await users.findOne({
     _id: user._id,
     userId: user.userId,
     passwordHash: user.passwordHash,
     emailVerifiedAt: { $type: "date" },
   });
-  if (!record) return fail("Sign in again.");
+  if (!record || !await companies.findOne({_id:record.companyId,status:"test_active","members.userId":record.userId})) return fail("Sign in again.");
   const raw = token();
   await sessions.insertOne({
     _id: digest(raw),
@@ -299,6 +306,7 @@ export async function issueSession(
       ? { passwordVersion: record.passwordVersion }
       : {}),
   });
+  await users.updateOne({_id: user._id, userId: user.userId}, {$set:{lastLoginAt:new Date()}});
   return raw;
 }
 export async function revokeSession(raw: string) {
@@ -366,7 +374,7 @@ export async function getInvitation(raw: string) {
 async function changeCompany(company: Company, changes: Partial<Company>) {
   const { companies } = await collections();
   const result = await companies.updateOne(
-    { _id: company._id, revision: company.revision },
+    { _id: company._id, revision: company.revision, status: "test_active" },
     { $set: changes, $inc: { revision: 1 } },
   );
   if (!result.modifiedCount) fail("The account changed. Reload and try again.");
@@ -441,7 +449,16 @@ export async function updateAccount(a: Account, f: FormData) {
   }
   if (a.role !== "admin")
     return fail("Only the company admin can make this change.");
-  if (action === "profile") await changeCompany(company, profile(f));
+  if (action === "preferences") {
+    const next = field(f, "sector");
+    if (!isSector(next)) return fail("Select your primary supplier sector.");
+    if (a.plan === "starter" && !canChangeSector(company.sector,next,company.sectorChangedAt))
+      return fail("The sector can be changed once every 30 days.");
+    let price: ReturnType<typeof readPricePreference>;
+    try { price = readPricePreference(f); } catch (e) { return fail((e as Error).message); }
+    await changeCompany(company,{sector:next, sectorChangedAt:company.sector===next?company.sectorChangedAt:new Date(),
+      preferredMinGbp:price.min, preferredMaxGbp:price.max});
+  } else if (action === "profile") await changeCompany(company, profile(f));
   else if (action === "billing_selection") {
     if (!["test","live"].includes(a.billingMode) || hasCurrentSubscription(a.billing))
       return fail("Manage your existing subscription through Stripe.");
@@ -460,7 +477,7 @@ export async function updateAccount(a: Account, f: FormData) {
   } else if (action === "sector") {
     const next = field(f, "sector");
     if (!isSector(next)) return fail("Select a supplier sector.");
-    if (!canChangeSector(company.sector, next, company.sectorChangedAt)) return fail("The sector can be changed once every 30 days.");
+    if (a.plan === "starter" && !canChangeSector(company.sector, next, company.sectorChangedAt)) return fail("The sector can be changed once every 30 days.");
     await changeCompany(company, {sector:next,sectorChangedAt:company.sector===next?company.sectorChangedAt:new Date()});
   } else if (action === "plan") {
     if (billingMode() !== "preview") return fail("Manage your paid membership through Stripe.");

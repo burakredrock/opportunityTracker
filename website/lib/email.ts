@@ -1,3 +1,4 @@
+import { recordEvent } from "./system-events";
 import { digest } from "./accounts";
 
 export const resendEndpoint = "https://api.resend.com/emails";
@@ -34,7 +35,7 @@ function escapeHtml(s: string) {
       ]!,
   );
 }
-export async function sendEmail(message: Message) {
+async function deliverEmail(message: Message) {
   const key = process.env.RESEND_API_KEY;
   if (!key) throw new Error("RESEND_API_KEY missing");
   const from =
@@ -62,13 +63,17 @@ export async function sendEmail(message: Message) {
     redirect: "error",
   });
   if (!response.ok) {
-    console.error("[resend] send failed", response.status);
+    recordEvent("resend","provider_rejected_email","error",response.status);
     throw new Error("Email delivery request failed");
   }
   const result = await response.json();
   if (typeof result.id !== "string" || !result.id)
     throw new Error("Invalid Resend response");
   return result.id as string;
+}
+export async function sendEmail(message: Message) {
+  try { return await deliverEmail(message); }
+  catch(e) { recordEvent("resend","delivery_failed"); throw e; }
 }
 export function sendVerification(address: string, raw: string) {
   return sendEmail({

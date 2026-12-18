@@ -1,3 +1,4 @@
+import { recordEvent } from "./system-events";
 import { NextResponse } from "next/server";
 import { AccountError, issueSession, sessionTTL } from "./accounts";
 import { SESSION_COOKIE } from "./session";
@@ -23,6 +24,7 @@ export function redirectTo(path: string) {
 export function errorText(e: unknown) {
   if (e instanceof AccountError) return e.message;
   console.error("[accounts]", e instanceof Error ? e.name : "error");
+  recordEvent(e instanceof Error && e.name.startsWith("Mongo")?"mongodb":"website","account_operation_failed");
   return "Account service unavailable. Please retry.";
 }
 export async function signIn(

@@ -7,7 +7,7 @@ const html = fs.readFileSync('index.html', 'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 function setup() {
   const nodes = new Map();
-  const values = {method:'latest',limit:'10',costDays:'30',revenueDays:'30',revenueMode:'test',manageStatus:'all',manageQuery:'',capacity:''};
+  const values = {method:'latest',limit:'10',costDays:'30',revenueDays:'30',revenueMode:'test',manageStatus:'all',manageQuery:'',capacity:'',memberMode:'test',memberStatus:'all',eventDays:'7',eventCategory:'all',eventLevel:'all'};
   for (const [,id] of html.matchAll(/\bid="([^"]+)"/g)) {
     nodes.set(id,{value:values[id]||'',hidden:false,disabled:false,textContent:'',innerHTML:'',dataset:{},attrs:{},setAttribute(k,v){this.attrs[k]=v},querySelectorAll(){return []}});
   }
@@ -26,8 +26,8 @@ function setup() {
   run('selectWorkspace("live");updateAnalysisHeading();');
   const node = id=>document.getElementById(id);
   function visible(expected,nav) {
-    assert.deepEqual(['analysisWorkspace','management','costDashboard','revenueDashboard'].filter(id=>!node(id).hidden),[expected]);
-    assert.deepEqual(['live','demo','history','management','cost','revenue'].filter(id=>node('nav-'+id).attrs['aria-selected']==='true'),[nav]);
+    assert.deepEqual(['analysisWorkspace','management','costDashboard','revenueDashboard','memberDashboard','eventDashboard'].filter(id=>!node(id).hidden),[expected]);
+    assert.deepEqual(['live','demo','history','management','cost','revenue','members','events'].filter(id=>node('nav-'+id).attrs['aria-selected']==='true'),[nav]);
   }
   return {run,node,queue,visible};
 }
@@ -111,3 +111,5 @@ test('history filters are sent with pagination and outcome, not AI settings',asy
   await run('clearHistoryFilters()');
   assert.equal(queue.length,0);
 });
+
+test('member and event panels remain isolated',async()=>{const {run,node,queue,visible}=setup();queue.push({op:'members',result:{rows:[],total:0,page:1,pages:1,mode:'test'}});await run('openMembers()');visible('memberDashboard','members');assert.match(node('memberResults').innerHTML,/No members/);queue.push({op:'system_events',result:{rows:[{at:'2026-12-18T12:00:00Z',category:'openai',level:'error',action:'analysis_failed',source:'admin'}],total:1}});await run('openEvents()');visible('eventDashboard','events');assert.match(node('eventResults').innerHTML,/analysis failed/);});

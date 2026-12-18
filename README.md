@@ -119,3 +119,35 @@ Default expiry is 30 days after original publication or the matching contract en
 Website password recovery uses the configured Resend sender, hashed single-use 30-minute reset links, one-minute resend cooldown, password confirmation and invalidates existing sessions. Verification status is preserved; a user not yet verified still has to verify their email. See website/README.md.
 
 Test: `python lifecycle_test.py`, `python test.py`, `python browser_test.py`, and (after website build) `python website_browser_test.py`.
+
+## Admin operator authentication, membership and system events
+
+The Python admin remains bound to `http://127.0.0.1:8741`. Sign in using the
+operator username (default `admin`) and the random password printed in the
+Python terminal at each restart. To use a stable credential, set
+`ADMIN_USERNAME` and a strong `ADMIN_PASSWORD` (at least 16 characters) in the
+ignored root .env. Operator sessions last eight hours, are invalidated on
+restart/logout, and use a separate HttpOnly/SameSite cookie. The local JSON API
+also requires the existing CSRF token. Five failed sign-ins in five minutes
+trigger a temporary lockout. Never expose the Python listener on the public
+internet; production remote operator access requires a separate HTTPS access
+configuration.
+
+**Members** lists companies, their users, selected plan, primary sector, email
+verification, last successful sign-in (where recorded), and synced Stripe
+status for the selected test/live environment. Suspend revokes existing company
+sessions and blocks login and protected requests. Restore lets users sign in
+again, but does not override billing or seat rules. Suspending does not cancel,
+pause or refund payments; handle billing separately using Stripe.
+
+**System events** reads the shared local `data/system-events.jsonl` log. It includes
+AI analysis errors, tender requests, publication failures, Stripe and Resend
+provider failures, MongoDB connection/feed errors and operator security events.
+The log contains fixed categories/actions and optional HTTP codes, not raw
+responses, email addresses, customer data or credentials. Filter by period,
+service and severity; the latest 250 matching events are displayed. This is
+local operational logging, not distributed uptime monitoring. If the apps are
+later deployed on different machines, configure shared log collection. The file
+is ignored by Git; establish retention/rotation on deployment.
+
+Tests: `python admin_security_test.py`, `node --test admin_tabs_test.cjs`.

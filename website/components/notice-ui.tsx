@@ -24,6 +24,7 @@ import {
   PERIODS,
   type PublicOpportunity,
 } from "@/lib/opportunities";
+import { priorityScore, type Preferences } from "@/lib/preferences";
 import { useFeed } from "./feed-provider";
 
 export function BasisBadge({ basis }: { basis: PublicOpportunity["basis"] }) {
@@ -251,6 +252,7 @@ export function NoticeExplorer({
   initial = {},
   formAction = "/opportunities",
   tab,
+  preferences,
 }: {
   onlySaved?: boolean;
   entitledOnly?: boolean;
@@ -258,6 +260,7 @@ export function NoticeExplorer({
   initial?: Record<string, string>;
   formAction?: string;
   tab?: string;
+  preferences?: Preferences;
 }) {
   const { feed, loading, saved, savedError } = useFeed();
   const [search, setSearch] = useState(initial.q || ""),
@@ -267,7 +270,7 @@ export function NoticeExplorer({
     [location, setLocation] = useState(initial.location || "all"),
     [basis, setBasis] = useState(advanced ? initial.basis || "all" : "all"),
     [period, setPeriod] = useState(advanced ? initial.period || "all" : "all"),
-    [sort, setSort] = useState(initial.sort || "latest"),
+    [sort, setSort] = useState(initial.sort || (preferences ? "recommended" : "latest")),
     [page, setPage] = useState(Math.max(1, Number(initial.page) || 1));
   const href = (p: number, reset = false) => {
     const params = new URLSearchParams(tab ? { tab } : {});
@@ -345,7 +348,7 @@ export function NoticeExplorer({
     .sort((a, b) =>
       sort === "highest"
         ? (b.maxGbp ?? -1) - (a.maxGbp ?? -1)
-        : Date.parse(b.createdAt) - Date.parse(a.createdAt),
+        : (sort === "recommended" ? priorityScore(b,preferences)-priorityScore(a,preferences) : 0) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
     );
   const pageSize = 12,
     pages = Math.max(1, Math.ceil(filtered.length / pageSize)),
@@ -519,6 +522,7 @@ export function NoticeExplorer({
                 setPage(1);
               }}
             >
+              {preferences&&<option value="recommended">Recommended for you</option>}
               <option value="latest">Latest published</option>
               <option value="highest">Highest estimated value</option>
             </select>

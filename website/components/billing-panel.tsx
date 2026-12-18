@@ -40,11 +40,11 @@ export async function BillingPanel({account,initial}:{account:Account;initial:Re
       </>}
     </section>
     {admin&&<details className="surface billing-card billing-sector" open={needsSector||undefined}>
-      <summary>{account.plan==="starter"?"Manage your sector":"Starter sector (only needed if switching to Starter)"}</summary>
+      <summary>{account.plan==="starter"?"Manage your sector":"Primary supplier sector"}</summary>
       <form method="post" action="/api/auth/account" className="auth-form change-plan-form">
         <input name="action" type="hidden" value="sector"/>
         <label>Supplier sector <SectorSelect selected={company.sector}/></label>
-        <p className="tiny muted">You may change your sector once every 30 days. Professional includes all sectors.</p>
+        <p className="tiny muted">Starter sector changes are limited to once every 30 days. Professional includes all sectors; your primary sector affects ordering.</p>
         <button className="button secondary" type="submit">Save sector</button>
       </form>
     </details>}

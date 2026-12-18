@@ -144,3 +144,20 @@ way to change an unpaid selection is the optional Change plan flow; the
 checkout endpoint rejects stale or mismatched order forms. Existing Stripe
 subscriptions continue to use the billing portal. Team invitees verify and
 enter their workspace, not checkout.
+
+### Opportunity preferences
+New Starter and Professional registrations require a primary supplier sector.
+Optional minimum/maximum preferred GBP sale values are saved to the company;
+Professional users can also choose other sector interests at registration or
+in personal settings. Company administrators can change the primary sector and
+price preferences in Settings. Starter's existing 30-day sector change limit
+still applies; Professional can change its primary preference without removing
+access to other sectors. Existing Professional accounts without a primary
+sector can set it in Settings and are not locked out.
+
+Member opportunity lists default to Recommended for you: primary sector first,
+then other Professional sector interests, then overlapping indicative price
+ranges within those groups, then latest publication. Unknown prices are not
+treated as zero. The price range is compared as displayed (not normalised across
+sale periods). Other results are not hidden; explicit sorting and filters
+remain available. Starter access controls are unchanged. This uses no AI calls.

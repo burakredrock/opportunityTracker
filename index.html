@@ -340,7 +340,7 @@
   <main>
     <header class="admin-header">
       <div class="admin-brand"><span class="admin-brand-mark" aria-hidden="true">OT</span><div><h1>Opportunity Tracker</h1><small>Admin workspace</small></div></div>
-      <span class="admin-status" id="workspaceStatus" role="status" data-busy="false">Ready</span>
+      <div class="line"><span class="admin-status" id="workspaceStatus" role="status" data-busy="false">Ready</span><button onclick="logoutAdmin()">Sign out</button></div>
     </header>
     <nav id="workspaceTabs" aria-label="Admin sections" role="tablist" onkeydown="workspaceKeys(event)">
       <button id="nav-live" role="tab" aria-controls="analysisWorkspace" aria-selected="true" onclick="openDataset('live')">Live analysis</button>
@@ -349,7 +349,29 @@
       <button id="nav-management" role="tab" aria-controls="management" aria-selected="false" onclick="openManagement()">Opportunities</button>
       <button id="nav-cost" role="tab" aria-controls="costDashboard" aria-selected="false" onclick="openCosts()">AI costs</button>
       <button id="nav-revenue" role="tab" aria-controls="revenueDashboard" aria-selected="false" onclick="openRevenue()">Revenue</button>
+      <button id="nav-members" role="tab" aria-controls="memberDashboard" aria-selected="false" onclick="openMembers()">Members</button>
+      <button id="nav-events" role="tab" aria-controls="eventDashboard" aria-selected="false" onclick="openEvents()">System events</button>
     </nav>
+    <section class="admin-tools" id="memberDashboard" role="tabpanel" aria-labelledby="nav-members" hidden>
+      <div class="workspace-heading"><h2>Member management</h2></div>
+      <form class="line" onsubmit="event.preventDefault();openMembers(1)">
+        <label>Account status<select id="memberStatus" onchange="openMembers(1)"><option value="all">All accounts</option><option value="test_active">Enabled</option><option value="suspended">Suspended</option></select></label>
+        <label>Billing environment<select id="memberMode" onchange="openMembers(1)"><option value="test">Test</option><option value="live">Live</option></select></label>
+        <input id="memberQuery" aria-label="Search members" placeholder="Company, registration number or email" maxlength="200"><button>Search</button>
+      </form>
+      <p><small>Suspending access does not cancel, refund, or pause Stripe billing. Manage subscriptions separately in Stripe. Restoring access still requires a valid subscription where billing is enabled.</small></p>
+      <div id="memberResults" aria-live="polite"></div>
+    </section>
+    <section class="admin-tools" id="eventDashboard" role="tabpanel" aria-labelledby="nav-events" hidden>
+      <div class="workspace-heading"><h2>System events</h2><button onclick="openEvents()">Refresh</button></div>
+      <div class="line">
+        <label>Period<select id="eventDays" onchange="openEvents()"><option value="1">Last 24 hours</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select></label>
+        <label>Service<select id="eventCategory" onchange="openEvents()"><option value="all">All services</option><option value="openai">OpenAI</option><option value="tender">Find a Tender</option><option value="mongodb">MongoDB</option><option value="stripe">Stripe</option><option value="resend">Resend</option><option value="admin">Admin</option><option value="website">Website</option></select></label>
+        <label>Severity<select id="eventLevel" onchange="openEvents()"><option value="all">All events</option><option value="error">Error</option><option value="warning">Warning</option><option value="info">Information</option></select></label>
+      </div>
+      <p><small>Recent operational errors and operator actions from the local applications. This is not an uptime monitor. No passwords, API keys or raw provider responses are recorded.</small></p>
+      <div id="eventResults" aria-live="polite"></div>
+    </section>
     <section class="admin-tools" id="management" role="tabpanel" aria-labelledby="nav-management" hidden>
       <div class="workspace-heading"><h2>Opportunity management</h2></div>
       <p><small>Archived and expired cards are hidden from customers. Editing does not change the original notice or AI history.</small></p>
@@ -504,13 +526,9 @@
           .replaceAll(">", "&gt;")
           .replaceAll('"', "&quot;");
     async function api(op, d = {}) {
-      let a = await (
-        await fetch("/", {
-          method: "POST",
-          headers: { "X-Local": "__TOKEN__" },
-          body: JSON.stringify({ op, ...d }),
-        })
-      ).json();
+      const response=await fetch("/", {method:"POST",headers:{"X-Local":"__TOKEN__"},body:JSON.stringify({op,...d})});
+      if(response.status===401){ location.reload(); throw Error("Session expired."); }
+      let a = await response.json();
       if (a.error) throw Error(a.error);
       return a;
     }
@@ -521,9 +539,9 @@
     const opt = (id, name) =>
       '<option value="' + e(id) + '">' + e(name) + "</option>";
     let managementRows=[], managePage=1, eligibleSectors=[];
-    const workspacePanels = {live:"analysisWorkspace",demo:"analysisWorkspace",history:"analysisWorkspace",management:"management",cost:"costDashboard",revenue:"revenueDashboard"};
+    const workspacePanels = {live:"analysisWorkspace",demo:"analysisWorkspace",history:"analysisWorkspace",management:"management",cost:"costDashboard",revenue:"revenueDashboard",members:"memberDashboard",events:"eventDashboard"};
     let activeWorkspace = "live", analysisView = "live";
-    const datasets = new Map(), requests = {management:0,cost:0,revenue:0};
+    const datasets = new Map(), requests = {management:0,cost:0,revenue:0,members:0,events:0};
     function selectWorkspace(key) {
       activeWorkspace = key;
       for (const id of new Set(Object.values(workspacePanels))) $(id).hidden = id !== workspacePanels[key];
@@ -578,6 +596,47 @@
         }
       }
       selectWorkspace(key);
+    }
+    async function logoutAdmin() {
+      if(busy){alert("Wait for the analysis workspace to finish before signing out.");return;}
+      try { await fetch("/logout",{method:"POST",headers:{"X-Local":"__TOKEN__"}}); location.reload(); } catch(err){ alert(String(err)); }
+    }
+    let memberPage=1;
+    async function openMembers(page=memberPage) {
+      selectWorkspace("members");
+      const request=++requests.members;
+      $("memberResults").textContent="Loading members…";
+      try {
+        const data=await api("members",{page,query:val("memberQuery"),state:val("memberStatus"),mode:val("memberMode")});
+        if(request!==requests.members) return;
+        memberPage=data.page;
+        const date=v=>v?String(v).slice(0,16).replace("T"," "):"—";
+        const currency=v=>typeof v==="number"?new Intl.NumberFormat("en-GB",{style:"currency",currency:"GBP"}).format(v/100):"—";
+        $("memberResults").innerHTML='<p>'+e(data.total)+' companies · Page '+e(data.page)+' of '+e(data.pages)+'</p>'+data.rows.map(c=>{
+          const b=c.billing||{}, suspended=c.status==="suspended";
+          return '<article><div class="workspace-heading"><div><h3>'+e(c.name)+'</h3><small>'+e(c.registration||"")+' '+e(c.postcode||"")+' · Joined '+e(date(c.created))+'</small></div><span class="status-tag">'+(suspended?"Suspended":"Enabled")+'</span></div>'+
+            '<div class="cost-grid"><div><small>Selected plan</small><strong>'+e(c.plan)+' · '+e(c.interval||"—")+'</strong></div><div><small>Stripe ('+e(data.mode)+')</small><strong>'+e(b.status||"Not subscribed")+'</strong></div><div><small>Paid invoice / recurring amount</small><strong>'+e(b.paid?"Paid":"Unpaid or not synced")+' · '+e(currency(b.amount))+'</strong></div><div><small>Period end</small><strong>'+e(date(b.period_end))+'</strong></div></div>'+
+            '<p>Primary sector: '+e(c.sector||"Not selected")+' · Billing plan: '+e(b.plan||"—")+' '+e(b.interval||"")+(b.cancel_at_end?' · Cancellation scheduled':'')+'</p><p>'+e(c.website||"")+' '+e(c.phone||"")+'</p>'+
+            '<div class="table-wrap"><table><thead><tr><th>Name / email</th><th>Role</th><th>Email status</th><th>Last sign in (UTC)</th></tr></thead><tbody>'+c.members.map(m=>'<tr><td>'+e(m.name)+'<br>'+e(m.email)+'</td><td>'+e(m.role)+'</td><td>'+e(m.pending?"Invitation pending":m.verified?"Verified":"Unverified")+'</td><td>'+e(date(m.last_login))+'</td></tr>').join("")+'</tbody></table></div>'+
+            '<button class="'+(suspended?'':'remove-opportunity')+'" onclick="changeMember('+e(JSON.stringify(c.id))+','+e(JSON.stringify(suspended?"test_active":"suspended"))+')">'+(suspended?"Restore access":"Suspend access")+'</button></article>';
+        }).join("")+ (data.total?'':'<p>No members match your search.</p>')+
+        '<div class="line"><button '+(data.page<=1?'disabled':'')+' onclick="openMembers('+(data.page-1)+')">Previous</button><button '+(data.page>=data.pages?'disabled':'')+' onclick="openMembers('+(data.page+1)+')">Next</button></div>';
+      }catch(err){if(request===requests.members)$("memberResults").textContent=String(err);}
+    }
+    async function changeMember(id,state) {
+      if(!confirm(state==="suspended"?"Suspend access for this entire company and sign out all users? This will NOT cancel Stripe charges.":"Restore access for this company? Existing billing rules still apply."))return;
+      try {await api("member_status",{id,state});if(activeWorkspace==="members")await openMembers();}catch(err){alert(String(err));}
+    }
+    async function openEvents() {
+      selectWorkspace("events");
+      const request=++requests.events;
+      $("eventResults").textContent="Loading system events…";
+      try{
+        const d=await api("system_events",{category:val("eventCategory"),level:val("eventLevel"),days:Number(val("eventDays"))});
+        if(request!==requests.events)return;
+        $("eventResults").innerHTML='<p>'+e(d.total)+' matching events (latest 250 shown)</p>'+(d.rows.length?
+          '<div class="table-wrap"><table><thead><tr><th>Time (UTC)</th><th>Service</th><th>Severity</th><th>Event</th><th>Source</th></tr></thead><tbody>'+d.rows.map(r=>'<tr><td>'+e(String(r.at).slice(0,19).replace("T"," "))+'</td><td>'+e(r.category)+'</td><td><span class="status-tag">'+e(r.level)+'</span></td><td>'+e(r.action.replaceAll("_"," "))+(r.code?' · HTTP '+e(r.code):'')+'</td><td>'+e(r.source)+'</td></tr>').join("")+'</tbody></table></div>':'<p>No events in this period.</p>');
+      }catch(err){if(request===requests.events)$("eventResults").textContent=String(err);}
     }
     function updateManagementLock() {
       $("managementBusy").hidden = !busy;

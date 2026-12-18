@@ -6,11 +6,14 @@ from ai.valuation import valuation
 from ai.research import research
 from datetime import datetime, timezone, timedelta
 from urllib.request import urlopen, Request
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ai.context import build, read
 from pathlib import Path
 import opportunity_store
+from admin_security import AdminAuth
+import admin_members
+import system_events
 from work_location import work_location
 
 os.chdir(Path(__file__).parent)
@@ -194,6 +197,7 @@ def select(rows, method, limit, checked):
 
 cache = {}
 token = secrets.token_urlsafe()
+admin_auth = AdminAuth()
 lock = threading.Lock()
 
 
@@ -409,6 +413,7 @@ def invoke(batch, index):
                     revised["sources"] = [p["url"] for p in pages]
                     v = revised
     except Exception as exc:
+        system_events.record("openai","analysis_failed",code=getattr(exc,"code",None))
         halt = isinstance(exc, OSError)
         if v is None:
             error = str(exc) or "Invalid response"
@@ -476,6 +481,7 @@ def publish_run(n, only=None):
         try:
             states[i] = opportunity_store.save_card(raw, card, result, x["version"], n, stage(raw))
         except opportunity_store.StoreError as exc:
+            system_events.record("mongodb","publication_failed")
             states[i] = {"state": "failed", "error": str(exc)}
         with db() as c:
             c.execute("update runs set publication=? where n=?", (json.dumps(states), n))
@@ -662,6 +668,14 @@ def cost_dashboard(days=30):
 
 def action(d):
     op = d["op"]
+    if op == "members":
+        return admin_members.list_members(d.get("query",""),d.get("state","all"),d.get("page",1),d.get("mode","test"))
+    if op == "member_status":
+        result=admin_members.set_member_status(d["id"],d["state"])
+        system_events.record("admin","company_suspended" if d["state"]=="suspended" else "company_restored","info")
+        return result
+    if op == "system_events":
+        return system_events.read_events(d.get("category","all"),d.get("level","all"),int(d.get("days",7)))
     if op == "revenue_dashboard":
         from revenue_dashboard import report
         return report(d.get("mode","test"),d.get("days",30))
@@ -737,31 +751,83 @@ def action(d):
 
 
 class Handler(BaseHTTPRequestHandler):
-    def send(self, b, m):
-        self.send_response(200)
+    def send(self, b, m, status=200, extra=None):
+        self.send_response(status)
         self.send_header("Content-Type", m + "; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for k,v in (extra or {}).items():
+            self.send_header(k,v)
         self.end_headers()
         self.wfile.write(b.encode())
 
+    def safe_request(self):
+        host=self.headers.get("Host")
+        origin=self.headers.get("Origin")
+        return host=="127.0.0.1:8741" and (not origin or origin=="http://127.0.0.1:8741") and self.headers.get("Sec-Fetch-Site")!="cross-site"
+
+    def login_page(self, error="", status=200):
+        self.send(Path("admin-login.html").read_text().replace("__ERROR__", '<p class="error">'+error+'</p>' if error else ""), "text/html",status)
+
     def do_GET(self):
-        if self.headers.get("Host") != "127.0.0.1:8741":
+        if not self.safe_request():
             return self.send_error(403)
-        self.send(
-            Path("index.html").read_text().replace("__TOKEN__", token), "text/html"
-        )
+        if self.path not in ("/","/login"):
+            return self.send_error(404)
+        raw=admin_auth.read_cookie(self.headers.get("Cookie"))
+        if not admin_auth.valid(raw):
+            return self.login_page()
+        self.send(Path("index.html").read_text().replace("__TOKEN__", token), "text/html")
 
     def do_POST(self):
+        if not self.safe_request():
+            return self.send_error(403)
+        raw=admin_auth.read_cookie(self.headers.get("Cookie"))
+        if self.path=="/login":
+            try:
+                length=int(self.headers.get("Content-Length","0"))
+                if not 0<length<=4096:
+                    return self.send_error(400)
+                form=parse_qs(self.rfile.read(length).decode())
+                session,error=admin_auth.login(form.get("username",[""])[0],form.get("password",[""])[0])
+            except (ValueError,UnicodeError):
+                return self.send_error(400)
+            if not session:
+                system_events.record("admin","sign_in_failed","warning")
+                return self.login_page("Too many attempts. Try again in five minutes." if error=="rate_limited" else "Invalid username or password.",429 if error=="rate_limited" else 401)
+            return self.send("","text/plain",303,{"Location":"/","Set-Cookie":f"ot_admin={session}; HttpOnly; SameSite=Strict; Path=/; Max-Age={admin_auth.ttl}"})
+        if not admin_auth.valid(raw):
+            return self.send(json.dumps({"error":"Admin session expired. Sign in again."}),"application/json",401)
         if self.headers.get("X-Local") != token:
             return self.send_error(403)
+        if self.path=="/logout":
+            admin_auth.logout(raw)
+            return self.send("{}","application/json",extra={"Set-Cookie":"ot_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"})
+        if self.path!="/":
+            return self.send_error(404)
+        op=""
         try:
-            v = action(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-        except Exception as e:
-            v = {"error": str(e) or "Unexpected response"}
+            length=int(self.headers.get("Content-Length","0"))
+            if not 0<length<=2*1024*1024:
+                return self.send_error(400)
+            d=json.loads(self.rfile.read(length))
+            op=d.get("op","")
+            v=action(d)
+        except Exception as exc:
+            category={"live":"tender","members":"mongodb","member_status":"mongodb","opportunities":"mongodb","edit_opportunity":"mongodb","opportunity_lifecycle":"mongodb","publish_card":"mongodb","delete_opportunity":"mongodb","revenue_dashboard":"mongodb","run":"openai","start":"openai"}.get(op,"admin")
+            system_events.record(category,"request_failed",code=getattr(exc,"code",None))
+            # Mongo exceptions may contain credentials or topology, never expose them.
+            v={"error": ("Database operation failed. Check system events and MongoDB configuration." if category=="mongodb" and not isinstance(exc,(ValueError,opportunity_store.StoreError)) else str(exc) or "Unexpected response")}
         self.send(json.dumps(v), "application/json")
 
 
 if __name__ == "__main__":
     init()
     print("http://127.0.0.1:8741", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", 8741), Handler).serve_forever()
+    print("Admin username: "+admin_auth.username,flush=True)
+    if admin_auth.generated:
+        print("Admin password (changes on restart): "+admin_auth.password,flush=True)
+    print("Admin is bound to loopback only.",flush=True)
+    ThreadingHTTPServer(("127.0.0.1",8741),Handler).serve_forever()
