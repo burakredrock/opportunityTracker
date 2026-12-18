@@ -1,111 +1,35 @@
 import Link from "next/link";
-import { prices, money, billingMode } from "@/lib/billing-model";
-import { ArrowRight, Check, Info } from "lucide-react";
-const plans = [
-  {
-    id: "starter",
-    name: "Starter",
-    description: "For independent suppliers focused on one market.",
-    price: prices.starter,
-    features: [
-      "One supplier sector",
-      "Full published opportunity details",
-      "Unlimited browsing and saved leads",
-      "Daily opportunity alerts (planned)",
-      "One user",
-    ],
-  },
-  {
-    id: "professional",
-    name: "Professional",
-    description: "For teams developing business across multiple markets.",
-    price: prices.professional,
-    features: [
-      "All supplier sectors",
-      "Everything in Starter",
-      "Advanced opportunity filters",
-      "CSV export",
-      "Up to three team members",
-    ],
-  },
-];
-export function Pricing() {
+import { billingMode, type Interval } from "@/lib/billing-model";
+import { plans, type Plan } from "@/lib/membership";
+import { ArrowRight, Info, ShieldCheck } from "lucide-react";
+import { PeriodSwitch, PlanPrice, PlanFeatures, planDetails } from "./plan-summary";
+
+export function Pricing({interval}: {interval: Interval}) {
   const mode = billingMode();
   return (
     <div className="container inner-page pricing-page">
       <div className="center-heading">
-        <div className="eyebrow">MEMBERSHIP</div>
-        <h1>
-          One new customer can
-          <br />
-          change your month.
-        </h1>
-        <p>
-          Choose the level of contract intelligence that fits your business.
-        </p>
-        <span className="subtle-badge">Monthly or annual membership</span>
+        <h1>Choose your membership</h1>
+        <p>Find sales opportunities in the markets that matter to your business.</p>
       </div>
+      <div className="pricing-period"><PeriodSwitch interval={interval} href={p=>"/pricing?interval="+p}/></div>
       <div className="pricing-grid">
-        {plans.map((p) => (
-          <article
-            className={
-              "plan-card" + (p.id === "professional" ? " featured" : "")
-            }
-            key={p.id}
-          >
-            <div className="plan-header">
-              <h2>{p.name}</h2>
-              {p.id === "professional" && (
-                <span className="subtle-badge available">
-                  For growing teams
-                </span>
-              )}
-            </div>
-            <p>{p.description}</p>
-            <div className="plan-price">
-              <strong>{money(p.price.month)}</strong>
-              <span>/ month</span>
-            </div>
-            <p className="tiny muted">
-              Billed monthly · or {money(p.price.year)} billed annually
-            </p>
-            <Link
-              href={"/register?plan=" + p.id + "&interval=month"}
-              className={
-                "button full " +
-                (p.id === "professional" ? "primary" : "secondary")
-              }
-            >
-              Choose monthly <ArrowRight size={17} />
+        {(["starter","professional"] as Plan[]).map(plan => (
+          <article className={"plan-card pricing-offer"+(plan==="professional"?" featured":"")} key={plan}>
+            <div className="plan-header"><h2>{plans[plan].name}</h2></div>
+            <p>{planDetails[plan].description}</p>
+            <div className="pricing-amount"><PlanPrice plan={plan} interval={interval}/></div>
+            <Link href={"/register?plan="+plan+"&interval="+interval} className={"button full "+(plan==="professional"?"primary":"secondary")}>
+              Choose {plans[plan].name} <ArrowRight size={17}/>
             </Link>
-            <Link href={"/register?plan=" + p.id + "&interval=year"} className="button secondary full">Choose annual · {money(p.price.year)} <ArrowRight size={17}/></Link>
-            <div className="detail-divider" />
-            <h3>Membership features</h3>
-            <ul>
-              {p.features.map((f) => (
-                <li key={f}>
-                  <Check size={18} />
-                  {f}
-                </li>
-              ))}
-            </ul>
+            <div className="detail-divider"/>
+            <PlanFeatures plan={plan}/>
           </article>
         ))}
       </div>
-      <div className="notice-banner neutral pricing-note">
-        <Info size={20} />
-        <span>
-          {mode==="test" ? "Stripe test mode — no real payments are collected." : mode==="live" ? "Secure recurring payments through Stripe." : "Product preview — payments are not enabled."} Email alerts are not yet available.
-        </span>
-      </div>
-      <div className="center-links">
-        <Link href="/opportunities">
-          Explore opportunities <ArrowRight size={16} />
-        </Link>
-        <Link href="/dashboard">
-          Member dashboard <ArrowRight size={16} />
-        </Link>
-      </div>
+      <div className="pricing-trust"><ShieldCheck size={17} aria-hidden="true"/> Secure checkout via Stripe · Cancel at the end of your billing period</div>
+      {mode!=="live" && <div className="notice-banner neutral pricing-note"><Info size={20}/><span>{mode==="test"?"Stripe test mode — no real payments are collected.":mode==="preview"?"Product preview — payments are not enabled.":"Billing is not configured yet."}</span></div>}
+      <div className="center-links"><Link href="/opportunities">Explore opportunities <ArrowRight size={16}/></Link><Link href="/login">Already a member? Sign in <ArrowRight size={16}/></Link></div>
     </div>
   );
 }

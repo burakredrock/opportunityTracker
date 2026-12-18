@@ -16,7 +16,7 @@ export async function POST(r: Request) {
   const tab =
     action === "profile"
       ? "profile"
-      : ["plan","sector"].includes(action)
+      : ["plan","sector","billing_selection"].includes(action)
         ? "subscription"
         : ["invite", "remove"].includes(action)
           ? "team"
@@ -34,7 +34,7 @@ export async function POST(r: Request) {
     );
   } catch (e) {
     return redirectTo(
-      "/dashboard?tab=" + tab + "&error=" + encodeURIComponent(errorText(e)),
+      "/dashboard?tab=" + tab + (action==="billing_selection"?"&change=1&interval="+(f.get("interval")==="year"?"year":"month"):"") + "&error=" + encodeURIComponent(errorText(e)),
     );
   }
 }

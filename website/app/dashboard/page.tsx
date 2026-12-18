@@ -4,6 +4,8 @@ import { getAccount } from "@/lib/session";
 import { NoticeExplorer } from "@/components/notice-ui";
 import Link from "next/link";
 import { headers } from "next/headers";
+import { CheckoutSummary } from "@/components/checkout-summary";
+import { hasCurrentSubscription } from "@/lib/billing-model";
 import { Dashboard } from "@/components/dashboard";
 export const metadata: Metadata = { title: "Dashboard" };
 export default async function Page({
@@ -37,6 +39,9 @@ export default async function Page({
       </div>
     );
   }
+  const awaitingCheckout = account.role==="admin" && account.billingMode!=="preview" && !hasCurrentSubscription(account.billing);
+  if (awaitingCheckout && (initial.tab==="subscription" || !initial.tab))
+    return <CheckoutSummary account={account} initial={initial}/>;
   const h = await headers();
   const host = h.get("host") || "localhost:3000";
   const protocol = h.get("x-forwarded-proto") === "https" ? "https" : "http";

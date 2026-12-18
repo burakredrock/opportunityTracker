@@ -15,7 +15,7 @@ import {
   plans,
   type Plan,
 } from "./membership";
-import { billingMode, isInterval, type Interval, type BillingState } from "./billing-model";
+import { billingMode, isInterval, hasCurrentSubscription, type Interval, type BillingState } from "./billing-model";
 import { companyEntitlement } from "./billing";
 import type { Sector } from "./opportunities";
 
@@ -337,7 +337,7 @@ export async function loadAccount(raw: string): Promise<Account | null> {
     ...user
   } = record;
   const billing = await companyEntitlement(company._id);
-  const plan = billing.data?.plan || company.plan;
+  const plan = (hasCurrentSubscription(billing.data) && billing.data?.plan) || company.plan;
   return {
     user, company, role: slot.role, plan, sector: company.sector,
     entitled: billing.active && (plan === "professional" || (slot.role === "admin" && !!company.sector)),
@@ -360,7 +360,7 @@ export async function getInvitation(raw: string) {
   );
   if (!company || !member) return null;
   const billing = await companyEntitlement(company._id);
-  if ((billing.data?.plan || company.plan) !== "professional") return null;
+  if (((hasCurrentSubscription(billing.data) && billing.data?.plan) || company.plan) !== "professional") return null;
   return { company, member };
 }
 async function changeCompany(company: Company, changes: Partial<Company>) {
@@ -442,7 +442,22 @@ export async function updateAccount(a: Account, f: FormData) {
   if (a.role !== "admin")
     return fail("Only the company admin can make this change.");
   if (action === "profile") await changeCompany(company, profile(f));
-  else if (action === "sector") {
+  else if (action === "billing_selection") {
+    if (!["test","live"].includes(a.billingMode) || hasCurrentSubscription(a.billing))
+      return fail("Manage your existing subscription through Stripe.");
+    const plan=field(f,"plan"), interval=field(f,"interval");
+    if(!isPlan(plan) || !isInterval(interval)) return fail("Select a valid membership and billing period.");
+    if(plan==="starter") {
+      const nextSector=field(f,"sector") || company.sector;
+      if(!isSector(nextSector)) return fail("Choose your supplier sector.");
+      if(a.billing?.subscriptionId && !canChangeSector(company.sector,nextSector,company.sectorChangedAt))
+        return fail("The sector can be changed once every 30 days.");
+      await changeCompany(company,{plan,billingInterval:interval,sector:nextSector,
+        sectorChangedAt:company.sector===nextSector?company.sectorChangedAt:new Date()});
+    } else {
+      await changeCompany(company,{plan,billingInterval:interval});
+    }
+  } else if (action === "sector") {
     const next = field(f, "sector");
     if (!isSector(next)) return fail("Select a supplier sector.");
     if (!canChangeSector(company.sector, next, company.sectorChangedAt)) return fail("The sector can be changed once every 30 days.");

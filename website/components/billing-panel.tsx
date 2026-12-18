@@ -1,51 +1,56 @@
-import { money,prices,type Interval } from "@/lib/billing-model";
+import Link from "next/link";
+import { ArrowRight, CalendarDays, CreditCard, Download, ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
+import { money, hasCurrentSubscription } from "@/lib/billing-model";
 import type { Account } from "@/lib/accounts";
-import type { Plan } from "@/lib/membership";
+import { plans } from "@/lib/membership";
 import { SectorSelect } from "./auth-preview";
 import { invoiceHistory } from "@/lib/billing";
 
 export async function BillingPanel({account,initial}:{account:Account;initial:Record<string,string>}) {
   const {billing:b,billingMode:mode,company,role,entitled}=account;
-  const admin=role==="admin", hasSubscription=!!b?.subscriptionId && !["canceled","incomplete_expired"].includes(b.status||"");
-  const selectedInterval=company.billingInterval||"month";
-  const invoices=admin ? await invoiceHistory(account).catch(()=>null):[];
+  const admin=role==="admin";
+  const hasSubscription=hasCurrentSubscription(b);
+  const invoices=admin && b?.customerId ? await invoiceHistory(account).catch(()=>null):[];
   const status=b?.status||"not subscribed";
-  return <div className="membership-stack">
-    <section className="surface preview-form">
-      <h3>Membership &amp; billing</h3>
-      <p><strong>{account.plan==="starter"?"Starter":"Professional"}</strong> · {status.replaceAll("_"," ")}{entitled ? " · access enabled":" · opportunity details locked"}</p>
-      {mode==="test" && <p className="notice-banner neutral">Stripe test mode — no real money will be collected.</p>}
-      {mode==="unconfigured" && <p className="notice-banner">Billing is not configured correctly. Contact the administrator.</p>}
-      {initial.checkout==="returned" && <p className="notice-banner neutral">Checkout returned. Access is enabled only after Stripe confirms payment. Refresh billing if confirmation is still pending.</p>}
-      {initial.checkout==="canceled" && <p className="notice-banner neutral">Checkout was canceled. No membership change has been assumed.</p>}
-      {initial.checkout==="refresh" && <p className="notice-banner neutral">Returned from Stripe. Use Refresh billing to retrieve any changes not yet received by webhook.</p>}
-      {b?.amount && b.interval && <p>{money(b.amount)} / {b.interval} · {b.cancelAtEnd?"Cancels at period end":"Current period ends"} {b.periodEnd ? new Date(b.periodEnd).toLocaleDateString("en-GB"):"—"}</p>}
-      {!admin?<p>Your company administrator manages payment and subscription changes.</p>:<>
-        <form method="post" action="/api/auth/account">
-          <input name="action" type="hidden" value="sector"/>
-          <label>Starter sector <SectorSelect selected={company.sector}/></label>
-          <p className="tiny muted">Required for Starter access. You may change your sector once every 30 days. Professional includes all sectors.</p>
-          <button className="button secondary">Save sector</button>
-        </form>
-        {!hasSubscription && mode!=="unconfigured" && <form action="/api/billing/checkout" method="post" className="membership-stack">
-          <h3>Choose a subscription</h3>
-          <label>Plan<select name="plan" defaultValue={account.plan}><option value="starter">Starter — 1 user, 1 sector</option><option value="professional">Professional — 3 users, all sectors</option></select></label>
-          <fieldset className="billing-choices"><legend>Billing interval</legend>
-          {(["month","year"] as Interval[]).map(i=><label key={i}><input type="radio" name="interval" value={i} defaultChecked={i===selectedInterval}/><span>{i==="month"?"Monthly":"Annual"}<small>Starter {money(prices.starter[i])} · Professional {money(prices.professional[i])}</small></span></label>)}
-          </fieldset>
-          <p className="tiny muted">Recurring payment. Stripe Checkout confirms the final total and renewal terms before you pay.</p>
-          <button className="button primary">Continue to secure checkout</button>
-        </form>}
-        {b?.customerId && <div className="membership-stack">
-          <form action="/api/billing/portal" method="post"><button className="button primary">Manage billing in Stripe</button></form>
-          <p className="tiny muted">Change plan or billing interval, update payment details, cancel at the end of the billing period, or download invoices. Stripe displays any prorated charge or credit before confirming changes. Additional team members lose access on Starter; select a Starter sector before switching.</p>
-          <form action="/api/billing/refresh" method="post"><button className="button secondary">Refresh billing</button></form>
+  const needsSector=admin && account.plan==="starter" && !company.sector;
+  const date=b?.periodEnd?new Date(b.periodEnd).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"Europe/London"}):"—";
+  return <div className="billing-settings">
+    {mode==="test"&&<p className="notice-banner neutral">Stripe test mode — no real money is collected.</p>}
+    {mode==="unconfigured"&&<p className="notice-banner" role="alert">Billing is not configured correctly. Contact the administrator.</p>}
+    {initial.checkout==="returned"&&<p className="notice-banner neutral">Stripe confirmation is pending. Refresh billing to check your latest subscription status.</p>}
+    <section className="surface billing-card">
+      <div className="billing-card-header">
+        <div><span className="tiny muted">Current membership</span><h3>{plans[account.plan].name}</h3></div>
+        <span className={"billing-status "+(entitled?"active":"inactive")}><span/>{entitled?"Active":needsSector&&status==="active"?"Choose your sector":status.replaceAll("_"," ")}</span>
+      </div>
+      <div className="billing-current-price">{b?.amount&&b.interval?<><strong>{money(b.amount)}</strong><span>/ {b.interval}</span></>:<span>Awaiting payment</span>}</div>
+      <div className="billing-facts">
+        <div><CalendarDays size={18}/><span>{b?.cancelAtEnd?"Access ends":"Current period ends"}<strong>{date}</strong></span></div>
+        <div><ShieldCheck size={18}/><span>Opportunity access<strong>{entitled?(account.plan==="starter"?company.sector:"All sectors"):"Locked"}</strong></span></div>
+      </div>
+      {needsSector&&<p className="notice-banner neutral">Select your Starter sector below to unlock the opportunity details included in your membership.</p>}
+      {b?.cancelAtEnd&&<p className="notice-banner neutral">Cancellation scheduled. Access remains available for the paid billing period.</p>}
+      {!admin?<p className="muted">Your company administrator manages payments and subscription changes.</p>:<>
+        {b?.customerId&&<div className="billing-actions">
+          <form action="/api/billing/portal" method="post"><button className="button primary"><CreditCard size={17}/> Manage billing <ExternalLink size={15}/></button></form>
+          <form action="/api/billing/refresh" method="post"><button className="button secondary"><RefreshCw size={16}/> Refresh billing</button></form>
         </div>}
+        {hasSubscription&&<p className="muted tiny">In Stripe you can change plan or billing interval, update your card, download invoices, or cancel your subscription. Additional team members lose access if you switch to Starter.</p>}
+        {entitled&&<Link className="summary-change billing-explore" href="/dashboard?tab=opportunities">Explore your opportunities <ArrowRight size={16}/></Link>}
       </>}
     </section>
-    {admin&&<section className="surface preview-form"><h3>Invoice history</h3>
-      {invoices===null?<p>Invoice history temporarily unavailable.</p>:!invoices.length?<p>No invoices synced yet.</p>:<div className="legal-table-wrap"><table className="legal-table"><thead><tr><th>Invoice</th><th>Date</th><th>Status</th><th>Paid / due</th><th>Document</th></tr></thead><tbody>{invoices.map((i,n)=><tr key={n}><td>{i.number}</td><td>{i.date.toLocaleDateString("en-GB")}</td><td>{i.status}</td><td>{money(i.amountPaid)} / {money(i.amountDue)}</td><td>{i.hostedUrl&&<a href={i.hostedUrl} target="_blank" rel="noreferrer">View </a>}{i.pdf&&<a href={i.pdf} target="_blank" rel="noreferrer">PDF</a>}</td></tr>)}</tbody></table></div>}
-      <p className="tiny muted">Your Stripe billing portal also contains invoices and download options.</p>
+    {admin&&<details className="surface billing-card billing-sector" open={needsSector||undefined}>
+      <summary>{account.plan==="starter"?"Manage your sector":"Starter sector (only needed if switching to Starter)"}</summary>
+      <form method="post" action="/api/auth/account" className="auth-form change-plan-form">
+        <input name="action" type="hidden" value="sector"/>
+        <label>Supplier sector <SectorSelect selected={company.sector}/></label>
+        <p className="tiny muted">You may change your sector once every 30 days. Professional includes all sectors.</p>
+        <button className="button secondary" type="submit">Save sector</button>
+      </form>
+    </details>}
+    {admin&&<section className="surface billing-card invoice-card">
+      <h3>Invoice history</h3>
+      {invoices===null?<p className="muted">Invoice history temporarily unavailable.</p>:!invoices.length?<p className="muted">No invoices synced yet.</p>:<div className="legal-table-wrap"><table className="legal-table"><thead><tr><th>Invoice</th><th>Date</th><th>Status</th><th>Paid / due</th><th>Document</th></tr></thead><tbody>{invoices.map((i,n)=><tr key={n}><td>{i.number}</td><td>{i.date.toLocaleDateString("en-GB")}</td><td>{i.status}</td><td>{money(i.amountPaid)} / {money(i.amountDue)}</td><td className="invoice-links">{i.hostedUrl&&<a href={i.hostedUrl} target="_blank" rel="noreferrer">View</a>}{i.pdf&&<a href={i.pdf} target="_blank" rel="noreferrer" aria-label={"Download "+i.number}><Download size={15}/> PDF</a>}</td></tr>)}</tbody></table></div>}
     </section>}
   </div>;
 }

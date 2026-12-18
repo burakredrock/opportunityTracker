@@ -1,5 +1,6 @@
 """Integration test: real Next server, wire-protocol mock Mongo, no live credentials."""
 import json
+from html.parser import HTMLParser
 import hashlib, hmac
 import mongomock
 from pymongo.errors import DuplicateKeyError
@@ -122,6 +123,17 @@ try:
         raise AssertionError("Website failed to start. Run npm run build first.")
     assert len(guest["opportunities"]) == 2
     assert "PRIVATE" not in json.dumps(guest)
+    class Markup(HTMLParser):
+        def __init__(self, source):
+            super().__init__()
+            self.nodes=[]
+            self.feed(source)
+        def handle_starttag(self, tag, attrs):
+            self.nodes.append((tag,dict(attrs)))
+        def controls(self, name):
+            return [(tag,attrs) for tag,attrs in self.nodes if tag in ("input","select") and attrs.get("name")==name]
+        def links(self):
+            return [attrs.get("href") for tag,attrs in self.nodes if tag=="a"]
     with sync_playwright() as pw:
         # API integration runs independently of the browser executable.
         api = pw.request.new_context(base_url=base)
@@ -134,12 +146,45 @@ try:
         assert "/terms-and-conditions" in api.get("/account-conditions").url
         cookie_html = api.get("/cookie-policy").text()
         assert "ot_session" in cookie_html and "ot_guest_saved" in cookie_html
-        form_html = api.get("/register?plan=starter").text()
+        pricing=api.get("/pricing?interval=year")
+        assert pricing.ok and "£379.99" in pricing.text() and "£749.99" in pricing.text()
+        assert "/register?plan=starter&interval=year" in Markup(pricing.text()).links()
+        assert "/register?plan=professional&interval=year" in Markup(pricing.text()).links()
+        assert "/pricing" in api.get("/register").url
+        form_html = api.get("/register?plan=starter&interval=year").text()
+        form=Markup(form_html)
+        assert form.controls("plan")==[("input",{"type":"hidden","name":"plan","value":"starter"})],form.controls("plan")
+        assert form.controls("interval")==[("input",{"type":"hidden","name":"interval","value":"year"})],form.controls("interval")
+        assert "£379.99" in form_html and len(form.controls("sector"))==1
+        pro_form=api.get("/register?plan=professional&interval=month").text()
+        assert "£69.99" in pro_form and not Markup(pro_form).controls("sector")
+
         assert 'name="termsVersion"' in form_html and 'href="/terms-and-conditions"' in form_html
         payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-18-billing-v1"}
         if billing_test:
             assert "/verify-email" in api.post("/api/auth/register",form={**payload,"interval":"year"}).url
-            assert "tab=subscription" in verify(api,payload["email"],payload["password"]).url
+            verified=verify(api,payload["email"],payload["password"])
+            assert "tab=subscription" in verified.url
+            def assert_order(r, plan, interval, amount):
+                assert r.ok and "Complete your membership" in r.text() and amount in r.text()
+                markup=Markup(r.text())
+                assert markup.controls("plan")==[("input",{"type":"hidden","name":"plan","value":plan})]
+                assert markup.controls("interval")==[("input",{"type":"hidden","name":"interval","value":interval})]
+                assert not markup.controls("sector")
+                assert not any(t=="input" and a.get("type")=="radio" for t,a in markup.nodes)
+                assert sum(t=="form" and a.get("action")=="/api/billing/checkout" for t,a in markup.nodes)==1
+            assert_order(verified,"starter","year","£379.99")
+            # A user can intentionally change and return to the summary without re-registering.
+            changed=api.post("/api/auth/account",form={"action":"billing_selection","plan":"professional","interval":"month"})
+            assert_order(changed,"professional","month","£69.99")
+            assert_order(api.get("/dashboard?tab=subscription&checkout=canceled"),"professional","month","£69.99")
+            stale=api.post("/api/billing/checkout",form={"plan":"starter","interval":"year"})
+            assert "error=" in stale.url
+            assert not db.billing.find_one({})
+            changed=api.post("/api/auth/account",form={"action":"billing_selection","plan":"starter","interval":"year","sector":payload["sector"]})
+            assert_order(changed,"starter","year","£379.99")
+            assert "Change membership" in api.get("/dashboard?tab=subscription&change=1").text()
+
             def visible(): return [bool(n.get("member")) for n in api.get("/api/opportunities").json()["opportunities"]]
             def stripe_read():
                 with open(stripe_file) as f: return json.load(f)
@@ -172,7 +217,10 @@ try:
             assert db.billing_invoices.count_documents({})==1
             assert event("checkout.session.completed").ok
             assert db.billing_invoices.count_documents({})==1
-            assert "TEST-1" in api.get("/dashboard?tab=subscription").text()
+            paid_page=api.get("/dashboard?tab=subscription").text()
+            assert "TEST-1" in paid_page and "Manage billing" in paid_page and "Continue to secure payment" not in paid_page
+            assert "error=" in api.post("/api/auth/account",form={"action":"billing_selection","plan":"professional","interval":"month"}).url
+
             portal=api.post("/api/billing/portal",max_redirects=0)
             assert portal.headers["location"].startswith("https://billing.stripe.com/"),portal.headers
             s=stripe_read();assert len(s["prices"])==4
@@ -185,7 +233,9 @@ try:
             team=pw.request.new_context(base_url=base)
             team_token=parse_qs(urlparse(email_link("billing-team@example.invalid","/join")).query)["token"][0]
             assert "/verify-email" in team.post("/api/auth/join",form={"token":team_token,"firstName":"Bill","lastName":"Team","password":"team-password-123","terms":"yes","termsVersion":"2026-12-18-billing-v1"}).url
-            assert "/dashboard" in verify(team,"billing-team@example.invalid","team-password-123").url
+            team_verified=verify(team,"billing-team@example.invalid","team-password-123")
+            assert "/dashboard" in team_verified.url and "tab=subscription" not in team_verified.url
+
             assert team.get("/api/opportunities/export").ok
             assert team.post("/api/billing/portal").status==403
             s=stripe_read();s["subscription"]["items"]["data"][0]["price"]=s["prices"]["price_ot_starter_month_3999"];stripe_write(s)
@@ -334,7 +384,7 @@ try:
         assert "/verify-email" in page.url, page.url
         page.goto(email_link("demo@example.invalid"))
         page.get_by_label("Password",exact=True).fill("test-password-only")
-        page.get_by_role("button",name="Verify and sign in").click()
+        page.get_by_role("button",name="Verify and continue").click()
         assert "/dashboard" in page.url, page.url
         assert "Test Company" in page.inner_text("body")
         assert "PRIVATE COMPANY" in page.inner_text("body")
@@ -388,7 +438,7 @@ try:
         assert "/verify-email" in team_page.url, team_page.url
         team_page.goto(email_link("colleague@example.invalid"))
         team_page.get_by_label("Password",exact=True).fill("colleague-password")
-        team_page.get_by_role("button",name="Verify and sign in").click()
+        team_page.get_by_role("button",name="Verify and continue").click()
         assert "/dashboard" in team_page.url, team_page.url
         assert team.request.get(base+"/api/opportunities/export").status == 200
         denied = team.request.post(base+"/api/auth/account", form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})

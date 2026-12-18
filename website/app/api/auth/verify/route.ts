@@ -26,7 +26,11 @@ export async function POST(r:Request) {
         path=teamLocation(failed)+(failed.length?"&emailFailed=1":"&emailSent=1");
       }
     } catch { path="/dashboard?tab=team&emailFailed=1"; }
-    if(billingMode() !== "preview") path="/dashboard?tab=subscription&welcome=1";
+    if(billingMode() !== "preview") {
+      const company=await (await database()).collection("companies").findOne({_id:user.companyId} as any);
+      const admin=company?.members?.some((m: {userId?:string;role?:string})=>m.userId===user.userId && m.role==="admin");
+      if(admin) path="/dashboard?tab=subscription&welcome=1"+(path.includes("emailFailed=1")?"&emailFailed=1":"");
+    }
     return await signIn(r,user,path);
   } catch(e) {
     return redirectTo("/verify-email?"+(validToken(raw)?"token="+raw+"&":"")+"error="+encodeURIComponent(errorText(e)));

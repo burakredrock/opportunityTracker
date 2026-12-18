@@ -75,7 +75,7 @@ export function sendVerification(address: string, raw: string) {
     to: address,
     subject: "Verify your email — Opportunity Tracker",
     heading: "Verify your email address",
-    body: "Thank you for creating an Opportunity Tracker account. Confirm your email address to activate your membership.",
+    body: "Thank you for creating an Opportunity Tracker account. Confirm your email address to continue to your account.",
     button: "Verify email",
     link: appOrigin() + "/verify-email?token=" + raw,
     note: "This link expires in 24 hours. You will need the password you chose during registration. If you did not create this account, ignore this email.",

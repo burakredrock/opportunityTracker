@@ -134,3 +134,13 @@ Automated test suite: `npm run test`, `npm run build`, then from the repo root
 `BILLING_TEST=1 API_ONLY=1 python website_browser_test.py` (mock Stripe,
 Resend and MongoDB) and `python revenue_test.py`. Do not use real card details
 in test mode.
+
+### Membership onboarding
+
+Pricing uses a single monthly/annual switch. Registration retains the selected
+plan and interval in the company record without asking again; after email
+verification, an unpaid administrator sees a focused order summary. The only
+way to change an unpaid selection is the optional Change plan flow; the
+checkout endpoint rejects stale or mismatched order forms. Existing Stripe
+subscriptions continue to use the billing portal. Team invitees verify and
+enter their workspace, not checkout.

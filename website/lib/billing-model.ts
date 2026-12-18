@@ -30,6 +30,11 @@ export type BillingState = {
   checkoutSession?: string;
   checkoutPrice?: string;
 };
+// A non-terminal subscription is managed by Stripe, never by a new checkout.
+export function hasCurrentSubscription(state: BillingState | null | undefined) {
+  return !!state && (state.status === "review_required" ||
+    (!!state.subscriptionId && !["canceled", "incomplete_expired"].includes(state.status || "")));
+}
 export function billingMode(env: Record<string, string | undefined> = process.env): BillingMode {
   const key = env.STRIPE_API_KEY || "";
   const requested = env.STRIPE_BILLING_MODE;

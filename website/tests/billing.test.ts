@@ -37,3 +37,13 @@ test("webhook verification checks timestamp, raw body and signature",()=>{
   assert.equal(validSignature(body,header,"wrong",now),false);
   assert.throws(()=>stripeUrl("https://checkout.stripe.com.evil.test",["checkout.stripe.com"]));
 });
+
+test("pending checkout is separate from current Stripe subscriptions",async()=>{
+  const {hasCurrentSubscription}=await import("../lib/billing-model");
+  assert.equal(hasCurrentSubscription(null),false);
+  const pending:BillingState={_id:"test:c",mode:"test",status:"unpaid",checkoutSession:"cs_test_example"};
+  assert.equal(hasCurrentSubscription(pending),false);
+  assert.equal(hasCurrentSubscription({...pending,status:"review_required"}),true);
+  for(const status of ["active","past_due","unpaid","incomplete"]) assert.equal(hasCurrentSubscription({...pending,subscriptionId:"sub_example",status}),true);
+  for(const status of ["canceled","incomplete_expired"]) assert.equal(hasCurrentSubscription({...pending,subscriptionId:"sub_example",status}),false);
+});
