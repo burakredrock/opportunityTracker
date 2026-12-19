@@ -113,3 +113,35 @@ test('history filters are sent with pagination and outcome, not AI settings',asy
 });
 
 test('member and event panels remain isolated',async()=>{const {run,node,queue,visible}=setup();queue.push({op:'members',result:{rows:[],total:0,page:1,pages:1,mode:'test'}});await run('openMembers()');visible('memberDashboard','members');assert.match(node('memberResults').innerHTML,/No members/);queue.push({op:'system_events',result:{rows:[{at:'2026-12-18T12:00:00Z',category:'openai',level:'error',action:'analysis_failed',source:'admin'}],total:1}});await run('openEvents()');visible('eventDashboard','events');assert.match(node('eventResults').innerHTML,/analysis failed/);});
+
+test('history summaries link to exact saved runs and detail reuses the full article',async()=>{
+  const {run,node,queue,visible}=setup();
+  const a={id:'notice-1',date:'2026-12-18T10:00:00Z',tender:{title:'Supply & install',description:'Full tender scope'},buyer:{name:'Council'},awards:[{suppliers:[{name:'Contractor'}]}]};
+  const accepted={n:42,a,stage:'UK7',analysed_at:'2026-12-18T11:00:00Z',result:{reason:'Full acceptance reason',cards:[{offer:'Parts',sectors:['Cleaning and hygiene'],sale:{min_gbp:2000,max_gbp:6000,confidence:'low',band:'Small',period:'one_off'},rationale:'Full rationale',evidence:'Full evidence'}]},note:'Existing note'};
+  const rejected={n:41,a:{...a,id:'notice-2'},stage:'UK6',result:{reason:'No external purchase',cards:[]}};
+  queue.push({op:'history',result:{rows:[accepted,rejected],counts:{all:2,accepted:1,rejected:1},page:1,pages:1,total:2}});
+  await run('openDataset("history")');
+  assert.equal(node('items').dataset.layout,'history');
+  const list=node('items').innerHTML;
+  assert.match(list,/href="\/\?run=42" target="_blank" rel="noopener"/);
+  assert.match(list,/href="\/\?run=41" target="_blank"/);
+  assert.match(list,/data-status="accepted"/);
+  assert.match(list,/data-status="rejected"/);
+  assert.match(list,/£2,000 – £6,000/);
+  assert.match(list,/No external purchase/);
+  assert.doesNotMatch(list,/Raw API data|Full tender scope|Full rationale/);
+  queue.push({op:'history_detail',check:d=>assert.equal(d.n,42),result:accepted});
+  await run('loadHistoryDetail(42)');
+  visible('analysisWorkspace','history');
+  assert.equal(node('items').dataset.layout,'detail');
+  assert.equal(node('historyFilters').hidden,true);
+  assert.equal(node('historyBack').hidden,false);
+  assert.match(node('items').innerHTML,/Raw API data/);
+  assert.match(node('items').innerHTML,/Full tender scope/);
+  assert.match(node('items').innerHTML,/Full rationale/);
+  assert.match(node('items').innerHTML,/Existing note/);
+  assert.match(node('items').innerHTML,/Save note/);
+  queue.push({op:'history_detail',check:d=>assert.equal(d.n,42),result:accepted});
+  await run('load("history")');
+  assert.equal(queue.length,0);
+});

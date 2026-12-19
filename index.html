@@ -336,6 +336,25 @@
     .primary { background:#153642; color:white; }
     #historyPagination { justify-content:center; margin:20px 0; }
     #historyPagination span { font-size:13px; color:#526770; }
+    #items[data-layout="history"] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px; align-items:stretch; }
+    .history-card { display:flex; flex-direction:column; gap:12px; color:inherit; text-decoration:none; background:white; border:1px solid #dce4e7; border-radius:14px; padding:20px; min-width:0; min-height:300px; overflow-wrap:anywhere; transition:border-color .15s,box-shadow .15s; }
+    .history-card:hover,.history-card:focus-visible { border-color:#16846f; box-shadow:0 3px 14px #183d3a16; outline-offset:3px; }
+    .history-card .history-top,.history-card .history-footer { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+    .history-card .history-status { font-size:12px; font-weight:700; border-radius:6px; background:#e8edf1; color:#435762; padding:4px 9px; }
+    .history-card .history-status[data-status="accepted"] { background:#ddf4e9; color:#075944; }
+    .history-card .history-status[data-status="rejected"],.history-card .history-status[data-status="error"] { background:#fce7e2; color:#98351f; }
+    .history-card .history-status[data-status="review"] { background:#fff1c7; color:#765100; }
+    .history-card h3 { font-size:18px; line-height:1.35; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .history-card .history-company,.history-card .history-summary { color:#526770; font-size:13px; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .history-card .history-summary { -webkit-line-clamp:3; }
+    .history-card .history-sectors { font-size:13px; color:#14695f; font-weight:600; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    .history-card .history-estimate { background:#f0f6f5; border-radius:8px; padding:10px 12px; font-size:13px; }
+    .history-card .history-estimate strong { display:block; font-size:16px; color:#153642; }
+    .history-card .history-footer { border-top:1px solid #e4e9eb; padding-top:12px; margin-top:auto; font-size:13px; }
+    .history-card .history-open { color:#14695f; font-weight:650; }
+    #items[data-layout="history"] > p { grid-column:1/-1; }
+    @media(max-width:650px) { #items[data-layout="history"] { grid-template-columns:minmax(0,1fr); } .history-card { min-height:0; } }
+
   </style>
   <main>
     <header class="admin-header">
@@ -397,7 +416,7 @@
       <div id="revenueResults" aria-live="polite"></div>
     </section>
     <section id="analysisWorkspace" role="tabpanel" aria-labelledby="nav-live">
-    <div class="workspace-heading"><div><h2 id="analysisTitle">Live analysis</h2><div id="dataset" role="status">Loading Find a Tender…</div></div><button id="reloadDataset" onclick="load(analysisView)">Load last 24 hours</button></div>
+    <div class="workspace-heading"><div><h2 id="analysisTitle">Live analysis</h2><div id="dataset" role="status">Loading Find a Tender…</div></div><div class="line"><a id="historyBack" href="/?view=history" hidden>Back to history</a><button id="reloadDataset" onclick="load(analysisView)">Load last 24 hours</button></div></div>
     <div class="panel" id="analysisSettings">
       <div class="line">
         <label id="selectionField"
@@ -540,7 +559,7 @@
       '<option value="' + e(id) + '">' + e(name) + "</option>";
     let managementRows=[], managePage=1, eligibleSectors=[];
     const workspacePanels = {live:"analysisWorkspace",demo:"analysisWorkspace",history:"analysisWorkspace",management:"management",cost:"costDashboard",revenue:"revenueDashboard",members:"memberDashboard",events:"eventDashboard"};
-    let activeWorkspace = "live", analysisView = "live";
+    let activeWorkspace = "live", analysisView = "live", detailRun = null;
     const datasets = new Map(), requests = {management:0,cost:0,revenue:0,members:0,events:0};
     function selectWorkspace(key) {
       activeWorkspace = key;
@@ -566,9 +585,14 @@
       $("reloadDataset").textContent = {live:"Load last 24 hours",demo:"Load 3 examples",history:"Refresh history"}[analysisView];
       const history = analysisView === "history";
       for(const id of ["analysisSettings","scope","selectionField","countField","pendingField","go"]) $(id).hidden=history;
-      $("historyFilters").hidden = !history;
-      $("historyPagination").hidden = !history;
-      $("historyStatsLabel").hidden = !history;
+      $("historyFilters").hidden = !history || detailRun !== null;
+      $("historyPagination").hidden = !history || detailRun !== null;
+      $("historyStatsLabel").hidden = !history || detailRun !== null;
+      $("historyBack").hidden = detailRun === null;
+      if (history && detailRun !== null) {
+        $("analysisTitle").textContent = "Analysis details · #" + detailRun;
+        $("reloadDataset").textContent = "Refresh analysis";
+      }
     }
     function rememberDataset() {
       if (analysisView === "history") return;
@@ -576,6 +600,10 @@
     }
     function openDataset(key) {
       if (busy && key !== analysisView) return;
+      if (detailRun !== null && !busy) {
+        location.href = key === "history" ? "/?view=history" : "/?view=" + key;
+        return;
+      }
       if (key !== analysisView) {
         rememberDataset();
         analysisView = key;
@@ -759,7 +787,7 @@
       const labels = {
         demo: "Local examples",
         live: "Find a Tender · Last 24 hours",
-        history: historyMeta ? historyMeta.counts.all + " matching analyses" : "History",
+        history: detailRun !== null ? "Saved analysis · Read full details below" : historyMeta ? historyMeta.counts.all + " matching analyses" : "History",
         batch: "Saved run",
         compare: "Comparison",
         loading: "Loading notices…",
@@ -815,8 +843,20 @@
       } catch(err) { source="failed"; info(err); }
       finally { lock(false); draw(); }
     }
+    async function loadHistoryDetail(n) {
+      if (busy) return;
+      detailRun = n; analysisView = "history"; rows = []; current = []; pair = null;
+      source = "loading"; historyMeta = null;
+      selectWorkspace("history"); updateAnalysisHeading(); draw();
+      lock(true); info("Loading saved analysis…");
+      try {
+        const x = await api("history_detail", {n});
+        rows = [x]; current = rows; source = "history"; info("");
+      } catch (err) { source = "failed"; info(err); }
+      finally { lock(false); draw(); }
+    }
     async function load(op, batch) {
-      if (op === "history") return loadHistory(1, 2);
+      if (op === "history") return detailRun === null ? loadHistory(1, 2) : loadHistoryDetail(detailRun);
       if (busy) return;
       rows=[]; current=[]; selected=new Set(); pair=null; tab=2; source="loading";
       draw();
@@ -1291,14 +1331,45 @@
         "</article>"
       );
     }
+    function historySummary(x) {
+      const a = x.a || {}, r = x.result, cards = r?.cards || [];
+      const status = r?.review ? "review" : r ? (cards.length ? "accepted" : "rejected") : "error";
+      const label = {accepted:"Accepted",rejected:"Rejected",review:"Needs review",error:"Analysis failed"}[status];
+      const sectors = [...new Set(cards.flatMap(c => c.sectors || [c.sector]).filter(Boolean))];
+      const company = (a.awards || []).flatMap(t => t.suppliers || []).map(s => s.name).filter(Boolean);
+      const loc = x.work_location || {};
+      const locationLabel = (loc.cities?.length ? loc.cities : loc.regions?.length ? loc.regions : loc.countries || []).join(", ") || "Location not stated";
+      const estimates = cards.slice(0,2).map(c => {
+        const s = c.sale || {};
+        const range = Number.isFinite(s.min_gbp) && Number.isFinite(s.max_gbp)
+          ? money.format(s.min_gbp) + (s.min_gbp === s.max_gbp ? "" : " – " + money.format(s.max_gbp))
+          : "Price not estimated";
+        const period = {one_off:"Per order",monthly:"Monthly",annual:"Annual",contract:"Whole contract"}[s.period];
+        return '<div><strong>'+e(range)+'</strong>'+e([s.band,period,s.confidence ? s.confidence + " confidence" : ""].filter(Boolean).join(" · "))+'</div>';
+      }).join("");
+      return '<a class="history-card" href="/?run='+encodeURIComponent(x.n)+'" target="_blank" rel="noopener">'+
+        '<div class="history-top"><span class="history-status" data-status="'+status+'">'+label+'</span><small>'+e(x.stage || "")+' · '+e(a.id || "")+'</small></div>'+
+        '<h3>'+e(a.tender?.title || "Untitled notice")+'</h3>'+
+        '<p class="history-company">'+e(a.buyer?.name || "")+(company.length?" → "+e([...new Set(company)].join(", ")):"")+'</p>'+
+        '<small>'+e(locationLabel)+'</small>'+
+        (cards.length?'<div class="history-sectors">'+e(sectors.join(" · ") || "Sector not stated")+'</div><p class="history-summary">'+e(cards.map(c=>c.offer).filter(Boolean).join(" · ") || r.reason || "")+'</p><div class="history-estimate">'+estimates+(cards.length>2?'<small>+'+ (cards.length-2) +' more opportunities</small>':"")+'</div>':'<p class="history-summary">'+e(r?.reason || x.err || "No details available.")+'</p>')+
+        '<div class="history-footer"><span>'+e(x.analysed_at ? workDate(x.analysed_at) : "Unknown analysis date")+(cards.length?' · '+cards.length+' '+(cards.length===1?'opportunity':'opportunities'):"")+'</span><span class="history-open">View details ↗</span></div></a>';
+    }
     function draw() {
       if (pair) return;
+      $("items").dataset.layout = analysisView === "history" && detailRun === null ? "history" : "detail";
+      if (analysisView === "history" && detailRun !== null) {
+        $("stats").innerHTML = ""; $("tabs").innerHTML = "";
+        $("historyPagination").innerHTML = "";
+        $("items").innerHTML = rows.map((x,i)=>article(x,i)).join("");
+        lock(busy); return;
+      }
       if (analysisView === "history") {
         $("historyStatsLabel").hidden = !rows.length;
         $("stats").innerHTML = rows.length ? stats(rows) : "";
         $("tabs").innerHTML = historyMeta ? ["Accepted","Rejected","All"].map((label,i)=>
           '<button class="'+(tab===i?'on':'')+'" onclick="loadHistory(1,'+i+')">'+label+' · '+historyMeta.counts[historyOutcomes[i]]+'</button>').join("") : "";
-        $("items").innerHTML = rows.map((x,i)=>article(x,i)).join("") || (source==="history" ? "<p>No results match these filters.</p>" : "");
+        $("items").innerHTML = rows.map(historySummary).join("") || (source==="history" ? "<p>No results match these filters.</p>" : "");
         $("historyPagination").innerHTML = historyMeta ?
           '<button '+(historyMeta.page<=1?'disabled':'')+' onclick="loadHistory('+(historyMeta.page-1)+')">Previous</button><span>Page '+historyMeta.page+' of '+historyMeta.pages+' · '+historyMeta.total+' results</span><button '+(historyMeta.page>=historyMeta.pages?'disabled':'')+' onclick="loadHistory('+(historyMeta.page+1)+')">Next</button>' : "";
         lock(busy);
@@ -1451,7 +1522,15 @@
     updateAnalysisHeading();
     lock(true);
     refresh()
-      .then(() => { lock(false); return load("live"); })
+      .then(() => {
+        lock(false);
+        const query = new URLSearchParams(location.search);
+        const id = Number(query.get("run"));
+        if (query.has("run") && Number.isSafeInteger(id) && id > 0) return loadHistoryDetail(id);
+        const view = query.get("view");
+        if (view === "history" || view === "demo") return openDataset(view);
+        return load("live");
+      })
       .catch(err => { lock(false); source="failed"; controls(); info(err); });
   </script>
 </html>

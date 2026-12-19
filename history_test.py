@@ -32,4 +32,13 @@ with tempfile.TemporaryDirectory() as tmp:
     except ValueError:
         pass
     assert len(app.action({"op":"history"})) == 335
+    detail = app.action({"op":"history_detail","n":1})
+    assert detail["n"] == 1 and detail["a"]["id"] == "1" and detail["result"]["cards"]
+    assert detail["analysed_at"].startswith("2026-01-15")
+    for invalid in (0, -1, "1", True, 999999):
+        try:
+            app.action({"op":"history_detail","n":invalid})
+            raise AssertionError("Invalid or missing run accepted")
+        except ValueError:
+            pass
     print("History: date boundaries, >300 records, multi-sector, work region, outcomes, paging OK")

@@ -22,6 +22,8 @@ with tempfile.TemporaryDirectory() as tmp:
         status,login_headers,html=request("GET")
         assert login_headers["Referrer-Policy"]=="same-origin"
         assert status==200 and "Operator sign in" in html and app.token not in html
+        assert "Operator sign in" in request("GET","/?run=1")[2]
+        assert request("POST", headers={"X-Local":app.token}, body='{"op":"history_detail","n":1}')[0]==401
         assert request("POST",headers={"X-Local":app.token},body='{"op":"settings"}')[0]==401
         payload=urllib.parse.urlencode(dict(username="operator",password=app.admin_auth.password))
         assert request("POST","/login",headers={"Origin":"null","Sec-Fetch-Site":"cross-site"},body=payload)[0]==403
@@ -33,6 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert status==303 and "HttpOnly" in headers["Set-Cookie"] and "SameSite=Strict" in headers["Set-Cookie"]
         cookie=headers["Set-Cookie"].split(";")[0]
         assert "Admin workspace" in request("GET",headers={"Cookie":cookie})[2]
+        assert "Admin workspace" in request("GET","/?run=1",headers={"Cookie":cookie})[2]
         assert request("POST",headers={"Cookie":cookie},body='{"op":"settings"}')[0]==403
         auth={"Cookie":cookie,"X-Local":app.token}
         assert request("POST",headers=auth|{"Origin":"http://bad.example"},body='{"op":"settings"}')[0]==403

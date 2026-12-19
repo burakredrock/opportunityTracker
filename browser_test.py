@@ -201,6 +201,42 @@ with tempfile.TemporaryDirectory() as d, sync_playwright() as p:
     t.get_by_text("No results match these filters.").wait_for()
     t.get_by_role("button",name="Clear filters").click()
     t.wait_for_function("document.getElementById('dataset').innerText.includes('12 matching analyses')")
+    # The new history grid must preserve saved details and allow both outcomes.
+    with app.db() as c:
+        c.execute("insert into runs(notice, raw, result, finished_at) values(?,?,?,?)",
+                  ("rejected-test", json.dumps(fixtures[0] | {"id":"rejected-test"}),
+                   json.dumps({"cards":[], "reason":"No distinct external purchase."}), app.now().isoformat()))
+    t.get_by_role("button", name="Refresh history").click()
+    t.wait_for_function("document.querySelectorAll('.history-card').length === 13")
+    assert t.locator("#items article").count() == 0
+    assert t.locator(".history-card").first.locator(".history-status").inner_text() == "Rejected"
+    assert t.locator(".history-card").nth(1).locator(".history-status").inner_text() == "Accepted"
+    assert t.locator(".history-card").nth(1).locator(".history-estimate").count() == 1
+    assert t.locator("#items").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 2
+    assert t.locator(".history-card").first.bounding_box()["y"] == t.locator(".history-card").nth(1).bounding_box()["y"]
+    for index, status in [(0, "Rejected"), (1, "Accepted")]:
+        with t.expect_popup() as popup:
+            t.locator(".history-card").nth(index).click()
+        detail = popup.value
+        detail.locator("#items article").wait_for()
+        assert detail.url.startswith("http://127.0.0.1:8741/?run=")
+        assert detail.locator("#items article").count() == 1
+        assert detail.locator("#items .decision").last.inner_text().startswith(status)
+        assert detail.locator("#items .raw").count() == 1
+        assert detail.locator("#historyFilters").is_hidden()
+        assert detail.get_by_role("button", name="Save note").is_visible()
+        assert not detail.locator("#historyBack").is_hidden()
+        detail.close()
+    assert t.locator(".history-card").count() == 13
+    t.get_by_role("button", name="Rejected · 1").click()
+    t.wait_for_function("document.querySelectorAll('.history-card').length === 1")
+    assert "No distinct external purchase" in t.locator(".history-card").inner_text()
+    t.get_by_role("button", name="All · 13").click()
+    t.wait_for_function("document.querySelectorAll('.history-card').length === 13")
+    t.set_viewport_size({"width":390,"height":840})
+    assert t.locator("#items").evaluate("el => getComputedStyle(el).gridTemplateColumns.split(' ').length") == 1
+    assert t.locator(".history-card").first.evaluate("el => el.scrollWidth <= el.clientWidth")
+    t.set_viewport_size({"width":1280,"height":900})
     t.click("#nav-demo")
     t.wait_for_selector("article input[type=checkbox]")
     t.locator("article input[type=checkbox]").last.check()

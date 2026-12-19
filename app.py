@@ -721,6 +721,17 @@ def action(d):
                 "update runs set note=? where n=?", (d["note"][:1200], int(d["n"]))
             )
             return {}
+        if op == "history_detail":
+            n = d.get("n")
+            if type(n) is not int or not 0 < n <= 9223372036854775807:
+                raise ValueError("Invalid analysis ID.")
+            rec = c.execute(
+                "select r.*, coalesce(r.finished_at, b.created) as analysed_at from runs r "
+                "left join batches b on r.batch=b.id where r.n=?", (n,)
+            ).fetchone()
+            if rec is None:
+                raise ValueError("Analysis not found.")
+            return row(rec) | {"analysed_at": rec["analysed_at"]}
         if op == "history":
             if "page" in d:
                 return history_results(c, d)
@@ -795,7 +806,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.safe_request():
             return self.send_error(403)
-        if self.path not in ("/","/login"):
+        if urlsplit(self.path).path not in ("/","/login"):
             return self.send_error(404)
         raw=admin_auth.read_cookie(self.headers.get("Cookie"))
         if not admin_auth.valid(raw):
