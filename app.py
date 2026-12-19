@@ -10,6 +10,7 @@ from urllib.parse import urlsplit, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ai.context import build, read
 from pathlib import Path
+from dotenv import dotenv_values
 import opportunity_store
 from admin_security import AdminAuth
 import admin_members
@@ -18,6 +19,17 @@ from work_location import work_location
 
 os.chdir(Path(__file__).parent)
 DB = "data/history.db"
+ENV_FILE = Path(__file__).resolve().parent / ".env"
+
+
+def openai_api_key():
+    """Prefer the project .env over stale exported terminal credentials."""
+    config = dotenv_values(ENV_FILE, interpolate=False)
+    value = config.get("OPENAI_API_KEY", os.getenv("OPENAI_API_KEY", ""))
+    key = (value or "").strip()
+    if not key:
+        raise ValueError("OPENAI_API_KEY is missing. Set it in the project root .env file.")
+    return key
 
 
 def db():
@@ -267,8 +279,7 @@ def prepare(d):
 
 
 def start(d):
-    if not os.getenv("OPENAI_API_KEY"):
-        raise ValueError("OPENAI_API_KEY is not set")
+    openai_api_key()
     cfg = settings()
     if (
         d["model"] not in cfg["models"]
@@ -341,6 +352,7 @@ def invoke(batch, index):
     body["model"] = b["model"]
     rates = json.loads(b["rates"])
     calls = []
+    api_key = openai_api_key()
 
     def request(payload, phase):
         req = Request(
@@ -348,7 +360,7 @@ def invoke(batch, index):
             json.dumps(payload).encode(),
             {
                 "Content-Type": "application/json",
-                "Authorization": "Bearer " + os.environ["OPENAI_API_KEY"],
+                "Authorization": "Bearer " + api_key,
             },
         )
         started = time.monotonic()
