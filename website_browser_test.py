@@ -269,7 +269,7 @@ try:
         assert db.users.find_one({"_id":payload["email"]})["verificationHash"] != raw
         assert api.post("/api/auth/verify",form={"token":raw,"password":"wrong"}).url.find("error=")>=0
         assert api.post("/api/auth/login",form={"email":payload["email"],"password":payload["password"]}).url.endswith("status=cooldown")
-        db.users.update_one({"_id":payload["email"]},{"$set":{"verificationExpiresAt":now-timedelta(hours=1),"verificationSentAt":now-timedelta(minutes=2)}})
+        db.users.update_one({"_id":payload["email"]},{"$set":{"verificationExpiresAt":now-timedelta(hours=1),"verificationSentAt":now-timedelta(minutes=2),"verificationAttemptAt":now-timedelta(minutes=2)}})
         assert api.post("/api/auth/verify",form={"token":raw,"password":payload["password"]}).url.find("error=")>=0
         assert api.post("/api/auth/login",form={"email":payload["email"],"password":payload["password"]}).url.endswith("status=sent")
         assert raw != parse_qs(urlparse(email_link(payload["email"])).query)["token"][0]
@@ -347,10 +347,29 @@ try:
         assert pro.get("/api/opportunities/export").status==200
         pro.dispose()
         failure = pw.request.new_context(base_url=base)
-        fail_payload={**payload,"email":"fail-admin@example.invalid"}
-        assert "status=failed" in failure.post("/api/auth/register",form=fail_payload).url
+        fail_payload={**payload,"email":"retry-admin@example.invalid"}
+        failed = failure.post("/api/auth/register",form=fail_payload)
+        assert "status=failed" in failed.url
+        assert "Resend verification email" in failed.text()
+        assert "The link is valid for 24 hours" not in failed.text()
+        assert "check your spam" not in failed.text()
         assert failure.get("/api/opportunities/export").status == 403
-        assert db.users.find_one({"_id":fail_payload["email"]})
+        failed_user = db.users.find_one({"_id":fail_payload["email"]})
+        assert failed_user["verificationDelivery"] == "failed"
+        assert "verificationHash" not in failed_user and "verificationSentAt" not in failed_user
+        credentials = {"email":fail_payload["email"],"password":fail_payload["password"],"intent":"verification"}
+        immediate = failure.post("/api/auth/login",form=credentials)
+        assert "status=failed_cooldown" in immediate.url
+        assert "The link is valid for 24 hours" not in immediate.text()
+        assert "Resend verification email" in immediate.text()
+        db.users.update_one({"_id":fail_payload["email"]},{"$set":{"verificationAttemptAt":now-timedelta(minutes=2)}})
+        retried = failure.post("/api/auth/login",form=credentials)
+        assert "status=sent" in retried.url, retried.url
+        assert "The link is valid for 24 hours" in retried.text()
+        assert db.users.find_one({"_id":fail_payload["email"]})["verificationDelivery"] == "sent"
+        assert "/dashboard" in verify(failure,fail_payload["email"],fail_payload["password"]).url
+        assert db.users.find_one({"_id":fail_payload["email"]})["emailVerifiedAt"]
+        assert db.users.count_documents({"_id":fail_payload["email"]}) == 1
         failure.dispose()
         api.dispose()
         invitee.dispose()

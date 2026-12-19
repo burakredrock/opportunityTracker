@@ -74,6 +74,8 @@ type User = {
   verificationHash?: string;
   verificationExpiresAt?: Date;
   verificationSentAt?: Date;
+  verificationAttemptAt?: Date;
+  verificationDelivery?: "pending" | "sent" | "failed";
   signupInvitesPending?: boolean;
   resetHash?: string;
   resetExpiresAt?: Date;
@@ -94,6 +96,8 @@ export type Account = {
     | "verificationHash"
     | "verificationExpiresAt"
     | "verificationSentAt"
+    | "verificationAttemptAt"
+    | "verificationDelivery"
     | "signupInvitesPending"
     | "resetHash"
     | "resetExpiresAt"
@@ -337,6 +341,8 @@ export async function loadAccount(raw: string): Promise<Account | null> {
     verificationHash: _verification,
     verificationExpiresAt: _expires,
     verificationSentAt: _sent,
+    verificationAttemptAt: _attempt,
+    verificationDelivery: _delivery,
     signupInvitesPending: _pending,
     resetHash: _reset,
     resetExpiresAt: _resetExpiry,
@@ -539,31 +545,45 @@ export const verificationTTL = 24 * 3600000;
 export const verificationCooldown = 60000;
 export async function reserveVerification(user: Pick<User, "_id" | "userId">) {
   const { users } = await collections();
-  const raw = token(),
-    now = new Date();
-  const updated = await users.updateOne(
-    {
-      _id: user._id,
-      userId: user.userId,
-      emailVerifiedAt: { $exists: false },
-      $or: [
+  const raw = token(), now = new Date();
+  const cutoff = new Date(now.getTime() - verificationCooldown);
+  const filter = { _id: user._id, userId: user.userId, emailVerifiedAt: { $exists: false } };
+  const updated = await users.updateOne({
+    ...filter,
+    $or: [
+      { verificationAttemptAt: { $lte: cutoff } },
+      { verificationAttemptAt: { $exists: false }, $or: [
         { verificationSentAt: { $exists: false } },
-        {
-          verificationSentAt: {
-            $lte: new Date(now.getTime() - verificationCooldown),
-          },
-        },
-      ],
+        { verificationSentAt: { $lte: cutoff } },
+      ] },
+    ],
+  }, {
+    $set: {
+      verificationHash: digest(raw),
+      verificationExpiresAt: new Date(now.getTime() + verificationTTL),
+      verificationAttemptAt: now,
+      verificationDelivery: "pending",
     },
-    {
-      $set: {
-        verificationHash: digest(raw),
-        verificationExpiresAt: new Date(now.getTime() + verificationTTL),
-        verificationSentAt: now,
-      },
-    },
-  );
-  return updated.modifiedCount ? raw : null;
+    $unset: { verificationSentAt: "" },
+  });
+  if (updated.modifiedCount) return { raw, status: "pending" as const };
+  const current = await users.findOne(filter);
+  const status = current?.verificationDelivery;
+  return { raw: null, status: status === "sent" && current?.verificationExpiresAt && current.verificationExpiresAt > now
+    ? "cooldown" : status === "failed" ? "failed_cooldown" : status === "pending" ? "pending" : "retry" };
+}
+export async function finishVerification(user: Pick<User, "_id" | "userId">, raw: string, sent: boolean) {
+  const { users } = await collections();
+  // A late provider response must never overwrite a newer attempt or a verified user.
+  await users.updateOne({
+    _id: user._id, userId: user.userId, verificationHash: digest(raw),
+    emailVerifiedAt: { $exists: false },
+  }, sent ? {
+    $set: { verificationDelivery: "sent", verificationSentAt: new Date() },
+  } : {
+    $set: { verificationDelivery: "failed" },
+    $unset: { verificationHash: "", verificationExpiresAt: "", verificationSentAt: "" },
+  });
 }
 export async function confirmEmail(raw: string, p: string) {
   if (!validToken(raw))
@@ -594,6 +614,8 @@ export async function confirmEmail(raw: string, p: string) {
         verificationHash: "",
         verificationExpiresAt: "",
         verificationSentAt: "",
+        verificationAttemptAt: "",
+        verificationDelivery: "",
       },
     },
   );
@@ -691,6 +713,8 @@ export async function resetPassword(f: FormData) {
         verificationHash: "",
         verificationExpiresAt: "",
         verificationSentAt: "",
+        verificationAttemptAt: "",
+        verificationDelivery: "",
         signupInvitesPending: "",
       },
     },

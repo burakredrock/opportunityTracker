@@ -183,6 +183,7 @@ export function AuthPreview({mode, plan, interval, error, notice}: {
             <label>Work email<input type="email" name="email" required maxLength={254} autoComplete="email" placeholder="name@company.co.uk"/></label>
             <label>Password<input name="password" type="password" required maxLength={128} autoComplete="current-password"/></label>
             <Link href="/forgot-password" className="login-forgot">Forgot your password?</Link>
+            <Link href="/verify-email?status=retry" className="login-forgot">Resend verification email</Link>
             <button className="button primary full" type="submit">Sign in <ArrowRight size={18}/></button>
           </form>
           <div className="auth-switch">New to Opportunity Tracker? <Link href="/pricing">Create an account</Link></div>

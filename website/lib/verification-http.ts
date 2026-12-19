@@ -1,14 +1,28 @@
-import { reserveVerification } from "./accounts";
+import { reserveVerification, finishVerification } from "./accounts";
 import { redirectTo } from "./auth-http";
 import { sendVerification } from "./email";
+import { recordEvent } from "./system-events";
+
 export async function requestVerification(user:{_id:string;userId:string}) {
-  let status="sent";
+  let status: string;
   try {
-    const raw=await reserveVerification(user);
-    if(raw) await sendVerification(user._id,raw);
-    else status="cooldown";
+    const attempt = await reserveVerification(user);
+    status = attempt.status;
+    if (attempt.raw) {
+      let sent = false;
+      try {
+        await sendVerification(user._id, attempt.raw);
+        sent = true;
+      } catch {
+        // Delivery failures are logged by the mail service.
+      }
+      status = sent ? "sent" : "failed";
+      try { await finishVerification(user, attempt.raw, sent); }
+      catch { recordEvent("mongodb", "verification_state_failed"); }
+    }
   } catch {
-    status="failed";
+    recordEvent("mongodb", "verification_request_failed");
+    status = "unavailable";
   }
   return redirectTo("/verify-email?status="+status);
 }
