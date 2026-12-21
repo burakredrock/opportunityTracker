@@ -25,7 +25,6 @@ export async function GET() {
       "Minimum GBP",
       "Maximum GBP",
       "Value band",
-      "Confidence",
       "Period",
     ],
     ...result.feed.opportunities
@@ -42,7 +41,6 @@ export async function GET() {
         n.minGbp,
         n.maxGbp,
         n.band,
-        n.confidence,
         n.period,
       ]),
   ];

@@ -37,15 +37,6 @@ export function BasisBadge({ basis }: { basis: PublicOpportunity["basis"] }) {
     </span>
   );
 }
-export function Confidence({ n }: { n: PublicOpportunity }) {
-  return (
-    <span className={"confidence-tag " + n.confidence}>
-      {n.confidence === "unknown"
-        ? "Unknown"
-        : n.confidence[0].toUpperCase() + n.confidence.slice(1)}
-    </span>
-  );
-}
 export function FeedStatus({ compact = false }: { compact?: boolean }) {
   const { feed, loading, error, reload } = useFeed();
   return (
@@ -179,12 +170,6 @@ export function NoticeCard({
             {n.band} · {n.period ? PERIODS[n.period] : "Period unknown"}
           </small>
         </div>
-        <div>
-          <span>Price confidence</span>
-          <strong className="date-value">
-            <Confidence n={n} />
-          </strong>
-        </div>
       </div>
       <div className="notice-bottom">
         <span>
@@ -269,7 +254,6 @@ export function NoticeExplorer({
   const { feed, loading, saved, savedError } = useFeed();
   const [search, setSearch] = useState(initial.q || ""),
     [category, setCategory] = useState(initial.category || "all"),
-    [confidence, setConfidence] = useState(initial.confidence || "all"),
     [value, setValue] = useState(initial.value || "all"),
     [location, setLocation] = useState(initial.location || "all"),
     [basis, setBasis] = useState(advanced ? initial.basis || "all" : "all"),
@@ -282,7 +266,6 @@ export function NoticeExplorer({
       for (const [k, v] of Object.entries({
         q: search,
         category,
-        confidence,
         value,
         location,
         sort,
@@ -328,7 +311,6 @@ export function NoticeExplorer({
       if (location !== "all" && !n.locations.includes(location)) return false;
       if (category !== "all" && !n.sectors.some((s) => s === category))
         return false;
-      if (confidence !== "all" && n.confidence !== confidence) return false;
       if (advanced && basis !== "all" && n.basis !== basis) return false;
       if (advanced && period !== "all" && n.period !== period) return false;
       if (value === "unknown") return n.minGbp === null;
@@ -360,7 +342,6 @@ export function NoticeExplorer({
   const filters =
     search ||
     category !== "all" ||
-    confidence !== "all" ||
     value !== "all" ||
     location !== "all" ||
     basis !== "all" ||
@@ -421,23 +402,6 @@ export function NoticeExplorer({
               {categories.map((c) => (
                 <option key={c}>{c}</option>
               ))}
-            </select>
-          </label>
-          <label>
-            <span>Price confidence</span>
-            <select
-              name="confidence"
-              value={confidence}
-              onChange={(e) => {
-                setConfidence(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="all">All confidence levels</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-              <option value="unknown">Unknown</option>
             </select>
           </label>
           <label>

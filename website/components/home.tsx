@@ -345,7 +345,7 @@ export function Home() {
             ],
             [
               "What does the estimated sale value represent?",
-              "An indicative estimate for the product or service identified by the analysis, with a price band, time basis and confidence level. Actual expenditure may differ.",
+              "An indicative estimate for the product or service identified by the analysis, with a price band and time basis. Actual expenditure may differ.",
             ],
             [
               "Can I buy a subscription today?",

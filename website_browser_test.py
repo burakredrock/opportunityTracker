@@ -425,12 +425,15 @@ try:
         assert "/dashboard" in page.url, page.url
         assert "Test Company" in page.inner_text("body")
         assert "PRIVATE COMPANY" in page.inner_text("body")
+        assert "Price confidence" not in page.inner_text("body")
         assert ctx.request.get(base+"/api/opportunities/export").status == 403
         assert ctx.request.get(base+"/api/opportunities").json()["opportunities"][1].get("member") is None
         member_data = ctx.request.get(base+"/api/opportunities").json()
         assert member_data["opportunities"][0]["member"]["contractor"] == "PRIVATE COMPANY"
         assert member_data["opportunities"][0]["member"]["contact"]["email"] == "private-contact@example.invalid"
         page.goto(base+"/opportunities")
+        assert "Price confidence" not in page.inner_text("body")
+        assert all("confidence" not in n for n in member_data["opportunities"])
         page.locator("article.notice-card").first.get_by_role("button", name="Save opportunity").click()
         assert bookmarks.count_documents({}) == 1
         list_url = page.url
@@ -505,6 +508,7 @@ try:
         export = ctx.request.get(base+"/api/opportunities/export")
         assert export.status == 200
         assert '"Source"' not in export.text().splitlines()[0]
+        assert '"Confidence"' not in export.text().splitlines()[0]
         assert "find-tender.service.gov.uk/Notice/" not in export.text()
         page.goto(base+"/dashboard?tab=team")
         page.get_by_label("New team member email").fill("colleague@example.invalid")

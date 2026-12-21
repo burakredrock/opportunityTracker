@@ -728,7 +728,7 @@ svg {
 }
 .notice-facts {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   border-top: 1px solid var(--line);
   padding-block: 14px 10px;

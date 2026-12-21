@@ -51,7 +51,6 @@ test("public preview never serializes private names, source IDs, links or AI fre
       "minGbp",
       "maxGbp",
       "band",
-      "confidence",
       "period",
       "basis",
       "locations",
@@ -97,7 +96,7 @@ test("invalid estimates and labels are constrained to safe values", () => {
   assert.equal(result.minGbp, null);
   assert.equal(result.maxGbp, null);
   assert.equal(result.band, "Unknown");
-  assert.equal(result.confidence, "unknown");
+  assert(!("confidence" in result));
   assert.equal(result.period, null);
   assert.equal(result.basis, "hypothesis");
 });
@@ -201,4 +200,13 @@ test("even entitled members do not receive original notice URLs or IDs", () => {
   assert(!JSON.stringify(member).includes("119484-2026"));
   assert(!JSON.stringify(member).includes("find-tender.service.gov.uk"));
   assert(!JSON.stringify(member).includes("ocds-secret"));
+});
+
+test("price confidence is retained internally but not returned to customers", () => {
+  for (const member of [false, true]) {
+    const value = toPublicOpportunity(privateDoc, member)!;
+    assert(!("confidence" in value));
+    assert.equal(value.minGbp, 2000);
+    assert.equal(value.maxGbp, 8000);
+  }
 });

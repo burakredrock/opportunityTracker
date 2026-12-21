@@ -82,7 +82,6 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
         "card.sale.min_gbp": 1,
         "card.sale.max_gbp": 1,
         "card.sale.band": 1,
-        "card.sale.confidence": 1,
         "card.sale.period": 1,
       },
       sort: { created_at: -1, _id: -1 },

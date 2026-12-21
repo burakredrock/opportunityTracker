@@ -33,7 +33,6 @@ export type PublicOpportunity = {
   minGbp: number | null;
   maxGbp: number | null;
   band: string;
-  confidence: "low" | "medium" | "high" | "unknown";
   period: keyof typeof PERIODS | null;
   basis: "explicit" | "hypothesis";
   locations: string[];
@@ -179,10 +178,6 @@ export function toPublicOpportunity(
       ? sizeBand(lo)
       : sizeBand(lo) + " – " + sizeBand(hi)
     : BANDS.find((b) => b === sale.band) || "Unknown";
-  const confidence =
-    (["low", "medium", "high", "unknown"] as const).find(
-      (c) => c === sale.confidence,
-    ) || "unknown";
   const period =
     (Object.keys(PERIODS) as (keyof typeof PERIODS)[]).find(
       (p) => p === sale.period,
@@ -215,7 +210,6 @@ export function toPublicOpportunity(
     minGbp: valid ? lo : null,
     maxGbp: valid ? hi : null,
     band,
-    confidence,
     period,
     basis: card.basis === "explicit" ? "explicit" : "hypothesis",
     locations: locationLabels(doc.work_location),
