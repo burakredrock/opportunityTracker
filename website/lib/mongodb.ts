@@ -1,3 +1,4 @@
+import { publicCustomerSummary } from "./public-customer-summary";
 import { getLocationCatalog } from "./location-store";
 import { resolveWorkLocation, type LocationResolution } from "./location-matching";
 import { recordEvent } from "./system-events";
@@ -135,5 +136,28 @@ export async function readPublicFeed(
     console.error("[opportunity-feed]", message);
     recordEvent("mongodb","feed_unavailable");
     return { feed: null, error: message };
+  }
+}
+
+
+// Public pitch is loaded only on the individual detail page, not in the
+// guest list/feed. The raw identities are used solely for the server-side gate.
+export async function readPublicCustomerSummary(id:string):Promise<string>{
+  try{
+    return await withinDeadline((async()=>{
+      const db=(await connect()).db(process.env.MONGODB_DATABASE||"opportunity_tracker");
+      const doc=await db.collection<{_id:string}>("opportunities").findOne(
+        {_id:id,...visibleOpportunityQuery()},
+        {projection:{
+          "card.customer_summary":1,"card.target":1,"contractor_contact.company_name":1,
+          "raw_notice.buyer.name":1,"raw_notice.parties.name":1,"raw_notice.parties.roles":1,
+          "raw_notice.awards.suppliers.name":1,"raw_notice.tender.title":1,
+          "raw_notice.id":1,"raw_notice.ocid":1,notice_id:1,ocid:1,
+        },maxTimeMS:5000},
+      );
+      return publicCustomerSummary(doc);
+    })(),6000);
+  }catch{
+    return "";
   }
 }

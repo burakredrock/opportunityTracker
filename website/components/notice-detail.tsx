@@ -61,9 +61,11 @@ function ContractDetails({ title, description }: { title: string; description: s
 export function NoticeDetail({
   id,
   signedIn = false,
+  publicSummary = "",
 }: {
   id: string;
   signedIn?: boolean;
+  publicSummary?: string;
 }) {
   const { feed, loading, error, savedError } = useFeed();
   const n = feed?.opportunities.find((n) => n.id === id);
@@ -211,7 +213,8 @@ export function NoticeDetail({
                   <ContractDetails title={n.member.tender} description={n.member.description} />
                 </>
               ) : (
-                <section className="surface detail-section">
+                <>
+                  <section className="surface detail-section">
                   <h2>
                     <LockKeyhole size={20} /> Members-only information
                   </h2>
@@ -234,6 +237,15 @@ export function NoticeDetail({
                     <ArrowUpRight size={16} />
                   </Link>
                 </section>
+                  <section className="surface detail-section detail-summary">
+                    <h2>Why this is a sales opportunity</h2>
+                    <p className="scope-text">{publicSummary || "Sales opportunity summary is not available yet."}</p>
+                  </section>
+                  <section className="surface detail-section">
+                    <h2>Contract details</h2>
+                    <p className="muted"><LockKeyhole size={16} /> Members only</p>
+                  </section>
+                </>
               )}
           </div>
         </>
