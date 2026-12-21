@@ -1,3 +1,5 @@
+import { getLocationCatalog } from "./location-store";
+import { resolveWorkLocation, type LocationResolution } from "./location-matching";
 import { recordEvent } from "./system-events";
 import { visibleOpportunityQuery } from "./lifecycle";
 import { canAccess, type Access } from "./membership";
@@ -89,10 +91,15 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
       maxTimeMS: 5000,
     })
     .toArray();
+  const catalogue=await getLocationCatalog(db).catch(()=>null);
   return {
     opportunities: docs
       .filter(doc => !account || canAccess(account, doc.card?.sectors))
-      .map((doc) => toPublicOpportunity(doc, !!account))
+      .map((doc) => {
+        const stored=doc.work_location?.resolution as LocationResolution|undefined;
+        const resolution=stored?.version===1&&Array.isArray(stored.labels)&&Array.isArray(stored.match_ids)?stored:catalogue?resolveWorkLocation(doc.work_location,catalogue):undefined;
+        return toPublicOpportunity(doc, !!account,resolution);
+      })
       .map(n => n && account?.plan === "starter" && account.sector ? { ...n, sectors: [account.sector], title: account.sector + " opportunity" } : n)
       .filter((n): n is PublicOpportunity => n !== null),
     fetchedAt: new Date().toISOString(),

@@ -1,3 +1,4 @@
+import { loadLocationSelection } from "@/lib/location-store";
 import { preferencesFor } from "@/lib/preferences";
 import { getAccount } from "@/lib/session";
 import type { Metadata } from "next";
@@ -17,6 +18,7 @@ export default async function Page({
       (entry): entry is [string, string] => typeof entry[1] === "string",
     ),
   );
+  const locations=await loadLocationSelection(account?.company,initial.location);
   return (
     <div className="container inner-page">
       <div className="page-heading">
@@ -48,6 +50,7 @@ export default async function Page({
       <NoticeExplorer
         key={JSON.stringify(initial)}
         initial={initial}
+        initialLocations={locations.options}
         entitledOnly={!!account}
         advanced={account?.plan === "professional" && account.entitled}
         preferences={preferencesFor(account)}

@@ -19,6 +19,7 @@ import { billingMode, isInterval, hasCurrentSubscription, type Interval, type Bi
 import { companyEntitlement } from "./billing";
 import type { Sector } from "./opportunities";
 import { normalizeCompanyWebsite } from "./company-website";
+import { validateServiceAreas } from "./location-store";
 import { readPricePreference } from "./preferences";
 
 const derive = promisify(scrypt);
@@ -46,6 +47,7 @@ type Company = {
   phone: string;
   products: string;
   serviceAreas: string;
+  serviceAreaIds?: string[];
   orderSize: string;
   plan: Plan;
   billingInterval?: Interval;
@@ -170,7 +172,7 @@ function profile(f: FormData) {
     postcode: field(f, "postcode"),
     phone: field(f, "phone"),
     products: field(f, "products", 2000),
-    serviceAreas: field(f, "serviceAreas", 500),
+    serviceAreas: "",
     orderSize: field(f, "orderSize"),
   };
 }
@@ -464,7 +466,15 @@ export async function updateAccount(a: Account, f: FormData) {
     try { price = readPricePreference(f); } catch (e) { return fail((e as Error).message); }
     await changeCompany(company,{sector:next, sectorChangedAt:company.sector===next?company.sectorChangedAt:new Date(),
       preferredMinGbp:price.min, preferredMaxGbp:price.max});
-  } else if (action === "profile") await changeCompany(company, profile(f));
+  } else if (action === "profile") {
+    const business=profile(f);
+    let areas: Partial<Company>={serviceAreas:company.serviceAreas, ...(company.serviceAreaIds!==undefined?{serviceAreaIds:company.serviceAreaIds}:{})};
+    if(f.has("serviceAreaIds")){
+      try { areas=await validateServiceAreas(String(f.get("serviceAreaIds")||"")); }
+      catch { return fail("Select valid service areas from the location list."); }
+    }
+    await changeCompany(company,{...business,...areas});
+  }
   else if (action === "billing_selection") {
     if (!["test","live"].includes(a.billingMode) || hasCurrentSubscription(a.billing))
       return fail("Manage your existing subscription through Stripe.");

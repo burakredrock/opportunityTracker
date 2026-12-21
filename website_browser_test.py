@@ -42,6 +42,12 @@ docs = [
 
 db = mongomock.MongoClient(tz_aware=True).opportunity_tracker
 db.opportunities.insert_many(docs)
+db.locations.insert_many([
+    {"_id":"uk", "name":"United Kingdom","type":"country_group","ancestor_ids":[],"search_names":["united kingdom","uk"]},
+    {"_id":"england","name":"England","type":"country","ancestor_ids":["uk"],"search_names":["england"]},
+    {"_id":"london-region","name":"Greater London","type":"region","ancestor_ids":["uk","england"],"search_names":["greater london","london"]},
+    {"_id":"leeds","name":"Leeds","type":"city","ancestor_ids":["uk","england"],"search_names":["leeds"]},
+])
 bookmarks = db.saved_opportunities
 
 def handle():
@@ -408,9 +414,7 @@ try:
         assert page.locator("article.notice-card").count() == 1
         page.locator("article.notice-card").first.get_by_role("button", name="Remove saved opportunity").click()
         assert page.locator("article.notice-card").count() == 0
-        page.goto(base+"/opportunities")
-        page.get_by_label("Work location").select_option("London")
-        page.get_by_role("button", name="Apply filters").click()
+        page.goto(base+"/opportunities?location=london-region")
         assert page.locator("article.notice-card").count() == 1
         assert "London" in page.locator("article.notice-card").inner_text()
         page.get_by_role("link", name="Reset").click()
@@ -528,6 +532,18 @@ try:
         js_page.locator("article.notice-card").first.get_by_role("button",name="Save opportunity").click()
         js_page.locator("article.notice-card").first.get_by_role("button",name="Remove saved opportunity").wait_for()
         assert js_page.evaluate("window.__saveTestMarker === true")
+        js_page.goto(base+"/dashboard?tab=profile")
+        js_page.get_by_label("Service areas").fill("London")
+        js_page.get_by_role("button",name="Greater London Region").click()
+        js_page.get_by_role("button",name="Save company profile").click()
+        assert "success=1" in js_page.url
+        js_page.goto(base+"/opportunities")
+        assert js_page.get_by_role("button",name="Remove Greater London").is_visible()
+        assert js_page.locator("article.notice-card").count() == 1
+        js_page.goto(base+"/dashboard?tab=opportunities")
+        assert js_page.get_by_role("button",name="Remove Greater London").is_visible()
+        js_page.goto(base+"/dashboard")
+        assert "Latest opportunities in your service areas" in js_page.inner_text("body")
         js.close()
         # A new browser logged in to the same test account sees the saved record.
         other = browser.new_context(java_script_enabled=False)

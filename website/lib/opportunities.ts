@@ -36,6 +36,7 @@ export type PublicOpportunity = {
   period: keyof typeof PERIODS | null;
   basis: "explicit" | "hypothesis";
   locations: string[];
+  locationMatchIds?: string[];
   member?: {
     contractor: string;
     offer: string;
@@ -155,6 +156,7 @@ export function workStartDates(raw: unknown, contractor: unknown): string[] {
 export function toPublicOpportunity(
   raw: unknown,
   member = false,
+  resolution?: {labels:string[];match_ids:string[]},
 ): PublicOpportunity | null {
   const doc = object(raw),
     card = object(doc.card),
@@ -212,7 +214,8 @@ export function toPublicOpportunity(
     band,
     period,
     basis: card.basis === "explicit" ? "explicit" : "hypothesis",
-    locations: locationLabels(doc.work_location),
+    locations: resolution?.labels.length ? resolution.labels : locationLabels(doc.work_location),
+    ...(resolution ? {locationMatchIds:resolution.match_ids} : {}),
     ...(member
       ? {
           member: {

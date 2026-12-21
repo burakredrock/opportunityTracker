@@ -9,10 +9,11 @@ import {
 } from "lucide-react";
 import { useFeed } from "./feed-provider";
 import { EmptyFeed, FeedError, LoadingCards, NoticeCard } from "./notice-ui";
+import { matchesLocations,type LocationOption } from "@/lib/location-matching";
 import { totals } from "@/lib/opportunities";
-export function DashboardOverview({ member = true, preview = true }: { member?: boolean; preview?: boolean }) {
+export function DashboardOverview({ member = true, preview = true, locations = [] }: { member?: boolean; preview?: boolean; locations?: LocationOption[] }) {
   const { feed, loading, saved } = useFeed();
-  const notices = (feed?.opportunities || []).filter((n) => n.member),
+  const notices = (feed?.opportunities || []).filter((n) => n.member && matchesLocations(n,locations.map(x=>x.id))),
     stats = totals(notices, feed ? Date.parse(feed.fetchedAt) : 0);
   return (
     <>
@@ -44,11 +45,12 @@ export function DashboardOverview({ member = true, preview = true }: { member?: 
             </span>
           </div>
           <div className="dashboard-subheading">
-            <h3>Latest opportunities</h3>
-            <Link href="/dashboard?tab=opportunities">
+            <h3>{locations.length?"Latest opportunities in your service areas":"Latest opportunities"}</h3>
+            <Link href="/dashboard?tab=opportunities&location=all">
               View all <ArrowRight size={16} />
             </Link>
           </div>
+          {locations.length>0&&<p className="tiny muted">{locations.map(x=>x.name).join(", ")}</p>}
           {!feed && loading ? (
             <LoadingCards count={4} />
           ) : notices.length ? (

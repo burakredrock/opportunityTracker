@@ -1,3 +1,4 @@
+import { loadLocationSelection } from "@/lib/location-store";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getAccount } from "@/lib/session";
@@ -32,6 +33,7 @@ export default async function Page({
         </p>
         <NoticeExplorer
           initial={initial}
+          initialLocations={(await loadLocationSelection(undefined,initial.location)).options}
           formAction="/dashboard"
           tab="saved"
           onlySaved

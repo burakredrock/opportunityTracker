@@ -24,6 +24,8 @@ import {
   PERIODS,
   type PublicOpportunity,
 } from "@/lib/opportunities";
+import { LocationPicker } from "./location-picker";
+import { matchesLocations,type LocationOption } from "@/lib/location-matching";
 import { priorityScore, type Preferences } from "@/lib/preferences";
 import { useFeed } from "./feed-provider";
 
@@ -243,6 +245,7 @@ export function NoticeExplorer({
   formAction = "/opportunities",
   tab,
   preferences,
+  initialLocations = [],
 }: {
   onlySaved?: boolean;
   entitledOnly?: boolean;
@@ -251,26 +254,27 @@ export function NoticeExplorer({
   formAction?: string;
   tab?: string;
   preferences?: Preferences;
+  initialLocations?: LocationOption[];
 }) {
   const { feed, loading, saved, savedError, toggleSaved, saving } = useFeed();
   const availableCategories = [...new Set((feed?.opportunities || []).flatMap(n => n.sectors))].sort();
   const [search, setSearch] = useState(initial.q || ""),
     [category, setCategory] = useState(availableCategories.includes(initial.category as PublicOpportunity["sectors"][number]) ? initial.category : "all"),
     [value, setValue] = useState(initial.value || preferences?.defaultValue || "all"),
-    [location, setLocation] = useState(initial.location || "all"),
+    [location, setLocation] = useState(initialLocations),
     [basis, setBasis] = useState(advanced ? initial.basis || "all" : "all"),
     [period, setPeriod] = useState(advanced ? initial.period || "all" : "all"),
     [sort, setSort] = useState(initial.sort || (preferences ? "recommended" : "latest")),
     [page, setPage] = useState(Math.max(1, Number(initial.page) || 1));
   const href = (p: number, reset = false) => {
     const params = new URLSearchParams(tab ? { tab } : {});
-    if (reset) params.set("value","all");
+    if (reset) {params.set("value","all");params.set("location","all");}
     if (!reset) {
       for (const [k, v] of Object.entries({
         q: search,
         category,
         value,
-        location,
+        location: location.map(x=>x.id).join(",")||"all",
         sort,
         basis,
         period,
@@ -289,7 +293,6 @@ export function NoticeExplorer({
     [feed, onlySaved, saved, entitledOnly],
   );
   const categories = availableCategories;
-  const locations = [...new Set(source.flatMap((n) => n.locations))].sort();
   const filtered = source
     .filter((n) => {
       const q = search.trim().toLowerCase();
@@ -306,7 +309,7 @@ export function NoticeExplorer({
         .toLowerCase();
       if (q && !q.split(/\s+/).every((term) => text.includes(term)))
         return false;
-      if (location !== "all" && !n.locations.includes(location)) return false;
+      if (!matchesLocations(n,location.map(x=>x.id))) return false;
       if (category !== "all" && !n.sectors.some((s) => s === category))
         return false;
       if (advanced && basis !== "all" && n.basis !== basis) return false;
@@ -341,7 +344,7 @@ export function NoticeExplorer({
     search ||
     category !== "all" ||
     value !== "all" ||
-    location !== "all" ||
+    location.length > 0 ||
     basis !== "all" ||
     period !== "all";
   const missing =
@@ -422,24 +425,7 @@ export function NoticeExplorer({
               <option value="unknown">No numeric estimate</option>
             </select>
           </label>
-          <label>
-            <span>Work location</span>
-            <select
-              name="location"
-              value={location}
-              onChange={(e) => {
-                setLocation(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="all">All locations</option>
-              {locations.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LocationPicker label="Work location" name="location" selected={location} emptyValue="all" placeholder="All locations" onChange={v=>{setLocation(v);setPage(1)}}/>
         </div>
         {advanced && (
           <div className="filter-row">

@@ -1,3 +1,5 @@
+import { loadLocationSelection } from "@/lib/location-store";
+import { LocationPicker } from "./location-picker";
 import Link from "next/link";
 import {
   Bookmark,
@@ -20,7 +22,7 @@ const action = "/api/auth/account";
 function Hidden({ name }: { name: string }) {
   return <input type="hidden" name="action" value={name} />;
 }
-export function Dashboard({
+export async function Dashboard({
   tab,
   account,
   initial,
@@ -48,6 +50,7 @@ export function Dashboard({
     { id: "settings", label: "Settings", icon: Settings },
   ];
   const current = sections.find((s) => s.id === tab) || sections[0];
+  const locations = ["overview","opportunities","saved","profile"].includes(current.id) ? await loadLocationSelection(current.id==="saved"?undefined:c,current.id==="profile"||current.id==="overview"?undefined:initial.location) : {options:[],available:true};
   const available = invites
     .filter(validToken)
     .map((raw) => ({
@@ -144,7 +147,7 @@ export function Dashboard({
             </div>
           )}
           {!account.entitled && current.id!=="subscription" && <div className="notice-banner neutral">Opportunity details are locked. {admin && <Link href="/dashboard?tab=subscription">View membership</Link>}</div>}
-          {current.id === "overview" && <DashboardOverview member={account.entitled} preview={account.billingMode==="preview"} />}
+          {current.id === "overview" && <DashboardOverview member={account.entitled} preview={account.billingMode==="preview"} locations={locations.options} />}
           {["opportunities", "saved"].includes(current.id) && (
             <>
               <div className="notice-banner neutral">
@@ -161,6 +164,7 @@ export function Dashboard({
               <NoticeExplorer
                 key={JSON.stringify(initial)}
                 initial={initial}
+                initialLocations={locations.options}
                 formAction="/dashboard"
                 tab={current.id}
                 onlySaved={current.id === "saved"}
@@ -208,10 +212,10 @@ export function Dashboard({
                       maxLength={2000}
                     />
                   </label>
-                  <label>
-                    Service areas
-                    <input name="serviceAreas" defaultValue={c.serviceAreas} />
-                  </label>
+                  <LocationPicker key={JSON.stringify(locations.options)} label="Service areas" name="serviceAreaIds" initial={locations.options} disabled={!admin||!locations.available}/>
+                  {!locations.available&&<p className="tiny muted">Location list unavailable. Your existing preferences are preserved.</p>}
+                  {c.serviceAreaIds===undefined&&c.serviceAreas&&<p className="tiny muted">Previous service areas: {c.serviceAreas}. Confirm the locations above before saving.</p>}
+                  <p className="tiny muted">Used as the default work location filter in your dashboard and opportunities.</p>
                   <label>
                     Preferred order size
                     <select name="orderSize" defaultValue={c.orderSize}>
