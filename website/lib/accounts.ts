@@ -18,6 +18,7 @@ import {
 import { billingMode, isInterval, hasCurrentSubscription, type Interval, type BillingState } from "./billing-model";
 import { companyEntitlement } from "./billing";
 import type { Sector } from "./opportunities";
+import { normalizeCompanyWebsite } from "./company-website";
 import { readPricePreference } from "./preferences";
 
 const derive = promisify(scrypt);
@@ -160,9 +161,8 @@ async function matches(p: string, stored: string) {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 function profile(f: FormData) {
-  const website = field(f, "website", 500);
-  if (website && !/^https?:\/\/[^\s]+$/i.test(website))
-    return fail("Website must start with https:// or http://.");
+  let website: string;
+  try { website = normalizeCompanyWebsite(field(f, "website", 500)); } catch { return fail("Enter a valid website URL."); }
   return {
     name: mandatory(f, "companyName"),
     website,
@@ -487,7 +487,7 @@ export async function updateAccount(a: Account, f: FormData) {
     await changeCompany(company, {sector:next,sectorChangedAt:company.sector===next?company.sectorChangedAt:new Date()});
   } else if (action === "plan") {
     if (billingMode() !== "preview") return fail("Manage your paid membership through Stripe.");
-    const next = field(f, "plan");
+    const next = field(f, "plan"), interval = field(f,"interval");
     if (!isPlan(next)) return fail("Invalid plan.");
     if (next === "starter") {
       if (company.members.length > 1)
@@ -500,11 +500,12 @@ export async function updateAccount(a: Account, f: FormData) {
         return fail("The sector can be changed once every 30 days.");
       await changeCompany(company, {
         plan: next,
+        ...(isInterval(interval)?{billingInterval:interval}:{}),
         sector: nextSector,
         sectorChangedAt:
           company.sector === nextSector ? company.sectorChangedAt : new Date(),
       });
-    } else await changeCompany(company, { plan: next });
+    } else await changeCompany(company, { plan: next, ...(isInterval(interval)?{billingInterval:interval}:{}) });
   } else if (action === "invite") {
     if (a.plan !== "professional" || !a.entitled)
       return fail("Team management requires Professional.");

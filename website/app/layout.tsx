@@ -39,9 +39,9 @@ export default async function RootLayout({
           initialSaved={bookmarks.ids}
           initialSavedError={bookmarks.error}
         >
-          <Header member={!!account} />
+          <Header member={!!account} canManageBilling={!account || account.role === "admin"} />
           <main id="main">{children}</main>
-          <Footer />
+          <Footer canManageBilling={!account || account.role === "admin"} />
         </FeedProvider>
       </body>
     </html>

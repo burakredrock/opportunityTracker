@@ -16,13 +16,13 @@ export function Wordmark() {
     </Link>
   );
 }
-export function Header({ member = false }: { member?: boolean }) {
+export function Header({ member = false, canManageBilling = true }: { member?: boolean; canManageBilling?: boolean }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const navigation = [
     ["/opportunities", "Opportunities"],
     ["/#how-it-works", "How it works"],
-    ["/pricing", "Pricing"],
+    ...(canManageBilling ? [["/pricing", "Pricing"]] : []),
   ];
   return (
     <header className="site-header">
@@ -108,7 +108,7 @@ export function Header({ member = false }: { member?: boolean }) {
     </header>
   );
 }
-export function Footer() {
+export function Footer({canManageBilling=true}:{canManageBilling?:boolean}) {
   return (
     <footer className="site-footer">
       <div className="container">
@@ -125,7 +125,7 @@ export function Footer() {
             <h4>Explore</h4>
             <Link href="/opportunities">Opportunities</Link>
             <Link href="/#how-it-works">How it works</Link>
-            <Link href="/pricing">Membership</Link>
+            {canManageBilling && <Link href="/pricing">Membership</Link>}
           </div>
           <div>
             <h4>Account</h4>

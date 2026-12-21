@@ -20,7 +20,7 @@ import { useFeed } from "./feed-provider";
 import { OpportunityTicker } from "./opportunity-ticker";
 import { formatRange, dateLabel, totals } from "@/lib/opportunities";
 
-export function Home() {
+export function Home({canManageBilling=true,member=false}:{canManageBilling?:boolean;member?:boolean}) {
   const { feed, loading, error } = useFeed();
   const notices = feed?.opportunities || [];
   const stats = totals(notices, feed ? Date.parse(feed.fetchedAt) : 0);
@@ -54,9 +54,9 @@ export function Home() {
               <Link className="button accent large" href="/opportunities">
                 Explore opportunities <ArrowRight size={19} />
               </Link>
-              <Link className="button dark-outline large" href="/pricing">
+              {canManageBilling && <Link className="button dark-outline large" href="/pricing">
                 View membership
-              </Link>
+              </Link>}
             </div>
             <div className="hero-source">
               <FileCheck2 size={17} />
@@ -277,22 +277,14 @@ export function Home() {
         </div>
         <div className="categories-grid">
           {topCategories.map(([category, count]) => (
-            <Link
-              className="category-card"
-              key={category}
-              href={"/opportunities?category=" + encodeURIComponent(category)}
-            >
-              <span className="category-icon">
-                <Layers3 size={20} />
-              </span>
+            <div className="category-card" key={category}>
               <div>
                 <strong>{category}</strong>
                 <small>
                   {count} {count === 1 ? "opportunity" : "opportunities"}
                 </small>
               </div>
-              <ArrowUpRight size={17} />
-            </Link>
+            </div>
           ))}
           {!topCategories.length && (
             <div className="category-wait">
@@ -317,9 +309,9 @@ export function Home() {
             </p>
           </div>
           <div className="callout-actions">
-            <Link className="button accent large" href="/register">
+            {canManageBilling && <Link className="button accent large" href={member?"/pricing":"/register"}>
               Explore membership <ArrowRight size={18} />
-            </Link>
+            </Link>}
             <Link className="light-link" href="/dashboard">
               Member dashboard <ArrowUpRight size={15} />
             </Link>

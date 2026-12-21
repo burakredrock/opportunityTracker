@@ -20,6 +20,7 @@ function returnPath(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const json = request.headers.get("accept")?.includes("application/json");
   const origin = request.headers.get("origin");
   if (origin) {
     try {
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
     return new Response("Invalid opportunity", { status: 400 });
   try {
     const result = await changeSaved(id, action === "save");
-    const response = new NextResponse(null, {
+    const response = json ? NextResponse.json({id,saved:action==="save"},{headers:{"Cache-Control":"no-store"}}) : new NextResponse(null, {
       status: 303,
       headers: { Location: returnPath(request), "Cache-Control": "no-store" },
     });
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
       });
     return response;
   } catch {
+    if (json) return NextResponse.json({error:"Could not update saved opportunities."},{status:400,headers:{"Cache-Control":"no-store"}});
     return new NextResponse(null, {
       status: 303,
       headers: {

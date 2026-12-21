@@ -99,10 +99,10 @@ export function SaveButton({
   label?: boolean;
   duplicate?: boolean;
 }) {
-  const { saved } = useFeed();
+  const { saved, saving, toggleSaved } = useFeed();
   const selected = saved.includes(id);
   return (
-    <form className="save-form" method="post" action="/api/saved">
+    <form className="save-form" method="post" action="/api/saved" onSubmit={e => { e.preventDefault(); void toggleSaved(id, !selected); }}>
       <input type="hidden" name="id" value={id} />
       <input
         type="hidden"
@@ -117,6 +117,7 @@ export function SaveButton({
         }
         aria-label={selected ? "Remove saved opportunity" : "Save opportunity"}
         aria-pressed={selected}
+        disabled={saving}
         tabIndex={duplicate ? -1 : undefined}
         title={selected ? "Remove saved opportunity" : "Save opportunity"}
       >
@@ -251,10 +252,11 @@ export function NoticeExplorer({
   tab?: string;
   preferences?: Preferences;
 }) {
-  const { feed, loading, saved, savedError } = useFeed();
+  const { feed, loading, saved, savedError, toggleSaved, saving } = useFeed();
+  const availableCategories = [...new Set((feed?.opportunities || []).flatMap(n => n.sectors))].sort();
   const [search, setSearch] = useState(initial.q || ""),
-    [category, setCategory] = useState(initial.category || "all"),
-    [value, setValue] = useState(initial.value || "all"),
+    [category, setCategory] = useState(availableCategories.includes(initial.category as PublicOpportunity["sectors"][number]) ? initial.category : "all"),
+    [value, setValue] = useState(initial.value || preferences?.defaultValue || "all"),
     [location, setLocation] = useState(initial.location || "all"),
     [basis, setBasis] = useState(advanced ? initial.basis || "all" : "all"),
     [period, setPeriod] = useState(advanced ? initial.period || "all" : "all"),
@@ -262,6 +264,7 @@ export function NoticeExplorer({
     [page, setPage] = useState(Math.max(1, Number(initial.page) || 1));
   const href = (p: number, reset = false) => {
     const params = new URLSearchParams(tab ? { tab } : {});
+    if (reset) params.set("value","all");
     if (!reset) {
       for (const [k, v] of Object.entries({
         q: search,
@@ -285,12 +288,7 @@ export function NoticeExplorer({
       ),
     [feed, onlySaved, saved, entitledOnly],
   );
-  const categories = [
-    ...new Set([
-      ...source.flatMap((n) => n.sectors),
-      ...(category === "all" ? [] : [category]),
-    ]),
-  ].sort();
+  const categories = availableCategories;
   const locations = [...new Set(source.flatMap((n) => n.locations))].sort();
   const filtered = source
     .filter((n) => {
@@ -353,7 +351,7 @@ export function NoticeExplorer({
   return (
     <div className="explorer">
       <FeedError />
-      {onlySaved && savedError && (
+      {savedError && (
         <div className="notice-banner" role="alert">
           {savedError}
         </div>
@@ -418,6 +416,7 @@ export function NoticeExplorer({
               <option value="0:10000">Under £10k</option>
               <option value="10000:50000">£10k–£50k</option>
               <option value="50000:250000">£50k–£250k</option>
+              <option value="250000:Infinity">£250k+</option>
               <option value="250000:1000000">£250k–£1m</option>
               <option value="1000000:Infinity">£1m+</option>
               <option value="unknown">No numeric estimate</option>
@@ -550,14 +549,14 @@ export function NoticeExplorer({
       {missing.length > 0 && (
         <div className="out-of-window">
           <h3>Unavailable saved opportunities</h3>
-          <p className="muted">These opportunities are no longer published.</p>
+          <p className="muted">These opportunities are no longer published or available in your membership.</p>
           {missing.map((id) => (
             <div key={id}>
               <span>Unavailable opportunity</span>
-              <form className="save-form" method="post" action="/api/saved">
+              <form className="save-form" method="post" action="/api/saved" onSubmit={e => {e.preventDefault(); void toggleSaved(id,false);}}>
                 <input type="hidden" name="id" value={id} />
                 <input type="hidden" name="operation" value="remove" />
-                <button className="text-button" type="submit">
+                <button className="text-button" type="submit" disabled={saving}>
                   Remove
                 </button>
               </form>

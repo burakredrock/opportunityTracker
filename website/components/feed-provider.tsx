@@ -16,6 +16,8 @@ type FeedContextType = {
   reload: () => Promise<void>;
   saved: string[];
   savedError: string | null;
+  saving: boolean;
+  toggleSaved: (id: string, save: boolean) => Promise<void>;
 };
 const FeedContext = createContext<FeedContextType | null>(null);
 export function FeedProvider({
@@ -39,9 +41,30 @@ export function FeedProvider({
     initialSavedError,
   );
   const busy = useRef(false);
+  const savingRef = useRef(false);
+  const revision = useRef(0);
+  const [saving, setSaving] = useState(false);
+  const toggleSaved = useCallback(async (id: string, save: boolean) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    revision.current++;
+    setSavedError(null);
+    try {
+      const form = new FormData();
+      form.set("id", id);
+      form.set("operation", save ? "save" : "remove");
+      const res = await fetch("/api/saved", {method:"POST", body:form, headers:{Accept:"application/json"}});
+      const data = await res.json();
+      if (!res.ok || data.id !== id || data.saved !== save) throw new Error("Could not update saved opportunities. Please retry.");
+      setSaved(prev => save ? [...new Set([...prev,id])] : prev.filter(x => x !== id));
+    } catch { setSavedError("Could not update saved opportunities. Please retry."); }
+    finally { revision.current++; savingRef.current=false; setSaving(false); }
+  }, []);
   const reload = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
+    const savedRevision = revision.current;
     setLoading(true);
     setError(null);
     const controller = new AbortController();
@@ -59,8 +82,10 @@ export function FeedProvider({
       if (!res.ok || !Array.isArray(data.opportunities))
         throw new Error(data.error || "Unable to load opportunities.");
       setFeed(data as Feed);
-      if (Array.isArray(data.saved) && !data.savedError) setSaved(data.saved);
-      setSavedError(data.savedError || null);
+      if (savedRevision === revision.current && !savingRef.current) {
+        if (Array.isArray(data.saved) && !data.savedError) setSaved(data.saved);
+        setSavedError(data.savedError || null);
+      }
     } catch (e) {
       setFeed(null);
       setError(
@@ -90,7 +115,7 @@ export function FeedProvider({
   }, [reload]);
   return (
     <FeedContext.Provider
-      value={{ feed, loading, error, reload, saved, savedError }}
+      value={{ feed, loading, error, reload, saved, savedError, saving, toggleSaved }}
     >
       {children}
     </FeedContext.Provider>

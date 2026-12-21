@@ -11,7 +11,7 @@ export default async function Page({
 }) {
   const params = await searchParams;
   const signedIn = await getAccount();
-  const account = signedIn?.entitled ? signedIn : null;
+  const account = signedIn;
   const initial = Object.fromEntries(
     Object.entries(params).filter(
       (entry): entry is [string, string] => typeof entry[1] === "string",
@@ -39,7 +39,7 @@ export default async function Page({
           </strong>{" "}
           {account
             ? account.plan === "starter"
-              ? "Full details are available in your selected sector; others are locked."
+              ? "Only opportunities in your selected sector are displayed."
               : "Full details are available across all sectors."
             : "Contractor and project details are protected."}{" "}
           Estimates indicate potential sales and do not guarantee orders.
@@ -48,7 +48,8 @@ export default async function Page({
       <NoticeExplorer
         key={JSON.stringify(initial)}
         initial={initial}
-        advanced={account?.plan === "professional"}
+        entitledOnly={!!account}
+        advanced={account?.plan === "professional" && account.entitled}
         preferences={preferencesFor(account)}
       />
     </div>

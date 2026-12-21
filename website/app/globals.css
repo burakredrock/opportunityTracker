@@ -885,9 +885,6 @@ svg {
   padding: 16px;
   transition: border-color 0.15s;
 }
-.category-card:hover {
-  border-color: #82ac93;
-}
 .category-card > div {
   flex: 1;
   display: flex;

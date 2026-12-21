@@ -108,7 +108,7 @@ function Registration({plan, interval, error}: {plan:Plan; interval:Interval; er
             <details className="optional-fields">
               <summary>Additional company details <span>(optional)</span></summary>
               <div className="form-group optional-content">
-                <label>Website<input name="website" type="url" maxLength={500} placeholder="https://"/></label>
+                <label>Website<input name="website" type="text" inputMode="url" maxLength={500} placeholder="www.example.com"/></label>
                 <label>Company registration number<input name="registrationNumber"/></label>
                 <div className="form-row">
                   <label>Postcode<input name="postcode" autoComplete="postal-code"/></label>

@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { connect } from "./mongodb";
 import { withinDeadline } from "./deadline";
 import { getAccount } from "./session";
+import { canAccess } from "./membership";
 import { isOpportunityId } from "./opportunities";
 
 export const GUEST_SAVED_COOKIE = "ot_guest_saved";
@@ -66,7 +67,8 @@ export async function changeSaved(
   save: boolean,
 ): Promise<{ guest: string[] | null }> {
   if (!isOpportunityId(id)) throw new Error("Invalid opportunity");
-  const owner = await accountKey();
+  const account = await getAccount();
+  const owner = account?.user.userId;
   if (!owner) {
     const previous = guestIds((await cookies()).get(GUEST_SAVED_COOKIE)?.value);
     if (save && !previous.includes(id) && previous.length >= GUEST_LIMIT)
@@ -88,12 +90,12 @@ export async function changeSaved(
       const key = owner + ":" + id;
       if (save) {
         const exists = await db
-          .collection<{ _id: string; published: boolean }>("opportunities")
+          .collection<{ _id: string; published: boolean; card?: { sectors?: unknown } }>("opportunities")
           .findOne(
             { _id: id, ...visibleOpportunityQuery() },
-            { projection: { _id: 1 }, maxTimeMS: 3000 },
+            { projection: { _id: 1, "card.sectors":1 }, maxTimeMS: 3000 },
           );
-        if (!exists) throw new Error("Opportunity unavailable");
+        if (!exists || !canAccess(account, exists.card?.sectors)) throw new Error("Opportunity unavailable");
         await bookmarks.updateOne(
           { _id: key },
           { $setOnInsert: { owner, opportunity_id: id, saved_at: new Date() } },

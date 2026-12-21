@@ -65,7 +65,7 @@ export function NoticeDetail({
   id: string;
   signedIn?: boolean;
 }) {
-  const { feed, loading, error } = useFeed();
+  const { feed, loading, error, savedError } = useFeed();
   const n = feed?.opportunities.find((n) => n.id === id);
   return (
     <div className="container inner-page">
@@ -73,6 +73,7 @@ export function NoticeDetail({
         <ArrowLeft size={16} /> All opportunities
       </Link>
       <FeedError />
+      {savedError && <div className="notice-banner" role="alert">{savedError}</div>}
       {!n ? (
         loading ? (
           <LoadingDetail />

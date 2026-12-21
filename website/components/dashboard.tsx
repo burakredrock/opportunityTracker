@@ -14,7 +14,6 @@ import { BillingPanel } from "./billing-panel";
 import { DashboardOverview } from "./dashboard-overview";
 import { SectorSelect, NewPassword, PreferencePrices } from "./auth-preview";
 import { plans, sectorCooldown } from "@/lib/membership";
-import { SECTORS } from "@/lib/opportunities";
 import { preferencesFor } from "@/lib/preferences";
 import { digest, validToken, type Account } from "@/lib/accounts";
 const action = "/api/auth/account";
@@ -45,7 +44,7 @@ export function Dashboard({
     ...(admin && (pro || c.members.length > 1)
       ? [{ id: "team", label: "Team management", icon: Users }]
       : []),
-    { id: "subscription", label: "Membership", icon: CreditCard },
+    ...(admin ? [{ id: "subscription", label: "Membership", icon: CreditCard }] : []),
     { id: "settings", label: "Settings", icon: Settings },
   ];
   const current = sections.find((s) => s.id === tab) || sections[0];
@@ -98,7 +97,7 @@ export function Dashboard({
           </nav>
           <div className="dashboard-sidebar-foot">
             Your membership and saved opportunities are linked to your account.
-            {account.billingMode === "preview" ? "Billing is not enabled." : "Manage your subscription in Membership."}
+            {account.billingMode === "preview" ? "Billing is not enabled." : admin ? "Manage your subscription in Membership." : ""}
           </div>
         </aside>
         <div className="dashboard-content">
@@ -144,7 +143,7 @@ export function Dashboard({
               Could not update saved opportunities.
             </div>
           )}
-          {!account.entitled && current.id!=="subscription" && <div className="notice-banner neutral">Opportunity details are locked. <Link href="/dashboard?tab=subscription">View membership</Link></div>}
+          {!account.entitled && current.id!=="subscription" && <div className="notice-banner neutral">Opportunity details are locked. {admin && <Link href="/dashboard?tab=subscription">View membership</Link>}</div>}
           {current.id === "overview" && <DashboardOverview member={account.entitled} preview={account.billingMode==="preview"} />}
           {["opportunities", "saved"].includes(current.id) && (
             <>
@@ -165,13 +164,14 @@ export function Dashboard({
                 formAction="/dashboard"
                 tab={current.id}
                 onlySaved={current.id === "saved"}
-                entitledOnly={current.id === "opportunities"}
+                entitledOnly
                 advanced={pro && account.entitled}
                 preferences={current.id==="opportunities"?preferencesFor(account):undefined}
               />
             </>
           )}
           {current.id === "profile" && (
+            <>
             <section className="surface preview-form">
               <h3>Business information</h3>
               <form className="membership-stack" method="post" action={action}>
@@ -183,7 +183,7 @@ export function Dashboard({
                   </label>
                   <label>
                     Website
-                    <input name="website" type="url" defaultValue={c.website} />
+                    <input name="website" type="text" inputMode="url" placeholder="www.example.com" defaultValue={c.website} />
                   </label>
                   <label>
                     Company registration number
@@ -235,6 +235,17 @@ export function Dashboard({
                 )}
               </form>
             </section>
+            {admin && <section className="surface preview-form"><h3>{pro?"Primary supplier sector":"Manage your sector"}</h3>
+              <form method="post" action={action} className="membership-stack">
+                <Hidden name="preferences"/>
+                <label>Supplier sector<SectorSelect selected={c.sector}/></label>
+                <p className="tiny muted">{pro?"All other sectors remain available.":"Starter sector changes are limited to once every 30 days."}</p>
+                {!pro && c.sectorChangedAt && <p className="tiny muted">Next sector change: {new Date(c.sectorChangedAt.getTime()+sectorCooldown).toLocaleDateString("en-GB",{timeZone:"Europe/London"})}. Keeping your current sector is allowed.</p>}
+                <PreferencePrices min={c.preferredMinGbp} max={c.preferredMaxGbp}/>
+                <button className="button primary">Save preferences</button>
+              </form>
+            </section>}
+            </>
           )}
           {current.id === "team" && admin && pro && (
             <section className="surface preview-form">
@@ -341,105 +352,13 @@ export function Dashboard({
                       </button>
                     </form>
                   )}
-                  <form
-                    action={action}
-                    method="post"
-                    className="membership-stack"
-                  >
-                    <Hidden name="plan" />
-                    <input type="hidden" name="plan" value="starter" />
-                    <label>
-                      {pro
-                        ? "Select sector to switch to Starter"
-                        : "Change your Starter sector"}
-                      <SectorSelect selected={c.sector} />
-                    </label>
-                    {c.sectorChangedAt && (
-                      <p className="tiny muted">
-                        Next sector change:{" "}
-                        {new Date(
-                          c.sectorChangedAt.getTime() + sectorCooldown,
-                        ).toLocaleDateString("en-GB", {
-                          timeZone: "Europe/London",
-                        })}
-                        . Keeping your current sector is allowed.
-                      </p>
-                    )}
-                    {pro && (
-                      <p className="tiny muted">
-                        Remove additional users and invitations before
-                        downgrading.
-                      </p>
-                    )}
-                    <button className="button secondary">
-                      {pro ? "Switch to Starter (test)" : "Save sector"}
-                    </button>
-                  </form>
+                  <Link className="button secondary" href="/pricing">Manage plan</Link>
                 </div>
               )}
             </section>
           )}
           {current.id === "settings" && (
             <>
-              {admin&&<section className="surface preview-form"><h3>Opportunity preferences</h3>
-                <form method="post" action={action} className="membership-stack">
-                  <Hidden name="preferences"/>
-                  <label>Primary supplier sector<SectorSelect selected={c.sector}/></label>
-                  <p className="tiny muted">{pro?"All other sectors remain available.":"Starter sector changes are limited to once every 30 days."}</p>
-                  <PreferencePrices min={c.preferredMinGbp} max={c.preferredMaxGbp}/>
-                  <button className="button primary">Save preferences</button>
-                </form></section>}
-
-              <section className="surface preview-form">
-                <h3>Personal information</h3>
-                <form
-                  method="post"
-                  action={action}
-                  className="membership-stack"
-                >
-                  <Hidden name="personal" />
-                  <label>
-                    Work email
-                    <input value={u._id} readOnly />
-                  </label>
-                  <label>
-                    First name
-                    <input
-                      name="firstName"
-                      defaultValue={u.firstName}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Last name
-                    <input name="lastName" defaultValue={u.lastName} required />
-                  </label>
-                  <label>
-                    Job title
-                    <input name="jobTitle" defaultValue={u.jobTitle} />
-                  </label>
-                  {pro && (
-                    <>
-                      <h3>Sector interests (optional)</h3>
-                      <p className="tiny muted">
-                        Preferences do not restrict your Professional access.
-                      </p>
-                      {SECTORS.map((s) => (
-                        <label key={s} className="membership-check">
-                          <input
-                            name="interests"
-                            type="checkbox"
-                            value={s}
-                            defaultChecked={u.interests.includes(s)}
-                          />
-                          {s}
-                        </label>
-                      ))}
-                    </>
-                  )}
-                  <button className="button primary">Save settings</button>
-                </form>
-              </section>
               <section className="surface preview-form">
                 <h3>Change password</h3>
                 <form

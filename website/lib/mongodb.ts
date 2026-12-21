@@ -51,12 +51,13 @@ export async function connect() {
   return globalMongo.opportunityMongo;
 }
 async function getPublicFeed(account: Access | null): Promise<Feed> {
+  if (account && (account.entitled === false || (account.plan === "starter" && !account.sector))) return { opportunities: [], fetchedAt: new Date().toISOString() };
   const db = (await connect()).db(
     process.env.MONGODB_DATABASE || "opportunity_tracker",
   );
   const docs = await db
     .collection("opportunities")
-    .find(visibleOpportunityQuery(), {
+    .find({ ...visibleOpportunityQuery(), ...(account?.plan === "starter" && account.sector ? {"card.sectors": account.sector} : {}) }, {
       projection: {
         _id: 1,
         published: 1,
@@ -90,9 +91,9 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
     .toArray();
   return {
     opportunities: docs
-      .map((doc) =>
-        toPublicOpportunity(doc, canAccess(account, doc.card?.sectors)),
-      )
+      .filter(doc => !account || canAccess(account, doc.card?.sectors))
+      .map((doc) => toPublicOpportunity(doc, !!account))
+      .map(n => n && account?.plan === "starter" && account.sector ? { ...n, sectors: [account.sector], title: account.sector + " opportunity" } : n)
       .filter((n): n is PublicOpportunity => n !== null),
     fetchedAt: new Date().toISOString(),
   };

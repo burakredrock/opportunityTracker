@@ -39,6 +39,7 @@ export default async function Page({
       </div>
     );
   }
+  if (account.role !== "admin" && initial.tab === "subscription") redirect("/dashboard");
   const awaitingCheckout = account.role==="admin" && account.billingMode!=="preview" && !hasCurrentSubscription(account.billing);
   if (awaitingCheckout && (initial.tab==="subscription" || !initial.tab))
     return <CheckoutSummary account={account} initial={initial}/>;

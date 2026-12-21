@@ -197,7 +197,7 @@ try:
                 body=json.dumps({"id":id,"livemode":False,"type":kind,"data":{"object":{"customer":"cus_mock"}}},separators=(",",":"))
                 t=int(time.time()); sig=hmac.new(b"whsec_mock",f"{t}.{body}".encode(),hashlib.sha256).hexdigest()
                 return api.post("/api/billing/webhook",data=body,headers={"Content-Type":"application/json","Stripe-Signature":f"t={t},v1={sig}"})
-            assert visible()==[False,False]
+            assert visible()==[]
             assert api.get("/api/opportunities/export").status==403
             assert "error=" in api.post("/api/auth/account",form={"action":"plan","plan":"professional"}).url
             assert api.post("/api/billing/webhook",data="{}").status==400
@@ -210,13 +210,13 @@ try:
             assert len(s["sessions"])==1
             session=next(iter(s["sessions"].values()))
             assert s["prices"][session["price"]]["unit_amount"]==37999
-            assert visible()==[False,False]
+            assert visible()==[]
             session["status"]="complete";session["subscription"]="sub_mock"
             invoice={"id":"in_mock","customer":"cus_mock","livemode":False,"currency":"gbp","status":"paid","amount_paid":37999,"amount_due":37999,"number":"TEST-1","created":int(time.time()),"status_transitions":{"paid_at":int(time.time())},"hosted_invoice_url":"https://invoice.stripe.com/i/mock","invoice_pdf":"https://pay.stripe.com/invoice/mock/pdf"}
             s["subscription"]={"id":"sub_mock","customer":"cus_mock","livemode":False,"status":"active","latest_invoice":invoice,"cancel_at_period_end":False,"items":{"data":[{"quantity":1,"price":s["prices"][session["price"]],"current_period_end":int(time.time())+86400}]}}
             s["invoices"]=[invoice];stripe_write(s)
             assert event("checkout.session.completed").ok
-            assert visible()==[True,False]
+            assert visible()==[True]
             assert db.billing_invoices.count_documents({})==1
             assert event("checkout.session.completed").ok
             assert db.billing_invoices.count_documents({})==1
@@ -243,20 +243,20 @@ try:
             assert team.post("/api/billing/portal").status==403
             s=stripe_read();s["subscription"]["items"]["data"][0]["price"]=s["prices"]["price_ot_starter_month_3999"];stripe_write(s)
             assert event("customer.subscription.updated","evt_downgrade").ok
-            assert visible()==[True,False]
-            assert [bool(n.get("member")) for n in team.get("/api/opportunities").json()["opportunities"]]==[False,False]
+            assert visible()==[True]
+            assert [bool(n.get("member")) for n in team.get("/api/opportunities").json()["opportunities"]]==[]
             assert team.get("/api/opportunities/export").status==403
             s=stripe_read();s["subscription"]["items"]["data"][0]["price"]=s["prices"]["price_ot_professional_month_6999"];stripe_write(s)
             assert event("customer.subscription.updated","evt_reupgrade").ok
             s=stripe_read();s["subscription"]["status"]="past_due";stripe_write(s)
             assert event("invoice.payment_failed","evt_failed").ok
-            assert visible()==[False,False] and api.get("/api/opportunities/export").status==403
+            assert visible()==[] and api.get("/api/opportunities/export").status==403
             s=stripe_read();s["subscription"]["status"]="active";s["subscription"]["cancel_at_period_end"]=True;stripe_write(s)
             assert event("customer.subscription.updated","evt_cancel_later").ok
             assert visible()==[True,True]
             s=stripe_read();s["subscription"]["status"]="canceled";stripe_write(s)
             assert event("customer.subscription.deleted","evt_cancel").ok
-            assert visible()==[False,False]
+            assert visible()==[]
             print("Stripe mocked integration: signup/paywall, exact annual amount, idempotent checkout, signed replay, invoice history, portal, upgrade, payment failure, cancel OK",flush=True)
             raise SystemExit(0)
         for invalid in [{"terms":"no"}, {"termsVersion":"old"}]:
@@ -281,11 +281,23 @@ try:
         assert api.post("/api/auth/verify",form={"token":raw,"password":payload["password"]}).url.find("error=")>=0
         assert db.users.find_one({"_id":payload["email"]})["passwordHash"] != payload["password"]
         data = api.get("/api/opportunities").json()
-        assert [bool(n.get("member")) for n in data["opportunities"]] == [True,False]
+        assert [bool(n.get("member")) for n in data["opportunities"]] == [True]
         assert api.get("/api/opportunities/export").status == 403
         r = api.post("/api/auth/account",form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
         assert "error=" in r.url, r.url
-        api.post("/api/auth/account",form={"action":"plan","plan":"professional"})
+        pricing = api.get("/pricing").text()
+        assert "Current plan" in pricing and "Switch to Professional" in pricing
+        profile = api.post("/api/auth/account",form={"action":"profile","companyName":"API test company","website":"www.abcd.com","orderSize":"Under £10k"})
+        assert "success=1" in profile.url and "https://www.abcd.com/" in profile.text()
+        assert "Manage your sector" in profile.text()
+        assert "Manage your sector" not in api.get("/dashboard?tab=subscription").text()
+        assert "Personal information" not in api.get("/dashboard?tab=settings").text()
+        assert "Cleaning and hygiene" not in api.get("/opportunities?sort=highest&category=Cleaning%20and%20hygiene").text()
+        assert api.post("/api/saved",form={"id":"b"*32,"operation":"save"},headers={"Accept":"application/json"}).status == 400
+        assert api.post("/api/saved",form={"id":"a"*32,"operation":"save"},headers={"Accept":"application/json"}).json()["saved"] is True
+        assert api.post("/api/saved",form={"id":"a"*32,"operation":"remove"},headers={"Accept":"application/json"}).json()["saved"] is False
+        changed = api.post("/api/auth/account",form={"action":"plan","plan":"professional","interval":"month","returnTo":"pricing"})
+        assert "/pricing?" in changed.url and "success=1" in changed.url
         assert api.get("/api/opportunities/export").status == 200
         r = api.post("/api/auth/account",form={"action":"invite","email":"api-team@example.invalid"},max_redirects=0)
         assert "emailSent=1" in r.headers["location"]
@@ -296,6 +308,9 @@ try:
         assert invitee.get("/api/opportunities/export").status == 403
         assert "/dashboard" in verify(invitee,"api-team@example.invalid","api-team-password").url
         assert invitee.get("/api/opportunities/export").status == 200
+        assert "/dashboard" in invitee.get("/pricing").url
+        assert "/pricing" not in Markup(invitee.get("/dashboard").text()).links()
+        assert "/dashboard?tab=subscription" not in Markup(invitee.get("/dashboard").text()).links()
         r = invitee.post("/api/auth/account",form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
         assert "error=" in r.url, r.url
         api.post("/api/auth/account",form={"action":"invite","email":"api-third@example.invalid"})
@@ -427,11 +442,21 @@ try:
         assert "PRIVATE COMPANY" in page.inner_text("body")
         assert "Price confidence" not in page.inner_text("body")
         assert ctx.request.get(base+"/api/opportunities/export").status == 403
-        assert ctx.request.get(base+"/api/opportunities").json()["opportunities"][1].get("member") is None
+        assert len(ctx.request.get(base+"/api/opportunities").json()["opportunities"]) == 1
         member_data = ctx.request.get(base+"/api/opportunities").json()
         assert member_data["opportunities"][0]["member"]["contractor"] == "PRIVATE COMPANY"
         assert member_data["opportunities"][0]["member"]["contact"]["email"] == "private-contact@example.invalid"
+        page.goto(base+"/")
+        assert page.locator(".category-card").count() == 1 and page.locator("a.category-card").count() == 0
+        page.goto(base+"/dashboard?tab=profile")
+        page.get_by_label("Website").fill("www.abcd.com")
+        page.get_by_label("Preferred order size").select_option("Under £10k")
+        page.get_by_role("button",name="Save company profile").click()
+        assert "success=1" in page.url
         page.goto(base+"/opportunities")
+        assert page.get_by_label("Estimated sale (GBP)").input_value() == "0:10000"
+        assert page.locator("article.notice-card").count() == 1
+        assert "Cleaning and hygiene" not in page.get_by_label("Supplier sector").inner_text()
         assert "Price confidence" not in page.inner_text("body")
         assert all("confidence" not in n for n in member_data["opportunities"])
         page.locator("article.notice-card").first.get_by_role("button", name="Save opportunity").click()
@@ -491,6 +516,19 @@ try:
         assert bookmarks.count_documents({}) == 1
         page.goto(base+"/dashboard?tab=saved")
         assert page.locator("article.notice-card").count() == 1
+        # Hydrated save updates the current document, not a navigation.
+        js = browser.new_context(storage_state=ctx.storage_state())
+        js_page = js.new_page()
+        js_page.goto(base+"/opportunities")
+        js_page.wait_for_load_state("networkidle")
+        js_page.evaluate("window.__saveTestMarker = true")
+        js_page.locator("article.notice-card").first.get_by_role("button",name="Remove saved opportunity").click()
+        js_page.locator("article.notice-card").first.get_by_role("button",name="Save opportunity").wait_for()
+        assert js_page.evaluate("window.__saveTestMarker === true")
+        js_page.locator("article.notice-card").first.get_by_role("button",name="Save opportunity").click()
+        js_page.locator("article.notice-card").first.get_by_role("button",name="Remove saved opportunity").wait_for()
+        assert js_page.evaluate("window.__saveTestMarker === true")
+        js.close()
         # A new browser logged in to the same test account sees the saved record.
         other = browser.new_context(java_script_enabled=False)
         other_page = other.new_page()
