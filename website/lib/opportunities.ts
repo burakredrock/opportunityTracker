@@ -42,7 +42,8 @@ export type PublicOpportunity = {
     offer: string;
     tender: string;
     description: string;
-    rationale: string;
+    customerSummary: string;
+    workStartDates: string[];
     noticeUrl: string | null;
     contact: {
       name: string;
@@ -128,6 +129,31 @@ export function locationLabels(raw: unknown): string[] {
     ),
   ];
 }
+// Dates are sourced only from awards belonging to the named winning company.
+// A signed contract's period takes precedence over that award's planned period.
+export function workStartDates(raw: unknown, contractor: unknown): string[] {
+  const normalize = (v: unknown) => typeof v === "string"
+    ? (v.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ")
+    : "";
+  const target = normalize(contractor), notice = object(raw);
+  if (!target) return [];
+  const rows = (v: unknown) => Array.isArray(v) ? v.map(object) : [];
+  const day = (v: unknown): string | null => {
+    if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(v)) return null;
+    const date = v.slice(0, 10), parsed = new Date(date + "T00:00:00Z");
+    return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === date ? date : null;
+  };
+  const dates = rows(notice.awards).flatMap((award) => {
+    if (!rows(award.suppliers).some((supplier) => normalize(supplier.name) === target)) return [];
+    const contractDates = typeof award.id === "string" && award.id
+      ? rows(notice.contracts).filter((contract) => contract.awardID === award.id)
+          .map((contract) => day(object(contract.period).startDate)).filter((d): d is string => d !== null)
+      : [];
+    const planned = day(object(award.contractPeriod).startDate);
+    return contractDates.length ? contractDates : planned ? [planned] : [];
+  });
+  return [...new Set(dates)].sort();
+}
 export function toPublicOpportunity(
   raw: unknown,
   member = false,
@@ -201,7 +227,8 @@ export function toPublicOpportunity(
             offer: safeText(card.offer),
             tender: safeText(tender.title),
             description: safeText(tender.description),
-            rationale: safeText(card.rationale),
+            customerSummary: safeText(card.customer_summary).trim(),
+            workStartDates: workStartDates(notice, card.target),
             contact: {
               name: safeText(point.name),
               email: safeText(point.email),

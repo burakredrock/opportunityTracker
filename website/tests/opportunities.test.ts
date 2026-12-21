@@ -25,6 +25,7 @@ const privateDoc = {
     offer: "SECRET PROJECT product",
     supplier_type: "SECRET COMPANY",
     rationale: "SECRET REASON",
+    customer_summary: "SECRET CUSTOMER SUMMARY",
     evidence: "SECRET EVIDENCE",
     sectors: [SECTORS[2], "SECRET CATEGORY"],
     basis: "hypothesis",
@@ -161,4 +162,34 @@ test("contact fields are member-only and unsafe website links are removed", () =
   assert.equal(contact.telephone, "01234567890");
   assert.equal(contact.website, "https://example.invalid/");
   assert.equal(contact.contactUrl, null);
+});
+
+test("customer summary and contract work dates are member-only, not internal rationale", () => {
+  const doc = {
+    ...privateDoc,
+    raw_notice: {
+      ...privateDoc.raw_notice,
+      awards: [
+        { id: "1", suppliers: [{ name: "SECRET COMPANY" }], contractPeriod: { startDate: "2027-02-01" } },
+        { id: "2", suppliers: [{ name: "OTHER COMPANY" }], contractPeriod: { startDate: "2026-01-01" } },
+        { id: "3", suppliers: [{ name: "Secret Company" }], contractPeriod: { startDate: "2027-04-01" } },
+      ],
+      contracts: [
+        { awardID: "1", period: { startDate: "2027-03-01T00:00:00Z" } },
+        { awardID: "2", period: { startDate: "2026-01-01" } },
+        { awardID: "1", period: { startDate: "2027-02-30" } },
+      ],
+    },
+  };
+  const guest = toPublicOpportunity(doc)!;
+  assert.equal(guest.member, undefined);
+  assert(!JSON.stringify(guest).includes("2027-03-01"));
+  assert(!JSON.stringify(guest).includes("SECRET CUSTOMER SUMMARY"));
+  const member = toPublicOpportunity(doc, true)!.member!;
+  assert.equal(member.customerSummary, "SECRET CUSTOMER SUMMARY");
+  assert.deepEqual(member.workStartDates, ["2027-03-01", "2027-04-01"]);
+  assert(!JSON.stringify(member).includes("SECRET REASON"));
+  const missing = toPublicOpportunity({ ...privateDoc, card: { ...privateDoc.card, customer_summary: null } }, true)!.member!;
+  assert.equal(missing.customerSummary, "");
+  assert.deepEqual(missing.workStartDates, []);
 });

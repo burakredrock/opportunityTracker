@@ -5,11 +5,9 @@ import {
   ArrowUpRight,
   CalendarDays,
   FileText,
-  Info,
   LockKeyhole,
   MapPin,
   PoundSterling,
-  Tag,
   Building2,
   Globe,
   Mail,
@@ -22,7 +20,6 @@ import {
   LoadingDetail,
   SaveButton,
   BasisBadge,
-  Confidence,
 } from "./notice-ui";
 export function NoticeDetail({
   id,
@@ -62,16 +59,17 @@ export function NoticeDetail({
                 · Published {dateLabel(n.createdAt)}
               </span>
               <h1>{n.member?.offer || n.title}</h1>
-              <p>
-                {n.member ? (
-                  n.member.contractor
-                ) : (
-                  <>
-                    <LockKeyhole size={18} /> Contractor and project identity
-                    are members-only details.
-                  </>
-                )}
-              </p>
+              {n.member ? (
+                <div className="detail-winner">
+                  <span>Winning company</span>
+                  <strong>{n.member.contractor || "Not stated"}</strong>
+                </div>
+              ) : (
+                <p>
+                  <LockKeyhole size={18} /> Contractor and project identity
+                  are members-only details.
+                </p>
+              )}
             </div>
             <SaveButton id={n.id} label />
           </div>
@@ -87,40 +85,17 @@ export function NoticeDetail({
                     {n.band} · {n.period ? PERIODS[n.period] : "Period unknown"}
                   </small>
                 </div>
+              </section>
+              <section className="surface detail-section detail-work">
                 <div>
-                  <span className="detail-label">
-                    <Tag size={16} /> Price confidence
-                  </span>
-                  <strong>
-                    <Confidence n={n} />
-                  </strong>
-                  <small>Indicative AI estimate</small>
+                  <h2><MapPin size={18} /> Work location</h2>
+                  <p>{n.locations.join(", ") || "Not stated"}</p>
                 </div>
-              </section>
-              <section className="surface detail-section">
-                <h2>Supplier sectors</h2>
-                <ul className="cpv-list">
-                  {n.sectors.map((s) => (
-                    <li key={s}>{s}</li>
-                  ))}
-                </ul>
-                <p>
-                  <MapPin size={16} /> Work location:{" "}
-                  {n.locations.join(", ") || "Not stated"}
-                </p>
-                <p>
-                  <CalendarDays size={16} /> Published {dateLabel(n.createdAt)}
-                </p>
-              </section>
-              <section className="surface notice-analysis">
-                <Info size={24} />
                 <div>
-                  <h3>About this opportunity</h3>
-                  <p>
-                    Identified by analysis of a UK public contract. Values are
-                    indicative potential sales, and an outstanding order is not
-                    guaranteed.
-                  </p>
+                  <h2><CalendarDays size={18} /> Work start date</h2>
+                  <p>{n.member
+                    ? n.member.workStartDates.map(dateLabel).join(", ") || "Not stated"
+                    : "Members only"}</p>
                 </div>
               </section>
             </div>
@@ -193,8 +168,6 @@ export function NoticeDetail({
                     <h2>Contract details</h2>
                     <h3>{n.member.tender}</h3>
                     <p>{n.member.description}</p>
-                    <h3>Acceptance rationale</h3>
-                    <p>{n.member.rationale}</p>
                     {n.member.noticeUrl && (
                       <a
                         className="button secondary full"
@@ -205,6 +178,10 @@ export function NoticeDetail({
                         Original notice <ArrowUpRight size={16} />
                       </a>
                     )}
+                  </section>
+                  <section className="surface detail-section">
+                    <h2>Why this is a sales opportunity</h2>
+                    <p className="scope-text">{n.member.customerSummary || "Not available"}</p>
                   </section>
                 </>
               ) : (

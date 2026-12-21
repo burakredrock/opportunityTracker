@@ -28,8 +28,11 @@ docs = [
      "notice_id": "119484-2026",
      "contractor_contact": {"company_name": "PRIVATE COMPANY", "contact_point": {"name": "PRIVATE CONTACT", "email": "private-contact@example.invalid", "telephone": "01234 567890"}, "website": "https://private-company.example.invalid"},
      "work_location": {"cities": ["London"], "regions": [], "countries": []},
-     "raw_notice": {"tender": {"title": "PRIVATE PROJECT", "description": "Private contract description"}},
+     "raw_notice": {"tender": {"title": "PRIVATE PROJECT", "description": "Private contract description"},
+                    "awards": [{"id": "1", "suppliers": [{"name": "PRIVATE COMPANY"}], "contractPeriod": {"startDate": "2027-02-01"}}],
+                    "contracts": [{"awardID": "1", "period": {"startDate": "2027-03-01"}}]},
      "card": {"target": "PRIVATE COMPANY", "offer": "PRIVATE PRODUCT", "rationale": "Private rationale",
+              "customer_summary": "Private customer summary",
               "sectors": ["Heating, cooling and plumbing"], "basis": "hypothesis",
               "sale": {"min_gbp": 2000, "max_gbp": 8000, "confidence": "low", "period": "one_off"}}},
     {"_id": "b"*32, "published": True, "created_at": now,
@@ -433,6 +436,14 @@ try:
         page.goto(base+"/opportunities/"+"a"*32)
         assert "PRIVATE PROJECT" in page.inner_text("body")
         assert "private-contact@example.invalid" in page.inner_text("body")
+        assert page.get_by_text("Winning company", exact=True).is_visible()
+        assert page.get_by_role("heading", name="Work location").is_visible()
+        assert page.get_by_role("heading", name="Work start date").is_visible()
+        assert page.get_by_text("1 Mar 2027", exact=True).is_visible()
+        assert page.get_by_role("heading", name="Why this is a sales opportunity").is_visible()
+        assert "Private customer summary" in page.inner_text("body")
+        for hidden in ("Price confidence", "Supplier sectors", "About this opportunity", "Acceptance rationale", "Private rationale"):
+            assert hidden not in page.inner_text("body")
         assert page.get_by_role("link", name="Company website").get_attribute("href") == "https://private-company.example.invalid/"
         assert page.get_by_role("button", name="Remove saved opportunity").is_visible()
         page.get_by_role("button", name="Remove saved opportunity").click()
