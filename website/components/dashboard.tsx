@@ -14,7 +14,7 @@ import {
 import { NoticeExplorer, FeedStatus } from "./notice-ui";
 import { BillingPanel } from "./billing-panel";
 import { DashboardOverview } from "./dashboard-overview";
-import { SectorSelect, NewPassword, PreferencePrices } from "./auth-preview";
+import { SectorSelect, NewPassword } from "./auth-preview";
 import { plans, sectorCooldown } from "@/lib/membership";
 import { preferencesFor } from "@/lib/preferences";
 import { digest, validToken, type Account } from "@/lib/accounts";
@@ -217,6 +217,12 @@ export async function Dashboard({
                   {c.serviceAreaIds===undefined&&c.serviceAreas&&<p className="tiny muted">Previous service areas: {c.serviceAreas}. Confirm the locations above before saving.</p>}
                   <p className="tiny muted">Used as the default work location filter in your dashboard and opportunities.</p>
                   <label>
+                    Supplier sector
+                    <SectorSelect selected={c.sector}/>
+                  </label>
+                  {admin&&<p className="tiny muted">{pro?"All other sectors remain available.":"Starter sector changes are limited to once every 30 days."}</p>}
+                  {admin&&!pro&&c.sectorChangedAt&&<p className="tiny muted">Next sector change: {new Date(c.sectorChangedAt.getTime()+sectorCooldown).toLocaleDateString("en-GB",{timeZone:"Europe/London"})}. Keeping your current sector is allowed.</p>}
+                  <label>
                     Preferred order size
                     <select name="orderSize" defaultValue={c.orderSize}>
                       <option value="">No preference</option>
@@ -239,16 +245,6 @@ export async function Dashboard({
                 )}
               </form>
             </section>
-            {admin && <section className="surface preview-form"><h3>{pro?"Primary supplier sector":"Manage your sector"}</h3>
-              <form method="post" action={action} className="membership-stack">
-                <Hidden name="preferences"/>
-                <label>Supplier sector<SectorSelect selected={c.sector}/></label>
-                <p className="tiny muted">{pro?"All other sectors remain available.":"Starter sector changes are limited to once every 30 days."}</p>
-                {!pro && c.sectorChangedAt && <p className="tiny muted">Next sector change: {new Date(c.sectorChangedAt.getTime()+sectorCooldown).toLocaleDateString("en-GB",{timeZone:"Europe/London"})}. Keeping your current sector is allowed.</p>}
-                <PreferencePrices min={c.preferredMinGbp} max={c.preferredMaxGbp}/>
-                <button className="button primary">Save preferences</button>
-              </form>
-            </section>}
             </>
           )}
           {current.id === "team" && admin && pro && (

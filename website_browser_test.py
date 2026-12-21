@@ -298,7 +298,12 @@ try:
         assert "Current plan" in pricing and "Switch to Professional" in pricing
         profile = api.post("/api/auth/account",form={"action":"profile","companyName":"API test company","website":"www.abcd.com","orderSize":"Under £10k"})
         assert "success=1" in profile.url and "https://www.abcd.com/" in profile.text()
-        assert "Manage your sector" in profile.text()
+        assert "Supplier sector" in profile.text()
+        for removed in ("Manage your sector","Save preferences","Minimum preferred sale","Maximum preferred sale"):
+            assert removed not in profile.text()
+        locked_profile = api.post("/api/auth/account",form={"action":"profile","companyName":"Should not save","sector":"Cleaning and hygiene"})
+        assert "error=" in locked_profile.url and "30 days" in locked_profile.text()
+        assert "API test company" in api.get("/dashboard?tab=profile").text()
         assert "Manage your sector" not in api.get("/dashboard?tab=subscription").text()
         assert "Personal information" not in api.get("/dashboard?tab=settings").text()
         assert "Cleaning and hygiene" not in api.get("/opportunities?sort=highest&category=Cleaning%20and%20hygiene").text()
@@ -365,6 +370,10 @@ try:
         assert 'Recommended for you' in pro.get("/opportunities").text()
         assert "success=1" in pro.post("/api/auth/account",form={"action":"preferences","sector":"Cleaning and hygiene","preferredMinGbp":"10000","preferredMaxGbp":"35000"}).url
         assert db.companies.find_one({"_id":company["_id"]})["sector"]=="Cleaning and hygiene"
+        assert "success=1" in pro.post("/api/auth/account",form={"action":"profile","companyName":"Updated professional company","sector":payload["sector"]}).url
+        saved_company=db.companies.find_one({"_id":company["_id"]})
+        assert saved_company["sector"]==payload["sector"] and saved_company["name"]=="Updated professional company"
+        assert saved_company["preferredMinGbp"]==10000 and saved_company["preferredMaxGbp"]==35000
         from admin_members import set_member_status
         set_member_status(company["_id"],"suspended",db)
         assert pro.get("/api/opportunities/export").status==403
@@ -456,6 +465,10 @@ try:
         page.goto(base+"/")
         assert page.locator(".category-card").count() == 1 and page.locator("a.category-card").count() == 0
         page.goto(base+"/dashboard?tab=profile")
+        assert page.get_by_role("button",name="Save company profile").count()==1
+        assert page.get_by_role("button",name="Save preferences").count()==0
+        assert page.get_by_label("Supplier sector",exact=True).is_visible()
+        assert page.locator("input[name=preferredMinGbp], input[name=preferredMaxGbp]").count()==0
         page.get_by_label("Website").fill("www.abcd.com")
         page.get_by_label("Preferred order size").select_option("Under £10k")
         page.get_by_role("button",name="Save company profile").click()

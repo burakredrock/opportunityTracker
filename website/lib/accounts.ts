@@ -474,7 +474,15 @@ export async function updateAccount(a: Account, f: FormData) {
       try { areas=await validateServiceAreas(String(f.get("serviceAreaIds")||"")); }
       catch { return fail("Select valid service areas from the location list."); }
     }
-    await changeCompany(company,{...business,...areas});
+    let sectorChange: Partial<Company>={};
+    if(f.has("sector")){
+      const next=field(f,"sector");
+      if(!isSector(next)) return fail("Select a supplier sector.");
+      if(a.plan==="starter"&&!canChangeSector(company.sector,next,company.sectorChangedAt))
+        return fail("The sector can be changed once every 30 days.");
+      if(company.sector!==next) sectorChange={sector:next,sectorChangedAt:new Date()};
+    }
+    await changeCompany(company,{...business,...areas,...sectorChange});
   }
   else if (action === "billing_selection") {
     if (!["test","live"].includes(a.billingMode) || hasCurrentSubscription(a.billing))
