@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -21,6 +22,42 @@ import {
   SaveButton,
   BasisBadge,
 } from "./notice-ui";
+function ContractDetails({ title, description }: { title: string; description: string }) {
+  const bodyId = useId();
+  const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  // Keep a native disclosure usable before hydration or with JavaScript disabled.
+  const [overflowing, setOverflowing] = useState(true);
+  useEffect(() => {
+    const box = viewport.current, text = content.current;
+    if (!box || !text) return;
+    const measure = () => setOverflowing(box.scrollHeight > box.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [title, description]);
+  return (
+    <div className="detail-contract-slot">
+      <section className="surface detail-section detail-contract">
+        <h2>Contract details</h2>
+        <div className="detail-contract-copy" id={bodyId} ref={viewport}>
+          <div ref={content}>
+            <h3>{title}</h3>
+            <p className="scope-text">{description}</p>
+          </div>
+        </div>
+        <details className="detail-contract-toggle" data-overflow={overflowing}>
+          <summary aria-controls={bodyId} aria-label="Show or hide full contract details">
+            <span className="detail-contract-more" aria-hidden="true">…</span>
+            <span className="detail-contract-less" aria-hidden="true">Show less</span>
+          </summary>
+        </details>
+      </section>
+    </div>
+  );
+}
 export function NoticeDetail({
   id,
   signedIn = false,
@@ -90,12 +127,12 @@ export function NoticeDetail({
                 <h2><MapPin size={18} /> Work location</h2>
                 <p>{n.locations.join(", ") || "Not stated"}</p>
               </section>
-              <section className="surface detail-section detail-work">
-                <h2><CalendarDays size={18} /> Work start date</h2>
-                <p>{n.member
-                  ? n.member.workStartDates.map(dateLabel).join(", ") || "Not stated"
-                  : "Members only"}</p>
-              </section>
+              {!n.member && (
+                <section className="surface detail-section detail-work">
+                  <h2><CalendarDays size={18} /> Work start date</h2>
+                  <p>Members only</p>
+                </section>
+              )}
             </div>
             {n.member ? (
               <>
@@ -160,15 +197,17 @@ export function NoticeDetail({
                       Contact details are subject to change.
                     </p>
                   </section>
-                  <section className="surface detail-section detail-summary">
-                    <h2>Why this is a sales opportunity</h2>
-                    <p className="scope-text">{n.member.customerSummary || "Not available"}</p>
-                  </section>
-                  <section className="surface detail-section detail-contract">
-                    <h2>Contract details</h2>
-                    <h3>{n.member.tender}</h3>
-                    <p className="scope-text">{n.member.description}</p>
-                  </section>
+                  <div className="detail-lower">
+                    <section className="surface detail-section detail-work detail-start">
+                      <h2><CalendarDays size={18} /> Work start date</h2>
+                      <p>{n.member.workStartDates.map(dateLabel).join(", ") || "Not stated"}</p>
+                    </section>
+                    <section className="surface detail-section detail-summary">
+                      <h2>Why this is a sales opportunity</h2>
+                      <p className="scope-text">{n.member.customerSummary || "Not available"}</p>
+                    </section>
+                  </div>
+                  <ContractDetails title={n.member.tender} description={n.member.description} />
                 </>
               ) : (
                 <section className="surface detail-section">

@@ -28,7 +28,7 @@ docs = [
      "notice_id": "119484-2026",
      "contractor_contact": {"company_name": "PRIVATE COMPANY", "contact_point": {"name": "PRIVATE CONTACT", "email": "private-contact@example.invalid", "telephone": "01234 567890"}, "website": "https://private-company.example.invalid"},
      "work_location": {"cities": ["London"], "regions": [], "countries": []},
-     "raw_notice": {"tender": {"title": "PRIVATE PROJECT", "description": "Private contract description"},
+     "raw_notice": {"tender": {"title": "PRIVATE PROJECT", "description": "Private contract description. " * 100 + "END OF CONTRACT TEXT"},
                     "awards": [{"id": "1", "suppliers": [{"name": "PRIVATE COMPANY"}], "contractPeriod": {"startDate": "2027-02-01"}}],
                     "contracts": [{"awardID": "1", "period": {"startDate": "2027-03-01"}}]},
      "card": {"target": "PRIVATE COMPANY", "offer": "PRIVATE PRODUCT", "rationale": "Private rationale",
@@ -461,11 +461,23 @@ try:
         contract = page.locator(".detail-contract").bounding_box()
         assert abs(overview["y"] - contact["y"]) < 2
         assert abs(overview["height"] - contact["height"]) < 2
-        assert abs(summary["y"] - contract["y"]) < 2
+        start_card = page.locator(".detail-start").bounding_box()
+        assert abs(start_card["y"] - contract["y"]) < 2
+        assert abs(summary["y"] + summary["height"] - contract["y"] - contract["height"]) < 2
         assert abs(summary["x"] - overview["x"]) < 2
         assert abs(contract["x"] - contact["x"]) < 2
         assert abs(summary["width"] - overview["width"]) < 2
         assert abs(contract["width"] - contact["width"]) < 2
+        copy = page.locator(".detail-contract-copy")
+        assert copy.evaluate("el => el.scrollHeight > el.clientHeight")
+        toggle = page.locator(".detail-contract-toggle summary")
+        toggle.click()
+        assert page.locator(".detail-contract-toggle").get_attribute("open") is not None
+        assert page.locator(".detail-contract").bounding_box()["height"] > contract["height"]
+        assert copy.evaluate("el => el.scrollHeight <= el.clientHeight + 1")
+        toggle.click()
+        assert page.locator(".detail-contract-toggle").get_attribute("open") is None
+        assert abs(page.locator(".detail-contract").bounding_box()["height"] - contract["height"]) < 2
         for hidden in ("Price confidence", "Supplier sectors", "About this opportunity", "Acceptance rationale", "Private rationale"):
             assert hidden not in page.inner_text("body")
         assert page.get_by_role("link", name="Company website").get_attribute("href") == "https://private-company.example.invalid/"

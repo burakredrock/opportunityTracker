@@ -1268,9 +1268,81 @@ textarea {
   flex-direction: column;
   justify-content: center;
 }
-.detail-summary,
-.detail-contract {
+.detail-lower {
+  display: flex;
+  flex-direction: column;
   align-self: start;
+  gap: 16px;
+  min-width: 0;
+}
+/* The left column sets the height of the second grid row.
+   The collapsed contract is excluded from intrinsic row sizing. */
+.detail-contract-slot {
+  position: relative;
+  min-height: 0;
+}
+.detail-contract {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.detail-contract h2 {
+  flex: none;
+}
+.detail-contract-copy {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.detail-contract-copy p:last-child {
+  margin-bottom: 0;
+}
+.detail-contract-toggle {
+  flex: none;
+  align-self: flex-end;
+  margin-top: 6px;
+}
+.detail-contract-toggle:not([open])[data-overflow="false"] {
+  visibility: hidden;
+}
+.detail-contract-toggle summary {
+  list-style: none;
+  cursor: pointer;
+  color: #21513c;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: center;
+  padding: 4px 12px;
+  line-height: 20px;
+}
+.detail-contract-toggle summary::-webkit-details-marker {
+  display: none;
+}
+.detail-contract-more {
+  font-size: 20px;
+  letter-spacing: 1px;
+}
+.detail-contract-less,
+.detail-contract-toggle[open] .detail-contract-more {
+  display: none;
+}
+.detail-contract-toggle[open] .detail-contract-less {
+  display: inline;
+}
+.detail-contract-slot:has(.detail-contract-toggle[open]) .detail-contract {
+  position: relative;
+  inset: auto;
+  overflow: visible;
+  max-height: none;
+}
+.detail-contract:has(.detail-contract-toggle[open]) .detail-contract-copy {
+  flex: none;
+  overflow: visible;
 }
 .detail-contact p {
   overflow-wrap: anywhere;
@@ -1925,8 +1997,13 @@ textarea {
   .detail-grid {
     grid-template-columns: 1fr;
   }
-  .detail-summary {
+  .detail-lower {
     grid-row: 2;
+  }
+  .detail-contract {
+    position: relative;
+    inset: auto;
+    max-height: 320px;
   }
   .dashboard-shell {
     grid-template-columns: 1fr;
