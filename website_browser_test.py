@@ -46,7 +46,10 @@ db.locations.insert_many([
     {"_id":"uk", "name":"United Kingdom","type":"country_group","ancestor_ids":[],"search_names":["united kingdom","uk"]},
     {"_id":"england","name":"England","type":"country","ancestor_ids":["uk"],"search_names":["england"]},
     {"_id":"london-region","name":"Greater London","type":"region","ancestor_ids":["uk","england"],"search_names":["greater london","london"]},
-    {"_id":"leeds","name":"Leeds","type":"city","ancestor_ids":["uk","england"],"search_names":["leeds"]},
+    {"_id":"yorkshire","name":"Yorkshire and the Humber","type":"region","ancestor_ids":["uk","england"],"search_names":["yorkshire"]},
+    {"_id":"leeds","name":"Leeds","type":"city","ancestor_ids":["uk","england","yorkshire"],"search_names":["leeds"]},
+    {"_id":"camden","name":"Camden","type":"town","ancestor_ids":["uk","england","london-region"],"search_names":["camden"]},
+    {"_id":"croydon","name":"Croydon","type":"town","ancestor_ids":["uk","england","london-region"],"search_names":["croydon"]},
 ])
 bookmarks = db.saved_opportunities
 
@@ -534,7 +537,25 @@ try:
         assert js_page.evaluate("window.__saveTestMarker === true")
         js_page.goto(base+"/dashboard?tab=profile")
         js_page.get_by_label("Service areas").fill("London")
-        js_page.get_by_role("button",name="Greater London Region").click()
+        region=js_page.get_by_role("checkbox",name="Greater London",exact=True)
+        camden=js_page.get_by_role("checkbox",name="Camden",exact=True)
+        croydon=js_page.get_by_role("checkbox",name="Croydon",exact=True)
+        region.check()
+        assert camden.is_checked() and croydon.is_checked()
+        assert js_page.locator("input[name=serviceAreaIds]").input_value()=="london-region"
+        region.uncheck()
+        assert not camden.is_checked() and not croydon.is_checked()
+        camden.check()
+        assert js_page.get_by_role("button",name="Remove Camden").is_visible()
+        assert region.get_attribute("aria-checked")=="mixed"
+        region.click()
+        assert camden.is_checked() and croydon.is_checked()
+        assert not js_page.get_by_role("button",name="Remove Camden").is_visible()
+        camden.uncheck()
+        assert croydon.is_checked() and region.get_attribute("aria-checked")=="mixed"
+        camden.check()
+        assert js_page.locator("input[name=serviceAreaIds]").input_value()=="london-region"
+        js_page.get_by_role("button",name="Close location list").click()
         js_page.get_by_role("button",name="Save company profile").click()
         assert "success=1" in js_page.url
         js_page.goto(base+"/opportunities")

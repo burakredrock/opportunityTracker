@@ -98,7 +98,11 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
       .map((doc) => {
         const stored=doc.work_location?.resolution as LocationResolution|undefined;
         const resolution=stored?.version===1&&Array.isArray(stored.labels)&&Array.isArray(stored.match_ids)?stored:catalogue?resolveWorkLocation(doc.work_location,catalogue):undefined;
-        return toPublicOpportunity(doc, !!account,resolution);
+        const paths=catalogue&&resolution&&Array.isArray(resolution.location_ids)?resolution.location_ids.flatMap(id=>{
+          const row=catalogue.byId.get(id);
+          return row?[[...row.ancestor_ids,row._id]]:[];
+        }):undefined;
+        return toPublicOpportunity(doc, !!account,resolution,paths);
       })
       .map(n => n && account?.plan === "starter" && account.sector ? { ...n, sectors: [account.sector], title: account.sector + " opportunity" } : n)
       .filter((n): n is PublicOpportunity => n !== null),

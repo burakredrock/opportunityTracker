@@ -37,6 +37,7 @@ export type PublicOpportunity = {
   basis: "explicit" | "hypothesis";
   locations: string[];
   locationMatchIds?: string[];
+  locationPaths?: string[][];
   member?: {
     contractor: string;
     offer: string;
@@ -157,6 +158,7 @@ export function toPublicOpportunity(
   raw: unknown,
   member = false,
   resolution?: {labels:string[];match_ids:string[]},
+  locationPaths?: string[][],
 ): PublicOpportunity | null {
   const doc = object(raw),
     card = object(doc.card),
@@ -216,6 +218,7 @@ export function toPublicOpportunity(
     basis: card.basis === "explicit" ? "explicit" : "hypothesis",
     locations: resolution?.labels.length ? resolution.labels : locationLabels(doc.work_location),
     ...(resolution ? {locationMatchIds:resolution.match_ids} : {}),
+    ...(locationPaths?.length ? {locationPaths} : {}),
     ...(member
       ? {
           member: {

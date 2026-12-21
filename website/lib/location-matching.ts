@@ -1,5 +1,5 @@
 export type LocationRecord = {_id:string; name:string; type:string; ancestor_ids:string[]; search_names:string[]};
-export type LocationOption = {id:string; name:string; context:string};
+export type LocationOption = {id:string; name:string; context:string; ancestorIds?:string[]; type?:string; searchNames?:string[]; excluded?:boolean};
 export type LocationResolution = {version:1; location_ids:string[]; match_ids:string[]; labels:string[]; status:"matched"|"regional"|"partial"|"unresolved"|"unknown"; unresolved:string[]; evidence_source?:string; evidence_text?:string};
 export const MAX_SERVICE_AREAS=30;
 export const normalizeLocation=(v:string)=>v.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().trim();
@@ -36,7 +36,7 @@ export function locationOption(r:LocationRecord,index:Index):LocationOption{
  const parents=r.ancestor_ids.map(x=>index.byId.get(x)).filter((x):x is LocationRecord=>!!x&&x._id!=="uk");
  const labels=uniq(parents.map(x=>x.name)).filter(x=>x!==r.name);
  const kind=({country_group:"Nationwide",country:"Country",region:"Region",county_or_unitary:"County / unitary authority",district_or_borough:"District / borough",city:"City",town:"Town",settlement:"Settlement"} as Record<string,string>)[r.type]||r.type;
- return {id:r._id,name:r.name,context:[kind,...labels.slice(-2)].join(" · ")};
+ return {id:r._id,name:r.name,context:[kind,...labels.slice(-2)].join(" · "),ancestorIds:r.ancestor_ids,type:r.type};
 }
 export function parseLocationIds(v:unknown):string[]{
  if(typeof v!=="string"||v==="all"||!v)return [];

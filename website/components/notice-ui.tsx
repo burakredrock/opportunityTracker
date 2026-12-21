@@ -25,7 +25,8 @@ import {
   type PublicOpportunity,
 } from "@/lib/opportunities";
 import { LocationPicker } from "./location-picker";
-import { matchesLocations,type LocationOption } from "@/lib/location-matching";
+import type { LocationOption } from "@/lib/location-matching";
+import { locationTokens,matchesLocationOptions } from "@/lib/location-selection";
 import { priorityScore, type Preferences } from "@/lib/preferences";
 import { useFeed } from "./feed-provider";
 
@@ -274,7 +275,7 @@ export function NoticeExplorer({
         q: search,
         category,
         value,
-        location: location.map(x=>x.id).join(",")||"all",
+        location: locationTokens(location).join(",")||"all",
         sort,
         basis,
         period,
@@ -309,7 +310,7 @@ export function NoticeExplorer({
         .toLowerCase();
       if (q && !q.split(/\s+/).every((term) => text.includes(term)))
         return false;
-      if (!matchesLocations(n,location.map(x=>x.id))) return false;
+      if (!matchesLocationOptions(n,location)) return false;
       if (category !== "all" && !n.sectors.some((s) => s === category))
         return false;
       if (advanced && basis !== "all" && n.basis !== basis) return false;

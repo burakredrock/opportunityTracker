@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import { connect } from "./mongodb";
-import { locationIndex, locationOption, normalizeLocation, parseLocationIds, MAX_SERVICE_AREAS, type LocationRecord, type LocationOption } from "./location-matching";
+import { locationIndex, locationOption, normalizeLocation, MAX_SERVICE_AREAS, type LocationRecord, type LocationOption } from "./location-matching";
 type Index=ReturnType<typeof locationIndex>;
 let cache:{expires:number;promise:Promise<Index>}|undefined;
 export async function getLocationCatalog(db?:Db):Promise<Index>{
@@ -15,7 +15,7 @@ export async function getLocationCatalog(db?:Db):Promise<Index>{
  promise.catch(()=>{if(cache?.promise===promise)cache=undefined});
  return promise;
 }
-type CompanyLocations={serviceAreaIds?:string[];serviceAreas?:string};
+type CompanyLocations={serviceAreaIds?:string[];serviceAreas?:string;serviceAreaExcludedIds?:string[]};
 function idsForName(name:string,index:Index):string[]{
  const n=normalizeLocation(name);
  const options=index.byName.get(n)||[];
@@ -28,24 +28,30 @@ export function companyLocationIds(company:CompanyLocations|undefined,index:Inde
  return [...new Set((company.serviceAreas||"").split(/[,;\n]/).flatMap(s=>idsForName(s,index)))].slice(0,MAX_SERVICE_AREAS);
 }
 function options(ids:string[],index:Index):LocationOption[]{
- return ids.flatMap(id=>{const row=index.byId.get(id);return row?[locationOption(row,index)]:[]});
+ return ids.flatMap(token=>{const excluded=token.startsWith("!");const row=index.byId.get(excluded?token.slice(1):token);return row?[{...locationOption(row,index),excluded}]:[]});
+}
+function selectionTokens(raw:string):string[]{
+ if(!raw||raw==="all")return [];
+ return [...new Set(raw.split(",").filter(x=>/^!?[a-z0-9:-]{1,100}$/i.test(x)))].slice(0,MAX_SERVICE_AREAS);
 }
 export async function loadLocationSelection(company?:CompanyLocations,raw?:string):Promise<{options:LocationOption[];available:boolean}>{
  try{
   const index=await getLocationCatalog();
-  const ids=raw===undefined?companyLocationIds(company,index):raw==="all"?[]:parseLocationIds(raw).flatMap(id=>index.byId.has(id)?[id]:idsForName(id,index));
+  const ids=raw===undefined?[...companyLocationIds(company,index),...(company?.serviceAreaExcludedIds||[]).map(id=>"!"+id)]:selectionTokens(raw).flatMap(id=>index.byId.has(id.replace(/^!/,""))?[id]:idsForName(id,index));
   const selected=options([...new Set(ids)],index);
   return {options:selected,available:true};
  }catch{
-  return {options:(raw===undefined?company?.serviceAreaIds||[]:parseLocationIds(raw)).map(id=>({id,name:id,context:"Location catalogue unavailable"})),available:false};
+  return {options:(raw===undefined?[...(company?.serviceAreaIds||[]),...(company?.serviceAreaExcludedIds||[]).map(id=>"!"+id)]:selectionTokens(raw)).map(token=>({id:token.replace(/^!/,""),name:token.replace(/^!/,""),excluded:token.startsWith("!"),context:"Location catalogue unavailable"})),available:false};
  }
 }
 export async function validateServiceAreas(raw:string){
  const index=await getLocationCatalog();
  const submitted=raw?raw.split(","):[];
- const ids=parseLocationIds(raw);
- if(submitted.length!==ids.length||ids.some(id=>!index.byId.has(id)))throw new Error("Select valid service areas from the location list.");
- return {serviceAreaIds:ids,serviceAreas:options(ids,index).map(x=>x.name).join(", ")};
+ const tokens=selectionTokens(raw);
+ const selected=options(tokens,index);
+ if(submitted.length!==tokens.length||selected.length!==tokens.length||new Set(selected.map(x=>x.id)).size!==selected.length||
+   selected.some(x=>x.excluded&&!selected.some(p=>!p.excluded&&x.ancestorIds?.includes(p.id))))throw new Error("Select valid service areas from the location list.");
+ return {serviceAreaIds:selected.filter(x=>!x.excluded).map(x=>x.id),serviceAreaExcludedIds:selected.filter(x=>x.excluded).map(x=>x.id),serviceAreas:selected.map(x=>(x.excluded?"Except ":"")+x.name).join(", ")};
 }
 export async function searchLocations(query:string){
  const index=await getLocationCatalog(),q=normalizeLocation(query.slice(0,100));
@@ -55,4 +61,9 @@ export async function searchLocations(query:string){
   return score===99?[]:[{r,score}];
  });
  return matches.sort((a,b)=>a.score-b.score||a.r.name.localeCompare(b.r.name)).slice(0,30).map(x=>locationOption(x.r,index));
+}
+
+export async function locationTree(){
+ const index=await getLocationCatalog();
+ return index.records.map(r=>({...locationOption(r,index),searchNames:r.search_names}));
 }

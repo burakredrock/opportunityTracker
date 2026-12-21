@@ -48,6 +48,7 @@ type Company = {
   products: string;
   serviceAreas: string;
   serviceAreaIds?: string[];
+  serviceAreaExcludedIds?: string[];
   orderSize: string;
   plan: Plan;
   billingInterval?: Interval;
