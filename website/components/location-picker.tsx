@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useId,useMemo,useRef,useState} from "react";
+import {useEffect,useId,useMemo,useRef,useState,type ReactNode} from "react";
 import {MAX_SERVICE_AREAS,normalizeLocation,type LocationOption} from "@/lib/location-matching";
 import {locationTokens,locationCheckState,toggleLocation} from "@/lib/location-selection";
 
@@ -53,6 +53,30 @@ export function LocationPicker({label,name,initial=[],selected,onChange,emptyVal
  const visible=groups.map(g=>({...g,visible:q&&!matches(g.region)?g.items.filter(matches):g.items})).filter(g=>!q||matches(g.region)||g.visible.length);
  const change=(row:LocationOption,checked:boolean)=>update(toggleLocation(row,rules,checked));
  const toggleExpanded=(region:string)=>setExpanded(v=>v.includes(region)?v.filter(x=>x!==region):[...v,region]);
+ // Use the catalogue's real ancestor IDs for layout, rather than drawing
+ // countries and regions as flat siblings. Keep existing region expansion.
+ const topIds=new Set(top.map(row=>row.id));
+ const parentFor=(row:LocationOption)=>[...(row.ancestorIds||[])].reverse().find(id=>topIds.has(id));
+ const visibleTop=top.filter(row=>matches(row)||visible.some(g=>g.region.ancestorIds?.includes(row.id))||
+  top.some(child=>child.ancestorIds?.includes(row.id)&&matches(child)));
+ const renderGroup = ({region,visible:items}: (typeof visible)[number])=>{
+    const show=!!q||expanded.includes(region.id);
+    const limit=limits[region.id]||100;
+    return <div className="location-tree-group" key={region.id} data-location-branch={region.id}>
+     <div className="location-tree-region">
+      <button className="location-expand" type="button" aria-label={(show?"Collapse ":"Expand ")+region.name} aria-expanded={show} onClick={()=>{if(q)setQuery("");toggleExpanded(region.id)}}>{show?"▾":"▸"}</button>
+      <Check row={region} state={locationCheckState(region,rules)} onChange={v=>{change(region,v);if(v&&!show)setExpanded(x=>[...x,region.id])}}/>
+     </div>
+     {show&&<div className="location-tree-children">{items.slice(0,limit).map(row=><div className="location-tree-child" key={row.id}><Check row={row} state={locationCheckState(row,rules)} onChange={v=>change(row,v)}/><small>{row.context}</small></div>)}{items.length>limit&&<button className="location-more" type="button" onClick={()=>setLimits(v=>({...v,[region.id]:limit+100}))}>Show more locations ({items.length-limit})</button>}</div>}
+    </div>;
+   };
+ const renderLevel=(parent?:string):ReactNode=><>
+  {visibleTop.filter(row=>parentFor(row)===parent).sort((a,b)=>a.name.localeCompare(b.name)).map(row=><div key={row.id} data-location-branch={row.id}>
+   <div className="location-tree-region"><span className="location-expand" aria-hidden="true"/><Check row={row} state={locationCheckState(row,rules)} onChange={v=>change(row,v)}/></div>
+   <div className="location-tree-children">{renderLevel(row.id)}</div>
+  </div>)}
+  {visible.filter(g=>parentFor(g.region)===parent).map(renderGroup)}
+ </>;
  return <div className="location-picker">
   <label htmlFor={id}>{label}</label>
   {!disabled&&<input type="hidden" name={name} value={locationTokens(values).join(",")||emptyValue}/>}
@@ -60,18 +84,7 @@ export function LocationPicker({label,name,initial=[],selected,onChange,emptyVal
   <input id={id} value={query} disabled={disabled} placeholder={values.length?"Add a location":placeholder} aria-expanded={open} aria-controls={id+"-list"} autoComplete="off" onFocus={()=>setOpen(true)} onClick={()=>setOpen(true)} onChange={e=>{setQuery(e.target.value);setOpen(true)}} onKeyDown={e=>{if(e.key==="Escape")setOpen(false);if(e.key==="Enter")e.preventDefault()}}/>
   {open&&!disabled&&<div className="location-results location-tree" id={id+"-list"}>
    <div className="location-result-heading"><small role="status">{status||"Select regions or individual locations"}</small><button type="button" onClick={()=>setOpen(false)} aria-label="Close location list">×</button></div>
-   {top.filter(matches).map(row=><div className="location-tree-region" key={row.id}><Check row={row} state={locationCheckState(row,rules)} onChange={v=>change(row,v)}/></div>)}
-   {visible.map(({region,visible:items})=>{
-    const show=!!q||expanded.includes(region.id);
-    const limit=limits[region.id]||100;
-    return <div className="location-tree-group" key={region.id}>
-     <div className="location-tree-region">
-      <button className="location-expand" type="button" aria-label={(show?"Collapse ":"Expand ")+region.name} aria-expanded={show} onClick={()=>{if(q)setQuery("");toggleExpanded(region.id)}}>{show?"▾":"▸"}</button>
-      <Check row={region} state={locationCheckState(region,rules)} onChange={v=>{change(region,v);if(v&&!show)setExpanded(x=>[...x,region.id])}}/>
-     </div>
-     {show&&<div className="location-tree-children">{items.slice(0,limit).map(row=><div className="location-tree-child" key={row.id}><Check row={row} state={locationCheckState(row,rules)} onChange={v=>change(row,v)}/><small>{row.context}</small></div>)}{items.length>limit&&<button className="location-more" type="button" onClick={()=>setLimits(v=>({...v,[region.id]:limit+100}))}>Show more locations ({items.length-limit})</button>}</div>}
-    </div>;
-   })}
+   {renderLevel()}
    {rows.length>0&&!visible.length&&!top.some(matches)&&<p className="location-empty">No matching locations</p>}
   </div>}
  </div>
