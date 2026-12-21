@@ -151,6 +151,8 @@ export function NoticeCard({
       <div className="notice-category">{n.sectors.join(" · ")}</div>
       <Link
         href={"/opportunities/" + n.id}
+        target="_blank"
+        rel="noopener noreferrer"
         tabIndex={duplicate ? -1 : undefined}
         className="notice-title"
       >
@@ -190,6 +192,8 @@ export function NoticeCard({
         </span>
         <Link
           href={"/opportunities/" + n.id}
+          target="_blank"
+          rel="noopener noreferrer"
           tabIndex={duplicate ? -1 : undefined}
         >
           View opportunity <ArrowUpRight size={15} />

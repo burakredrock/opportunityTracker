@@ -433,6 +433,16 @@ try:
         page.goto(base+"/opportunities")
         page.locator("article.notice-card").first.get_by_role("button", name="Save opportunity").click()
         assert bookmarks.count_documents({}) == 1
+        list_url = page.url
+        first_card = page.locator("article.notice-card").first
+        assert first_card.locator(".notice-title").get_attribute("target") == "_blank"
+        with page.expect_popup() as opened:
+            first_card.get_by_role("link", name="View opportunity").click()
+        detail = opened.value
+        detail.wait_for_load_state()
+        assert page.url == list_url
+        assert detail.url.endswith("/opportunities/"+"a"*32)
+        detail.close()
         page.goto(base+"/opportunities/"+"a"*32)
         assert "PRIVATE PROJECT" in page.inner_text("body")
         assert "private-contact@example.invalid" in page.inner_text("body")
@@ -442,6 +452,20 @@ try:
         assert page.get_by_text("1 Mar 2027", exact=True).is_visible()
         assert page.get_by_role("heading", name="Why this is a sales opportunity").is_visible()
         assert "Private customer summary" in page.inner_text("body")
+        assert "noticeUrl" not in member_data["opportunities"][0]["member"]
+        assert not page.get_by_role("link", name="Original notice").count()
+        page.set_viewport_size({"width": 1440, "height": 1000})
+        overview = page.locator(".detail-overview").bounding_box()
+        contact = page.locator(".detail-contact").bounding_box()
+        summary = page.locator(".detail-summary").bounding_box()
+        contract = page.locator(".detail-contract").bounding_box()
+        assert abs(overview["y"] - contact["y"]) < 2
+        assert abs(overview["height"] - contact["height"]) < 2
+        assert abs(summary["y"] - contract["y"]) < 2
+        assert abs(summary["x"] - overview["x"]) < 2
+        assert abs(contract["x"] - contact["x"]) < 2
+        assert abs(summary["width"] - overview["width"]) < 2
+        assert abs(contract["width"] - contact["width"]) < 2
         for hidden in ("Price confidence", "Supplier sectors", "About this opportunity", "Acceptance rationale", "Private rationale"):
             assert hidden not in page.inner_text("body")
         assert page.get_by_role("link", name="Company website").get_attribute("href") == "https://private-company.example.invalid/"
@@ -466,7 +490,10 @@ try:
         # Upgrade, invite and claim; the fourth seat is rejected and removed users lose access.
         page.goto(base+"/dashboard?tab=subscription")
         page.get_by_role("button", name="Switch to Professional (test)").click()
-        assert ctx.request.get(base+"/api/opportunities/export").status == 200
+        export = ctx.request.get(base+"/api/opportunities/export")
+        assert export.status == 200
+        assert '"Source"' not in export.text().splitlines()[0]
+        assert "find-tender.service.gov.uk/Notice/" not in export.text()
         page.goto(base+"/dashboard?tab=team")
         page.get_by_label("New team member email").fill("colleague@example.invalid")
         page.get_by_role("button", name="Send invitation").click()

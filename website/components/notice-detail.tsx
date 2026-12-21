@@ -74,7 +74,7 @@ export function NoticeDetail({
             <SaveButton id={n.id} label />
           </div>
           <div className="detail-grid">
-            <div className="detail-main">
+            <div className="detail-main detail-overview">
               <section className="surface detail-facts">
                 <div>
                   <span className="detail-label">
@@ -87,22 +87,19 @@ export function NoticeDetail({
                 </div>
               </section>
               <section className="surface detail-section detail-work">
-                <div>
-                  <h2><MapPin size={18} /> Work location</h2>
-                  <p>{n.locations.join(", ") || "Not stated"}</p>
-                </div>
-                <div>
-                  <h2><CalendarDays size={18} /> Work start date</h2>
-                  <p>{n.member
-                    ? n.member.workStartDates.map(dateLabel).join(", ") || "Not stated"
-                    : "Members only"}</p>
-                </div>
+                <h2><MapPin size={18} /> Work location</h2>
+                <p>{n.locations.join(", ") || "Not stated"}</p>
+              </section>
+              <section className="surface detail-section detail-work">
+                <h2><CalendarDays size={18} /> Work start date</h2>
+                <p>{n.member
+                  ? n.member.workStartDates.map(dateLabel).join(", ") || "Not stated"
+                  : "Members only"}</p>
               </section>
             </div>
-            <aside className="detail-side">
-              {n.member ? (
-                <>
-                  <section className="surface detail-section">
+            {n.member ? (
+              <>
+                  <section className="surface detail-section detail-contact">
                     <h2>
                       <Building2 size={20} /> Contractor contact
                     </h2>
@@ -156,32 +153,21 @@ export function NoticeDetail({
                     )}
                     {!Object.values(n.member.contact).some(Boolean) && (
                       <p className="muted">
-                        No contractor contact details were published in this
-                        notice.
+                        No contractor contact details are available.
                       </p>
                     )}
                     <p className="muted tiny">
-                      Contact details as published in the original notice.
+                      Contact details are subject to change.
                     </p>
                   </section>
-                  <section className="surface detail-section">
-                    <h2>Contract details</h2>
-                    <h3>{n.member.tender}</h3>
-                    <p>{n.member.description}</p>
-                    {n.member.noticeUrl && (
-                      <a
-                        className="button secondary full"
-                        href={n.member.noticeUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Original notice <ArrowUpRight size={16} />
-                      </a>
-                    )}
-                  </section>
-                  <section className="surface detail-section">
+                  <section className="surface detail-section detail-summary">
                     <h2>Why this is a sales opportunity</h2>
                     <p className="scope-text">{n.member.customerSummary || "Not available"}</p>
+                  </section>
+                  <section className="surface detail-section detail-contract">
+                    <h2>Contract details</h2>
+                    <h3>{n.member.tender}</h3>
+                    <p className="scope-text">{n.member.description}</p>
                   </section>
                 </>
               ) : (
@@ -209,7 +195,6 @@ export function NoticeDetail({
                   </Link>
                 </section>
               )}
-            </aside>
           </div>
         </>
       )}

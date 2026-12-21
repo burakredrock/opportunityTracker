@@ -1233,11 +1233,6 @@ textarea {
   color: #244739;
   overflow-wrap: anywhere;
 }
-.detail-work > div + div {
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-  margin-top: 16px;
-}
 .detail-work h2 {
   margin-bottom: 6px;
 }
@@ -1254,15 +1249,31 @@ textarea {
 }
 .detail-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
 }
-.detail-main,
-.detail-side {
+.detail-grid > * {
+  min-width: 0;
+}
+.detail-overview {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+}
+.detail-overview > .surface {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.detail-summary,
+.detail-contract {
+  align-self: start;
+}
+.detail-contact p {
+  overflow-wrap: anywhere;
 }
 .surface {
   border: 1px solid var(--line);
@@ -1914,6 +1925,9 @@ textarea {
   .detail-grid {
     grid-template-columns: 1fr;
   }
+  .detail-summary {
+    grid-row: 2;
+  }
   .dashboard-shell {
     grid-template-columns: 1fr;
   }
@@ -2288,8 +2302,6 @@ textarea {
 }
 
 .save-form { display: inline-flex; flex-shrink: 0; margin: 0; }
-.detail-side .surface + .surface { margin-top: 14px; }
-.detail-side p { overflow-wrap: anywhere; }
 
 /* Membership forms */
 .membership-stack { display: grid; gap: 14px; margin-block: 12px; }

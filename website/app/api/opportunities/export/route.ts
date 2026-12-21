@@ -27,7 +27,6 @@ export async function GET() {
       "Value band",
       "Confidence",
       "Period",
-      "Source",
     ],
     ...result.feed.opportunities
       .filter((n) => n.member)
@@ -45,7 +44,6 @@ export async function GET() {
         n.band,
         n.confidence,
         n.period,
-        n.member!.noticeUrl,
       ]),
   ];
   return new Response(rows.map((r) => r.map(cell).join(",")).join("\r\n"), {

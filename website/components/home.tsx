@@ -102,6 +102,8 @@ export function Home() {
                 className="console-row"
                 key={n.id}
                 href={"/opportunities/" + n.id}
+                target="_blank"
+                rel="noopener noreferrer"
               >
                 <span className="console-row-icon">
                   <FileCheck2 size={19} />

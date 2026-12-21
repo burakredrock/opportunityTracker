@@ -44,7 +44,6 @@ export type PublicOpportunity = {
     description: string;
     customerSummary: string;
     workStartDates: string[];
-    noticeUrl: string | null;
     contact: {
       name: string;
       email: string;
@@ -237,12 +236,6 @@ export function toPublicOpportunity(
               contactUrl: web(point.url),
               website: web(contact.website),
             },
-            noticeUrl:
-              typeof doc.notice_id === "string" &&
-              /^\d{6}-\d{4}$/.test(doc.notice_id)
-                ? "https://www.find-tender.service.gov.uk/Notice/" +
-                  doc.notice_id
-                : null,
           },
         }
       : {}),

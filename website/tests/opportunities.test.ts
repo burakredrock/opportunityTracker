@@ -193,3 +193,12 @@ test("customer summary and contract work dates are member-only, not internal rat
   assert.equal(missing.customerSummary, "");
   assert.deepEqual(missing.workStartDates, []);
 });
+
+test("even entitled members do not receive original notice URLs or IDs", () => {
+  const member = toPublicOpportunity(privateDoc, true)!;
+  assert(member.member);
+  assert(!("noticeUrl" in member.member));
+  assert(!JSON.stringify(member).includes("119484-2026"));
+  assert(!JSON.stringify(member).includes("find-tender.service.gov.uk"));
+  assert(!JSON.stringify(member).includes("ocds-secret"));
+});

@@ -134,14 +134,7 @@ export function Footer() {
             <Link href="/dashboard">Member dashboard</Link>
           </div>
           <div>
-            <h4>Data source</h4>
-            <a
-              href="https://www.find-tender.service.gov.uk/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Find a Tender <ArrowUpRight size={13} />
-            </a>
+            <h4>Licensing</h4>
             <a
               href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
               target="_blank"

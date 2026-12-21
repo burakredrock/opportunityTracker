@@ -75,7 +75,6 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
               "raw_notice.contracts.period.startDate": 1,
               "raw_notice.tender.title": 1,
               "raw_notice.tender.description": 1,
-              notice_id: 1,
             }
           : {}),
         "card.sectors": 1,
