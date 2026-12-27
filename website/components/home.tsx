@@ -58,12 +58,6 @@ export function Home({canManageBilling=true,member=false}:{canManageBilling?:boo
                 View membership
               </Link>}
             </div>
-            <div className="hero-source">
-              <FileCheck2 size={17} />
-              <span>Public data from Find a Tender</span>
-              <span className="hero-source-divider" />
-              <span>AI-reviewed opportunities</span>
-            </div>
           </div>
           <div className="hero-console">
             <div className="console-heading">

@@ -111,7 +111,7 @@ def verify(api,address,password):
     raw = parse_qs(urlparse(email_link(address)).query)["token"][0]
     return api.post("/api/auth/verify",form={"token":raw,"password":password})
 
-env = {**os.environ, "RESEND_API_KEY":"re_test_mock","RESEND_FROM_EMAIL":"Opportunity Tracker <onboarding@resend.dev>", "APP_URL":base,"MOCK_RESEND_LOG":mail_log,"NODE_OPTIONS":"--require="+os.path.abspath("website/tests/mock-resend.cjs"), "MONGODB_URI": server.uri + "/?directConnection=true",
+env = {**os.environ, "RESEND_API_KEY":"re_test_mock","RESEND_FROM_EMAIL":"Contract-Pulse <onboarding@resend.dev>", "APP_URL":base,"MOCK_RESEND_LOG":mail_log,"NODE_OPTIONS":"--require="+os.path.abspath("website/tests/mock-resend.cjs"), "MONGODB_URI": server.uri + "/?directConnection=true",
        "MONGODB_DATABASE": "opportunity_tracker"}
 billing_test = os.getenv("BILLING_TEST") == "1"
 stripe_file = os.path.join(mail_dir.name,"stripe.json")

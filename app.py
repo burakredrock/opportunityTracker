@@ -688,6 +688,9 @@ def action(d):
         return result
     if op == "system_events":
         return system_events.read_events(d.get("category","all"),d.get("level","all"),int(d.get("days",7)))
+    if op == "traffic_dashboard":
+        from traffic_dashboard import report
+        return report(d.get("from",""),d.get("to",""))
     if op == "revenue_dashboard":
         from revenue_dashboard import report
         return report(d.get("mode","test"),d.get("days",30))
@@ -848,7 +851,7 @@ class Handler(BaseHTTPRequestHandler):
             op=d.get("op","")
             v=action(d)
         except Exception as exc:
-            category={"live":"tender","members":"mongodb","member_status":"mongodb","opportunities":"mongodb","edit_opportunity":"mongodb","opportunity_lifecycle":"mongodb","publish_card":"mongodb","delete_opportunity":"mongodb","revenue_dashboard":"mongodb","run":"openai","start":"openai"}.get(op,"admin")
+            category={"live":"tender","members":"mongodb","member_status":"mongodb","opportunities":"mongodb","edit_opportunity":"mongodb","opportunity_lifecycle":"mongodb","publish_card":"mongodb","delete_opportunity":"mongodb","revenue_dashboard":"mongodb","traffic_dashboard":"mongodb","run":"openai","start":"openai"}.get(op,"admin")
             system_events.record(category,"request_failed",code=getattr(exc,"code",None))
             # Mongo exceptions may contain credentials or topology, never expose them.
             v={"error": ("Database operation failed. Check system events and MongoDB configuration." if category=="mongodb" and not isinstance(exc,(ValueError,opportunity_store.StoreError)) else str(exc) or "Unexpected response")}

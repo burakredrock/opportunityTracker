@@ -56,7 +56,7 @@ export function OperatorDetails() {
   return (
     <div className="legal-identity">
       <dl>
-        <dt>Service</dt><dd>Opportunity Tracker</dd>
+        <dt>Service</dt><dd>Contract-Pulse</dd>
         <dt>Legal operator</dt><dd>{identity.name || "Not yet configured"}</dd>
         <dt>Business / registered office address</dt><dd>{identity.address || "Not yet configured"}</dd>
         {identity.companyNumber && <><dt>Company registration</dt><dd>{identity.companyNumber}{identity.jurisdiction ? " · " + identity.jurisdiction : ""}</dd></>}

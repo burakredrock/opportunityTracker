@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FeedProvider } from "@/components/feed-provider";
+import { TrafficAnalytics } from "@/components/traffic-analytics";
 import { Header, Footer } from "@/components/chrome";
 import "./globals.css";
 import { getAccount } from "@/lib/session";
@@ -12,8 +13,8 @@ export const runtime = "nodejs";
 export const metadata: Metadata = {
   referrer: "same-origin",
   title: {
-    default: "Opportunity Tracker — UK contract intelligence",
-    template: "%s | Opportunity Tracker",
+    default: "Contract-Pulse — UK contract intelligence",
+    template: "%s | Contract-Pulse",
   },
   description:
     "Discover recently awarded UK public contracts and explore the companies behind them.",
@@ -42,6 +43,7 @@ export default async function RootLayout({
           <Header member={!!account} canManageBilling={!account || account.role === "admin"} />
           <main id="main">{children}</main>
           <Footer canManageBilling={!account || account.role === "admin"} />
+          <TrafficAnalytics />
         </FeedProvider>
       </body>
     </html>

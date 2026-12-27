@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Opportunity Tracker · Admin</title>
+  /><title>Contract-Pulse · Admin</title>
   <style>
     * {
       box-sizing: border-box;
@@ -358,7 +358,7 @@
   </style>
   <main>
     <header class="admin-header">
-      <div class="admin-brand"><span class="admin-brand-mark" aria-hidden="true">OT</span><div><h1>Opportunity Tracker</h1><small>Admin workspace</small></div></div>
+      <div class="admin-brand"><span class="admin-brand-mark" aria-hidden="true">OT</span><div><h1>Contract-Pulse</h1><small>Admin workspace</small></div></div>
       <div class="line"><span class="admin-status" id="workspaceStatus" role="status" data-busy="false">Ready</span><button onclick="logoutAdmin()">Sign out</button></div>
     </header>
     <nav id="workspaceTabs" aria-label="Admin sections" role="tablist" onkeydown="workspaceKeys(event)">
@@ -369,6 +369,7 @@
       <button id="nav-cost" role="tab" aria-controls="costDashboard" aria-selected="false" onclick="openCosts()">AI costs</button>
       <button id="nav-revenue" role="tab" aria-controls="revenueDashboard" aria-selected="false" onclick="openRevenue()">Revenue</button>
       <button id="nav-members" role="tab" aria-controls="memberDashboard" aria-selected="false" onclick="openMembers()">Members</button>
+      <button id="nav-traffic" role="tab" aria-controls="trafficDashboard" aria-selected="false" onclick="openTraffic()">Website analytics</button>
       <button id="nav-events" role="tab" aria-controls="eventDashboard" aria-selected="false" onclick="openEvents()">System events</button>
     </nav>
     <section class="admin-tools" id="memberDashboard" role="tabpanel" aria-labelledby="nav-members" hidden>
@@ -414,6 +415,12 @@
       <label>Invoice period <select id="revenueDays" onchange="openRevenue()"><option value="1">Last 24 hours</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All history</option></select></label></div>
       <p><small>Based on synced Stripe subscription and paid invoice records. MRR normalises annual prices over 12 months; gross invoice payments are not net revenue or cash settlements (refunds, tax and provider fees are not deducted). Test and live records are separate.</small></p>
       <div id="revenueResults" aria-live="polite"></div>
+    </section>
+    <section class="admin-tools" id="trafficDashboard" role="tabpanel" aria-labelledby="nav-traffic" hidden>
+      <div class="workspace-heading"><h2>Website analytics</h2></div>
+      <div class="line"><label>From <input type="date" id="trafficFrom"></label><label>To <input type="date" id="trafficTo"></label><button onclick="openTraffic()">Apply dates</button></div>
+      <p><small>UK calendar dates. Unique visitors are distinct consenting browsers, not identified people. Sessions restart after 30 minutes without a recorded page view. Period totals deduplicate visitors and sessions across days. Records are retained for 365 days.</small></p>
+      <div id="trafficResults" aria-live="polite"></div>
     </section>
     <section id="analysisWorkspace" role="tabpanel" aria-labelledby="nav-live">
     <div class="workspace-heading"><div><h2 id="analysisTitle">Live analysis</h2><div id="dataset" role="status">Loading Find a Tender…</div></div><div class="line"><a id="historyBack" href="/?view=history" hidden>Back to history</a><button id="reloadDataset" onclick="load(analysisView)">Load last 24 hours</button></div></div>
@@ -558,9 +565,9 @@
     const opt = (id, name) =>
       '<option value="' + e(id) + '">' + e(name) + "</option>";
     let managementRows=[], managePage=1, eligibleSectors=[];
-    const workspacePanels = {live:"analysisWorkspace",demo:"analysisWorkspace",history:"analysisWorkspace",management:"management",cost:"costDashboard",revenue:"revenueDashboard",members:"memberDashboard",events:"eventDashboard"};
+    const workspacePanels = {live:"analysisWorkspace",demo:"analysisWorkspace",history:"analysisWorkspace",management:"management",cost:"costDashboard",revenue:"revenueDashboard",members:"memberDashboard",events:"eventDashboard",traffic:"trafficDashboard"};
     let activeWorkspace = "live", analysisView = "live", detailRun = null;
-    const datasets = new Map(), requests = {management:0,cost:0,revenue:0,members:0,events:0};
+    const datasets = new Map(), requests = {management:0,cost:0,revenue:0,members:0,events:0,traffic:0};
     function selectWorkspace(key) {
       activeWorkspace = key;
       for (const id of new Set(Object.values(workspacePanels))) $(id).hidden = id !== workspacePanels[key];
@@ -722,6 +729,19 @@
         await api("opportunity_lifecycle",{id:managementRows[i].id,action,expiry:day?day+"T23:59:59Z":null});
         await showManagement();
       }catch(err){alert(String(err))}
+    }
+    async function openTraffic(){
+      selectWorkspace("traffic");
+      const request=++requests.traffic;
+      $("trafficResults").textContent="Loading analytics…";
+      try{
+        const d=await api("traffic_dashboard",{from:val("trafficFrom"),to:val("trafficTo")});
+        if(request!==requests.traffic)return;
+        $("trafficFrom").value=d.from; $("trafficTo").value=d.to;
+        const fields=[["Unique visitors","visitors"],["Total sessions","sessions"],["Page views","pageViews"],["Pricing unique visitors","pricingVisitors"],["Pricing sessions","pricingSessions"],["Pricing page views","pricingViews"]];
+        const number=v=>Number(v).toLocaleString("en-GB");
+        $("trafficResults").innerHTML='<div class="cost-grid">'+fields.map(([label,key])=>'<div><small>'+e(label)+'</small><strong>'+e(number(d.totals[key]))+'</strong></div>').join("")+'</div><h3>Daily traffic</h3><div style="overflow-x:auto"><table><thead><tr><th>Date</th>'+fields.map(([label])=>'<th>'+e(label)+'</th>').join("")+'</tr></thead><tbody>'+d.daily.map(row=>'<tr><td>'+e(row.date)+'</td>'+fields.map(([,key])=>'<td>'+e(number(row[key]))+'</td>').join("")+'</tr>').join("")+'</tbody></table></div>';
+      }catch(err){if(request===requests.traffic)$("trafficResults").textContent=String(err)}
     }
     async function openRevenue(){
       selectWorkspace("revenue");

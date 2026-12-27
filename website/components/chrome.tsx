@@ -1,17 +1,18 @@
 "use client";
 import Link from "next/link";
+import { AnalyticsSettingsButton } from "./traffic-analytics";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Menu, X, Radar } from "lucide-react";
 import { useState } from "react";
 
 export function Wordmark() {
   return (
-    <Link href="/" className="wordmark" aria-label="Opportunity Tracker home">
+    <Link href="/" className="wordmark" aria-label="Contract-Pulse home">
       <span className="wordmark-icon">
         <Radar size={23} strokeWidth={1.9} />
       </span>
       <span>
-        Opportunity<span className="wordmark-light">Tracker</span>
+        Contract-<span className="wordmark-light">Pulse</span>
       </span>
     </Link>
   );
@@ -148,10 +149,11 @@ export function Footer({canManageBilling=true}:{canManageBilling?:boolean}) {
             <Link href="/privacy-policy">Privacy Policy</Link>
             <Link href="/terms-and-conditions">Terms &amp; Conditions</Link>
             <Link href="/cookie-policy">Cookie Policy</Link>
+            <AnalyticsSettingsButton />
           </div>
         </div>
         <div className="footer-bottom">
-          <span>Opportunity Tracker · Product preview</span>
+          <span>Contract-Pulse · Product preview</span>
           <span>
             Contains public sector information licensed under the Open
             Government Licence v3.0.

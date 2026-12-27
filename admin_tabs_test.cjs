@@ -26,8 +26,8 @@ function setup() {
   run('selectWorkspace("live");updateAnalysisHeading();');
   const node = id=>document.getElementById(id);
   function visible(expected,nav) {
-    assert.deepEqual(['analysisWorkspace','management','costDashboard','revenueDashboard','memberDashboard','eventDashboard'].filter(id=>!node(id).hidden),[expected]);
-    assert.deepEqual(['live','demo','history','management','cost','revenue','members','events'].filter(id=>node('nav-'+id).attrs['aria-selected']==='true'),[nav]);
+    assert.deepEqual(['analysisWorkspace','management','costDashboard','revenueDashboard','memberDashboard','eventDashboard','trafficDashboard'].filter(id=>!node(id).hidden),[expected]);
+    assert.deepEqual(['live','demo','history','management','cost','revenue','members','events','traffic'].filter(id=>node('nav-'+id).attrs['aria-selected']==='true'),[nav]);
   }
   return {run,node,queue,visible};
 }
@@ -144,4 +144,15 @@ test('history summaries link to exact saved runs and detail reuses the full arti
   queue.push({op:'history_detail',check:d=>assert.equal(d.n,42),result:accepted});
   await run('load("history")');
   assert.equal(queue.length,0);
+});
+
+test('website analytics tab uses dates and reports pricing visits',async()=>{
+  const {run,node,queue,visible}=setup();
+  const totals={visitors:2,sessions:3,pageViews:5,pricingVisitors:1,pricingSessions:2,pricingViews:3};
+  node('trafficFrom').value='2026-12-01'; node('trafficTo').value='2026-12-27';
+  queue.push({op:'traffic_dashboard',check:d=>{assert.equal(d.from,'2026-12-01');assert.equal(d.to,'2026-12-27');},result:{from:'2026-12-01',to:'2026-12-27',totals,daily:[{date:'2026-12-27',...totals}]}});
+  await run('openTraffic()');
+  visible('trafficDashboard','traffic');
+  assert.match(node('trafficResults').innerHTML,/Pricing unique visitors/);
+  assert.match(node('trafficResults').innerHTML,/2026-12-27/);
 });

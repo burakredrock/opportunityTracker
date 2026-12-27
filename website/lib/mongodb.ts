@@ -10,6 +10,7 @@ import { resolve } from "node:path";
 import { DeadlineError, withinDeadline } from "./deadline";
 import {
   toPublicOpportunity,
+  hasUpcomingWork,
   type Feed,
   type PublicOpportunity,
 } from "./opportunities";
@@ -69,18 +70,18 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
         ...(account
           ? {
               contractor_contact: 1,
-              "card.target": 1,
               "card.offer": 1,
               "card.customer_summary": 1,
-              "raw_notice.awards.id": 1,
-              "raw_notice.awards.suppliers.name": 1,
-              "raw_notice.awards.contractPeriod.startDate": 1,
-              "raw_notice.contracts.awardID": 1,
-              "raw_notice.contracts.period.startDate": 1,
               "raw_notice.tender.title": 1,
               "raw_notice.tender.description": 1,
             }
           : {}),
+        "card.target": 1,
+        "raw_notice.awards.id": 1,
+        "raw_notice.awards.suppliers.name": 1,
+        "raw_notice.awards.contractPeriod.startDate": 1,
+        "raw_notice.contracts.awardID": 1,
+        "raw_notice.contracts.period.startDate": 1,
         "card.sectors": 1,
         "card.basis": 1,
         "card.sale.min_gbp": 1,
@@ -95,7 +96,7 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
   const catalogue=await getLocationCatalog(db).catch(()=>null);
   return {
     opportunities: docs
-      .filter(doc => !account || canAccess(account, doc.card?.sectors))
+      .filter(doc => hasUpcomingWork(doc.raw_notice, doc.card?.target) && (!account || canAccess(account, doc.card?.sectors)))
       .map((doc) => {
         const stored=doc.work_location?.resolution as LocationResolution|undefined;
         const resolution=stored?.version===1&&Array.isArray(stored.labels)&&Array.isArray(stored.match_ids)?stored:catalogue?resolveWorkLocation(doc.work_location,catalogue):undefined;
@@ -146,16 +147,18 @@ export async function readPublicCustomerSummary(id:string):Promise<string>{
   try{
     return await withinDeadline((async()=>{
       const db=(await connect()).db(process.env.MONGODB_DATABASE||"opportunity_tracker");
-      const doc=await db.collection<{_id:string}>("opportunities").findOne(
+      const doc=await db.collection<{_id:string;raw_notice?:unknown;card?:{target?:unknown}}>("opportunities").findOne(
         {_id:id,...visibleOpportunityQuery()},
         {projection:{
           "card.customer_summary":1,"card.target":1,"contractor_contact.company_name":1,
           "raw_notice.buyer.name":1,"raw_notice.parties.name":1,"raw_notice.parties.roles":1,
           "raw_notice.awards.suppliers.name":1,"raw_notice.tender.title":1,
+          "raw_notice.awards.id":1,"raw_notice.awards.contractPeriod.startDate":1,
+          "raw_notice.contracts.awardID":1,"raw_notice.contracts.period.startDate":1,
           "raw_notice.id":1,"raw_notice.ocid":1,notice_id:1,ocid:1,
         },maxTimeMS:5000},
       );
-      return publicCustomerSummary(doc);
+      return doc && hasUpcomingWork(doc.raw_notice,doc.card?.target) ? publicCustomerSummary(doc) : "";
     })(),6000);
   }catch{
     return "";

@@ -186,7 +186,7 @@ export function AuthPreview({mode, plan, interval, error, notice}: {
             <Link href="/verify-email?status=retry" className="login-forgot">Resend verification email</Link>
             <button className="button primary full" type="submit">Sign in <ArrowRight size={18}/></button>
           </form>
-          <div className="auth-switch">New to Opportunity Tracker? <Link href="/pricing">Create an account</Link></div>
+          <div className="auth-switch">New to Contract-Pulse? <Link href="/pricing">Create an account</Link></div>
         </section>
       </div>
     </div>

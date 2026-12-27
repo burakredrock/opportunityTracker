@@ -52,7 +52,7 @@ async function getPrice(plan:Plan, interval:Interval) {
   try { await stripe("products/"+productId); }
   catch(e) {
     if(!(e instanceof StripeError) || e.status!==404) throw e;
-    try { await stripe("products",{id:productId,name:"Opportunity Tracker — "+plan,"metadata[service]":"opportunity_tracker"},"ot-product-"+mode+"-"+plan); }
+    try { await stripe("products",{id:productId,name:"Contract-Pulse — "+plan,"metadata[service]":"opportunity_tracker"},"ot-product-"+mode+"-"+plan); }
     catch(e) { if(!(e instanceof StripeError) || !["resource_already_exists","idempotency_key_in_use"].includes(e.code||"")) throw e; }
   }
   try {
@@ -159,7 +159,7 @@ export async function checkout(a:Account, plan:Plan, interval:Interval) {
 async function portalConfiguration() {
   const mode=requireMode();
   const catalog=await Promise.all((["starter","professional"] as const).map(async plan=>({plan,month:await getPrice(plan,"month"),year:await getPrice(plan,"year")})));
-  const params:Record<string,string|boolean>={"business_profile[headline]":"Manage your Opportunity Tracker membership",
+  const params:Record<string,string|boolean>={"business_profile[headline]":"Manage your Contract-Pulse membership",
     "features[invoice_history][enabled]":true,"features[payment_method_update][enabled]":true,
     "features[customer_update][enabled]":true,"features[customer_update][allowed_updates][0]":"address",
     "features[customer_update][allowed_updates][1]":"tax_id","features[subscription_cancel][enabled]":true,

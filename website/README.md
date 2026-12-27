@@ -1,4 +1,4 @@
-# Opportunity Tracker — customer website
+# Contract-Pulse — customer website
 
 Customer-facing Next.js and TypeScript preview. The existing Python admin application analyses UK6/UK7 notices and saves accepted sales opportunities to MongoDB.
 
@@ -44,7 +44,7 @@ Search forms submit GET parameters and remain functional without JavaScript. Exi
 Contractor contact details are copied from the matching winning supplier party in the original notice, never the buyer. They are disclosed only to valid sessions. Run `python -m opportunity_store backfill-contacts` in the repository root to populate existing opportunity records without calling OpenAI.
 
 ## Registration email — Resend
-Set `RESEND_API_KEY` in the ignored root `.env` and restart Next.js. The default sender is `Opportunity Tracker <onboarding@resend.dev>`, which Resend restricts to the account owner's address for testing. For other recipients, verify a domain in Resend and set `RESEND_FROM_EMAIL` to an address on that domain. Set `APP_URL` to the trusted site origin (defaults to `http://localhost:3000`; production requires its own HTTPS origin). Never derive verification URLs from the incoming Host header.
+Set `RESEND_API_KEY` in the ignored root `.env` and restart Next.js. The default sender is `Contract-Pulse <onboarding@resend.dev>`, which Resend restricts to the account owner's address for testing. For other recipients, verify a domain in Resend and set `RESEND_FROM_EMAIL` to an address on that domain. Set `APP_URL` to the trusted site origin (defaults to `http://localhost:3000`; production requires its own HTTPS origin). Never derive verification URLs from the incoming Host header.
 
 New and existing unverified accounts must verify email before they can sign in or receive member-only data. The confirmation link is single-use and valid for 24 hours; enter the account password to activate it. Sign in again to request a replacement link (one-minute cooldown; previous link becomes invalid). If Resend fails, the account is retained and can retry. Initial Professional team invites are sent after the administrator verifies their own email, and team registrations independently verify email; failed invitation emails expose a private manual link to the administrator. Sending requests have an eight-second timeout. A successful API response means the provider accepted the message, not guaranteed inbox delivery. Payment and opportunity alerts remain out of scope.
 

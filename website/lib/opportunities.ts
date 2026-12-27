@@ -154,6 +154,14 @@ export function workStartDates(raw: unknown, contractor: unknown): string[] {
   });
   return [...new Set(dates)].sort();
 }
+// Compare calendar days in the UK, not UTC midnight. Unknown starts remain visible.
+export function hasUpcomingWork(raw: unknown, contractor: unknown, now = new Date()): boolean {
+  const dates = workStartDates(raw, contractor);
+  const parts = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/London', year:'numeric', month:'2-digit', day:'2-digit'}).formatToParts(now);
+  const part = (type: string) => parts.find(p => p.type === type)?.value;
+  const today = `${part('year')}-${part('month')}-${part('day')}`;
+  return dates.length === 0 || dates.some(date => date >= today);
+}
 export function toPublicOpportunity(
   raw: unknown,
   member = false,
