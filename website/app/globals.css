@@ -2577,11 +2577,9 @@ textarea {
 .location-tree .location-more { padding:8px 12px; background:none; border:0; color:#28744a; cursor:pointer; }
 .location-empty { padding:12px; margin:0; }
 
-/* Optional, non-blocking analytics consent. */
-.traffic-consent{position:fixed;bottom:16px;right:16px;z-index:80;width:min(420px,calc(100% - 32px));background:#fff;color:#172033;border:1px solid #d4dce5;border-radius:12px;padding:16px;box-shadow:0 8px 32px #14243a22;font-size:14px;line-height:1.5}
-.traffic-consent p{margin:8px 0 12px}
-.traffic-consent a{text-decoration:underline}
-.traffic-consent-actions{display:flex;flex-wrap:wrap;gap:8px}
-.traffic-consent-actions button{flex:1;white-space:nowrap}
-.analytics-settings-link{display:block;border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.analytics-settings-link:hover{text-decoration:underline}
+/* First-party statistical analytics, with a persistent footer opt-out. */
+.analytics-settings{max-width:240px;font-size:13px;line-height:1.5}
+.analytics-settings p{margin:10px 0 6px}
+.analytics-settings p a{display:inline;text-decoration:underline}
+.analytics-settings-link{display:block;border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;cursor:pointer}
+.analytics-settings-link:disabled{cursor:default;text-decoration:none}

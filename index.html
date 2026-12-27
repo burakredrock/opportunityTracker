@@ -419,7 +419,7 @@
     <section class="admin-tools" id="trafficDashboard" role="tabpanel" aria-labelledby="nav-traffic" hidden>
       <div class="workspace-heading"><h2>Website analytics</h2></div>
       <div class="line"><label>From <input type="date" id="trafficFrom"></label><label>To <input type="date" id="trafficTo"></label><button onclick="openTraffic()">Apply dates</button></div>
-      <p><small>UK calendar dates. Unique visitors are distinct consenting browsers, not identified people. Sessions restart after 30 minutes without a recorded page view. Period totals deduplicate visitors and sessions across days. Records are retained for 365 days.</small></p>
+      <p><small>UK calendar dates. Visitors and sessions are estimated distinct counts (not identified people); aggregate registers merge across days, with typical relative error around 1.6%. Page views are recorded counts. Sessions restart after 30 minutes without a recorded page view. Browsers that opt out are excluded. Only daily statistics are retained for 365 days.</small></p>
       <div id="trafficResults" aria-live="polite"></div>
     </section>
     <section id="analysisWorkspace" role="tabpanel" aria-labelledby="nav-live">

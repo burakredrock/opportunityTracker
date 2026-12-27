@@ -5,7 +5,7 @@ export const ANALYTICS_YEAR_MS = 365 * 86400000;
 export const SESSION_IDLE_MS = 30 * 60000;
 export const TRAFFIC_PAGES = ["/", "/pricing", "/opportunities", "/opportunities/detail", "/dashboard", "/login", "/register", "/other"] as const;
 type TrafficPage = typeof TRAFFIC_PAGES[number];
-export type TrafficEvent = {eventId:string;visitorId:string;sessionId:string;page:TrafficPage;consent:true};
+export type TrafficEvent = {visitorId:string;sessionId:string;page:TrafficPage};
 export function trafficPage(path:string):TrafficPage {
   if (path.startsWith("/opportunities/")) return "/opportunities/detail";
   if (path.startsWith("/dashboard/")) return "/dashboard";
@@ -17,11 +17,16 @@ export function isTrafficId(value:unknown):value is string {
 export function parseTrafficEvent(value:unknown):TrafficEvent|null {
   if (!value || typeof value !== "object") return null;
   const v = value as Record<string,unknown>;
-  if (Object.keys(v).length !== 5 || v.consent !== true || !isTrafficId(v.eventId) || !isTrafficId(v.visitorId) || !isTrafficId(v.sessionId) || !TRAFFIC_PAGES.some(p => p === v.page)) return null;
-  return {eventId:v.eventId,visitorId:v.visitorId,sessionId:v.sessionId,page:v.page as TrafficPage,consent:true};
+  if (Object.keys(v).length !== 3 || !isTrafficId(v.visitorId) || !isTrafficId(v.sessionId) || !TRAFFIC_PAGES.some(p => p === v.page)) return null;
+  return {visitorId:v.visitorId,sessionId:v.sessionId,page:v.page as TrafficPage};
 }
 export function nextTrafficSession(previous:unknown, now:number, createId:()=>string) {
   const p = previous as {id?:unknown;lastSeen?:unknown}|null;
   const reuse = p && isTrafficId(p.id) && typeof p.lastSeen === "number" && now >= p.lastSeen && now - p.lastSeen < SESSION_IDLE_MS;
   return {id:reuse ? p.id as string : createId(),lastSeen:now};
+}
+
+// Honour existing rejections even after the former consent expiry.
+export function analyticsAllowed(choice:unknown, globalPrivacyControl=false):boolean {
+  return !globalPrivacyControl && !(choice && typeof choice === "object" && (choice as {value?:unknown}).value === "deny");
 }

@@ -161,3 +161,21 @@ ranges within those groups, then latest publication. Unknown prices are not
 treated as zero. The price range is compared as displayed (not normalised across
 sale periods). Other results are not hidden; explicit sorting and filters
 remain available. Starter access controls are unchanged. This uses no AI calls.
+
+### Website analytics
+
+Analytics is enabled by default for first-party statistical measurement only.
+The footer control disables it immediately and retains the objection; prior
+rejections and Global Privacy Control are respected. No individual browsing
+events or raw browser/session identifiers are persisted by the analytics API.
+`website_traffic_daily` stores one UTC-labelled UK calendar-day rollup with page
+view counters and 4096-register HyperLogLog sketches. Period reports merge the
+registers, rather than adding daily unique counts (typical relative standard
+error about 1.6%). Daily rollups expire after 365 days.
+
+After deploying the aggregate-only website to all instances, check the former
+consented event collection with `python traffic_migrate.py` from the repo root.
+If events exist, run `python traffic_migrate.py --apply` using the configured
+MongoDB replica set. It combines each batch into daily rollups and removes its
+original individual events in the same transaction; neither step commits alone.
+The website does not automatically migrate or delete historical records.
