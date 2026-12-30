@@ -19,6 +19,10 @@ test("billing is environment-isolated and live requires explicit approval",()=>{
   assert.equal(billingMode({STRIPE_API_KEY:"sk_test_example"}),"test");
   assert.equal(billingMode({STRIPE_API_KEY:"sk_live_example"}),"unconfigured");
   assert.equal(billingMode({STRIPE_API_KEY:"sk_live_example",STRIPE_BILLING_MODE:"live",STRIPE_LIVE_APPROVED:"yes",STRIPE_WEBHOOK_SECRET:"whsec_test",STRIPE_TAX_BEHAVIOR:"inclusive",STRIPE_AUTOMATIC_TAX:"false"}),"live");
+  const live={STRIPE_API_KEY:"sk_live_example",STRIPE_BILLING_MODE:"live",STRIPE_LIVE_APPROVED:"yes",STRIPE_WEBHOOK_SECRET:"whsec_test",STRIPE_TAX_BEHAVIOR:"inclusive"};
+  assert.equal(billingMode({...live,STRIPE_AUTOMATIC_TAX:"true"}),"unconfigured");
+  assert.equal(billingMode({...live,STRIPE_AUTOMATIC_TAX:"false"}),"live");
+  assert.equal(billingMode(live),"unconfigured");
   const now=Date.now();const active:BillingState={_id:"test:a",mode:"test",status:"active",paid:true,plan:"professional",interval:"month",periodEnd:new Date(now+10000)};
   assert.equal(entitled(active,"test",now),true);
   for(const status of ["past_due","unpaid","canceled","incomplete","trialing"]) assert.equal(entitled({...active,status},"test",now),false);

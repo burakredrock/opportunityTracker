@@ -54,21 +54,20 @@ Forgot password on the sign-in page sends a one-time Resend link (30 minutes), w
 
 The feed and CSV enforce lifecycle and expiry server-side, including when the admin is closed. Legacy documents without expiry use a 30-day fallback. Admin management initializes lifecycle metadata, allows archive/restore, and edits accepted opportunity cards without changing the original AI history. Expired or consolidated bookmarks no longer resolve to active cards; old duplicate IDs are not remapped.
 
-### Legal pages (product preview)
+### Legal pages (production)
 
 The footer and registration/team invitation forms link to the Privacy Policy,
 Terms & Conditions and Cookie Policy. New account acceptance stores
 `termsVersion` and `termsAcceptedAt`; existing acceptance records are not
 retroactively changed. `/account-conditions` redirects to the terms.
 
-Set `LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_ADDRESS`, and
-`LEGAL_CONTACT_EMAIL` in the root .env or deployed server environment. If
-incorporated, also configure `LEGAL_COMPANY_NUMBER` and
-`LEGAL_COMPANY_JURISDICTION`. Use the real legal operator and monitored mailbox.
-Incomplete identity is explicitly labelled preview on legal pages.
+The public legal operator and support address default to the confirmed
+REDROCK APPS LTD details in `lib/legal.ts`. Optional LEGAL_* environment
+overrides must be accurate and complete. Create and monitor the actual
+`support@contract-pulse.co.uk` mailbox separately; the website does not
+provision email inboxes.
 
-These B2B preview documents are not final commercial legal advice. Before public
-launch, review with UK counsel: operator identity, notices to publicly sourced
+These B2B documents are not a legal compliance certification. Review with UK counsel: operator identity, notices to publicly sourced
 individuals (UK GDPR Article 14), lawful basis/legitimate interests assessment,
 data subject request and deletion procedure, actual retention and backups,
 processor agreements and international transfers, and paid subscription terms.
@@ -122,11 +121,13 @@ provides the full invoice history; the local reconciliation retrieves the latest
 Test mode defaults to inclusive sticker prices and automatic tax disabled.
 Live billing remains disabled until a live key, STRIPE_BILLING_MODE=live,
 STRIPE_LIVE_APPROVED=yes, STRIPE_WEBHOOK_SECRET, STRIPE_TAX_BEHAVIOR=inclusive
-or exclusive and STRIPE_AUTOMATIC_TAX=true or false are explicitly configured.
-Review UK VAT treatment, Stripe Tax registration/configuration, legal operator,
-terms and production security before enabling live. Test and live subscriptions
-and revenue are separate. Stripe prices have immutable tax behaviour; changing
-it after catalogue creation requires a new price/catalogue migration.
+or exclusive and STRIPE_AUTOMATIC_TAX=false are explicitly configured.
+REDROCK APPS LTD is not VAT registered; subscription prices remain unchanged
+and no VAT is charged. Verify Stripe Tax registrations, manual tax rates and
+any previously opened Checkout sessions separately. Test and live subscriptions
+and revenue are separate. Stripe prices have immutable tax behaviour; retain
+the existing catalogue value, and review tax configuration again if VAT
+registration changes. Changing price tax behaviour requires a catalogue migration.
 
 For a successful test payment use Stripe's documented test card
 `4242 4242 4242 4242` (any future expiry and any test CVC) only in test mode.

@@ -24,7 +24,7 @@ global.fetch=async(input,init={})=>{
     const old=Object.values(s.sessions).find(v=>v.key===key);
     if(old)return done(old);
     const id="cs_test_"+String(Object.keys(s.sessions).length+1);
-    const obj={id,key,status:"open",customer:p.get("customer"),price:p.get("line_items[0][price]"),url:"https://checkout.stripe.com/c/pay/"+id,livemode:false};
+    const obj={id,key,status:"open",customer:p.get("customer"),price:p.get("line_items[0][price]"),automatic_tax:{enabled:p.get("automatic_tax[enabled]")==="true"},url:"https://checkout.stripe.com/c/pay/"+id,livemode:false};
     s.sessions[id]=obj;return done(obj);
   }
   if(path.startsWith("checkout/sessions/")){

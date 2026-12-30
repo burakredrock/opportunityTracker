@@ -51,7 +51,9 @@ export function billingMode(env: Record<string, string | undefined> = process.en
   if (requested === "live" && /^(sk|rk)_live_/.test(key) &&
       env.STRIPE_LIVE_APPROVED === "yes" && env.STRIPE_WEBHOOK_SECRET &&
       ["inclusive","exclusive"].includes(env.STRIPE_TAX_BEHAVIOR || "") &&
-      ["true","false"].includes(env.STRIPE_AUTOMATIC_TAX || "")) return "live";
+      // REDROCK APPS LTD is not VAT registered. Fail closed if automatic tax is enabled
+      // until a future, explicitly reviewed VAT registration/catalogue change.
+      env.STRIPE_AUTOMATIC_TAX === "false") return "live";
   return "unconfigured";
 }
 export function entitled(state: BillingState | null, mode: BillingMode, now = Date.now()) {

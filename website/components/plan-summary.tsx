@@ -33,7 +33,7 @@ export function PlanPrice({ plan, interval }: { plan: Plan; interval: Interval }
       <strong>{money(prices[plan][interval])}</strong>
       <span>/ {interval === "month" ? "month" : "year"}</span>
     </div>
-    <p className="price-detail">VAT included · billed {interval === "month" ? "monthly" : "annually"}</p>
+    <p className="price-detail">No VAT charged · billed {interval === "month" ? "monthly" : "annually"}</p>
     {interval === "year" && <p className="price-saving">{money(Math.round(prices[plan].year / 12))}/month equivalent · save {annualSaving(plan)}%</p>}
   </>;
 }

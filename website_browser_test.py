@@ -153,7 +153,8 @@ try:
         for route, heading in [("/privacy-policy", "Privacy Policy"), ("/terms-and-conditions", "Terms &amp; Conditions"), ("/cookie-policy", "Cookie Policy")]:
             legal = api.get(route)
             assert legal.ok and heading in legal.text(), route
-            assert "18 December 2026" in legal.text()
+            assert "30 December 2026" in legal.text()
+            assert "support@contract-pulse.co.uk" in legal.text() and "12246683" in legal.text()
             assert 'href="/privacy-policy"' in legal.text()
         assert "/terms-and-conditions" in api.get("/account-conditions").url
         cookie_html = api.get("/cookie-policy").text()
@@ -172,7 +173,7 @@ try:
         assert "£69.99" in pro_form and len(Markup(pro_form).controls("sector"))==1
 
         assert 'name="termsVersion"' in form_html and 'href="/terms-and-conditions"' in form_html
-        payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-18-billing-v1"}
+        payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-30-production-v1"}
         if billing_test:
             assert "/verify-email" in api.post("/api/auth/register",form={**payload,"interval":"year"}).url
             verified=verify(api,payload["email"],payload["password"])
@@ -219,6 +220,14 @@ try:
             assert len(s["sessions"])==1
             session=next(iter(s["sessions"].values()))
             assert s["prices"][session["price"]]["unit_amount"]==37999
+            assert session["automatic_tax"]["enabled"] is False
+            # A prior open session with different tax settings must not be reused.
+            session["automatic_tax"]["enabled"]=True;stripe_write(s)
+            replaced=api.post("/api/billing/checkout",form={"plan":"starter","interval":"year"},max_redirects=0)
+            assert replaced.status==303 and replaced.headers["location"]!=checkout.headers["location"]
+            s=stripe_read();assert s["sessions"][session["id"]]["status"]=="expired"
+            session=next(x for x in s["sessions"].values() if x["status"]=="open")
+            assert session["automatic_tax"]["enabled"] is False
             assert visible()==[]
             session["status"]="complete";session["subscription"]="sub_mock"
             invoice={"id":"in_mock","customer":"cus_mock","livemode":False,"currency":"gbp","status":"paid","amount_paid":37999,"amount_due":37999,"number":"TEST-1","created":int(time.time()),"status_transitions":{"paid_at":int(time.time())},"hosted_invoice_url":"https://invoice.stripe.com/i/mock","invoice_pdf":"https://pay.stripe.com/invoice/mock/pdf"}
@@ -244,7 +253,7 @@ try:
             assert "emailSent=1" in api.post("/api/auth/account",form={"action":"invite","email":"billing-team@example.invalid"}).url
             team=pw.request.new_context(base_url=base)
             team_token=parse_qs(urlparse(email_link("billing-team@example.invalid","/join")).query)["token"][0]
-            assert "/verify-email" in team.post("/api/auth/join",form={"token":team_token,"firstName":"Bill","lastName":"Team","password":"team-password-123","terms":"yes","termsVersion":"2026-12-18-billing-v1"}).url
+            assert "/verify-email" in team.post("/api/auth/join",form={"token":team_token,"firstName":"Bill","lastName":"Team","password":"team-password-123","terms":"yes","termsVersion":"2026-12-30-production-v1"}).url
             team_verified=verify(team,"billing-team@example.invalid","team-password-123")
             assert "/dashboard" in team_verified.url and "tab=subscription" not in team_verified.url
 
@@ -273,7 +282,7 @@ try:
             assert "error=" in rejected.url and not db.users.find_one({"_id":payload["email"]})
         r = api.post("/api/auth/register", form=payload)
         accepted = db.users.find_one({"_id":payload["email"]})
-        assert accepted["termsVersion"] == "2026-12-18-billing-v1" and accepted["termsAcceptedAt"]
+        assert accepted["termsVersion"] == "2026-12-30-production-v1" and accepted["termsAcceptedAt"]
         assert "/verify-email?status=sent" in r.url, r.url
         assert "PRIVATE" not in json.dumps(api.get("/api/opportunities").json())
         assert api.get("/api/opportunities/export").status == 403
@@ -317,7 +326,7 @@ try:
         assert "emailSent=1" in r.headers["location"]
         invite = parse_qs(urlparse(email_link("api-team@example.invalid","/join")).query)["token"][0]
         invitee = pw.request.new_context(base_url=base)
-        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes","termsVersion":"2026-12-18-billing-v1"})
+        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes","termsVersion":"2026-12-30-production-v1"})
         assert "/verify-email" in r.url, r.url
         assert invitee.get("/api/opportunities/export").status == 403
         assert "/dashboard" in verify(invitee,"api-team@example.invalid","api-team-password").url

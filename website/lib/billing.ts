@@ -121,6 +121,7 @@ export async function checkout(a:Account, plan:Plan, interval:Interval) {
     const customer=await ensureCustomer(a,state,save);
     if(await subscription(state,save)) throw new Error("An existing subscription must be managed in your billing portal.");
     const price=await getPrice(plan,interval), priceId=price.id;
+    const automaticTax=process.env.STRIPE_AUTOMATIC_TAX==="true";
     // Persist the idempotency key before calling Stripe. Recover an interrupted checkout
     // using exactly the same parameters before creating a replacement.
     async function create(key:string, selectedPrice:string) {
@@ -129,7 +130,7 @@ export async function checkout(a:Account, plan:Plan, interval:Interval) {
         "line_items[0][price]":selectedPrice,"line_items[0][quantity]":1,
         "payment_method_types[0]":"card","billing_address_collection":"required",
         "customer_update[address]":"auto","customer_update[name]":"auto",
-        "tax_id_collection[enabled]":true,"automatic_tax[enabled]":process.env.STRIPE_AUTOMATIC_TAX==="true",
+        "tax_id_collection[enabled]":true,"automatic_tax[enabled]":automaticTax,
         success_url:appOrigin()+"/api/billing/return",cancel_url:returnPath()+"&checkout=canceled"},key);
     }
     if(state.checkoutKey && state.checkoutPrice) {
@@ -143,7 +144,7 @@ export async function checkout(a:Account, plan:Plan, interval:Interval) {
         const old=await stripe("subscriptions/"+previousSub);
         if(!["canceled","incomplete_expired"].includes(old.status)) throw new Error("Checkout confirmation is still pending.");
       }
-      if(previous.status==="open" && state.checkoutPrice===priceId) {
+      if(previous.status==="open" && state.checkoutPrice===priceId && (previous.automatic_tax?.enabled===true)===automaticTax) {
         await save({checkoutSession:previous.id});
         return stripeUrl(previous.url,["checkout.stripe.com"]);
       }

@@ -41,7 +41,7 @@ export function CheckoutSummary({account,initial}: {account:Account;initial:Reco
         <div className="checkout-company"><strong>{company.name}</strong><span>{user._id}</span></div>
         <div className="order-line"><span>{plans[plan].name} · {interval==="year"?"annual":"monthly"}</span><strong>{money(price)}</strong></div>
         <div className="order-total"><span>Total today</span><strong>{money(price)}</strong></div>
-        <p className="muted tiny">VAT included. Renews at {money(price)} / {interval==="year"?"year":"month"} until canceled.</p>
+        <p className="muted tiny">No VAT charged. Renews at {money(price)} / {interval==="year"?"year":"month"} until canceled.</p>
         {mode==="test"&&<p className="checkout-test">Test mode · No real money will be charged.</p>}
         {mode!=="unconfigured"&&!missingSector&&initial.checkout!=="returned"&&<form method="post" action="/api/billing/checkout">
           <input type="hidden" name="plan" value={plan}/>

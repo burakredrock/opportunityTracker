@@ -5,6 +5,7 @@ import { Header, Footer } from "@/components/chrome";
 import "./globals.css";
 import { getAccount } from "@/lib/session";
 import { readSaved } from "@/lib/saved";
+import { legalIdentity } from "@/lib/legal";
 import { readPublicFeed } from "@/lib/mongodb";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export default async function RootLayout({
         >
           <Header member={!!account} canManageBilling={!account || account.role === "admin"} />
           <main id="main">{children}</main>
-          <Footer canManageBilling={!account || account.role === "admin"} />
+          <Footer canManageBilling={!account || account.role === "admin"} operator={legalIdentity()} />
           <TrafficAnalytics />
         </FeedProvider>
       </body>

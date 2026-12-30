@@ -4,6 +4,7 @@ import { AnalyticsSettingsButton } from "./traffic-analytics";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Menu, X, Radar } from "lucide-react";
 import { useState } from "react";
+import type { legalIdentity } from "@/lib/legal";
 
 export function Wordmark() {
   return (
@@ -109,7 +110,7 @@ export function Header({ member = false, canManageBilling = true }: { member?: b
     </header>
   );
 }
-export function Footer({canManageBilling=true}:{canManageBilling?:boolean}) {
+export function Footer({canManageBilling=true,operator}:{canManageBilling?:boolean;operator:ReturnType<typeof legalIdentity>}) {
   return (
     <footer className="site-footer">
       <div className="container">
@@ -120,7 +121,7 @@ export function Footer({canManageBilling=true}:{canManageBilling?:boolean}) {
               UK public contract intelligence for suppliers and business
               development teams.
             </p>
-            <span className="muted tiny">Product preview · UK</span>
+            <span className="muted tiny">A service operated by {operator.name}</span>
           </div>
           <div>
             <h4>Explore</h4>
@@ -149,11 +150,12 @@ export function Footer({canManageBilling=true}:{canManageBilling?:boolean}) {
             <Link href="/privacy-policy">Privacy Policy</Link>
             <Link href="/terms-and-conditions">Terms &amp; Conditions</Link>
             <Link href="/cookie-policy">Cookie Policy</Link>
+            {operator.email && <a href={"mailto:"+operator.email}>Contact support</a>}
             <AnalyticsSettingsButton />
           </div>
         </div>
         <div className="footer-bottom">
-          <span>Contract-Pulse · Product preview</span>
+          <div><strong>{operator.name}</strong> · Company no. {operator.companyNumber} · Registered in {operator.jurisdiction}<br/>{operator.address}</div>
           <span>
             Contains public sector information licensed under the Open
             Government Licence v3.0.

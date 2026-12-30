@@ -23,7 +23,7 @@ export function LegalPage({ title, intro, sections, children }: {
       </div>
       {!identity.complete && (
         <div className="notice-banner neutral legal-preview">
-          Product preview — operator identity or contact details have not yet been fully configured. This service is not ready for public commercial launch.
+          Operator identity or contact details are temporarily unavailable. Please contact the service operator.
         </div>
       )}
       <div className="legal-grid">
