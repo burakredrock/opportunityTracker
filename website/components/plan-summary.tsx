@@ -5,12 +5,12 @@ import { plans, type Plan } from "@/lib/membership";
 
 export const planDetails = {
   starter: {
-    description: "For suppliers focused on one market.",
-    features: ["One supplier sector", "Full opportunity and contractor details", "Unlimited browsing and saved opportunities", "One user"],
+    description: "For suppliers focused on one English region.",
+    features: ["One English region", "All supplier sectors", "Full opportunity and contractor details", "Unlimited browsing and saved opportunities", "One user"],
   },
   professional: {
-    description: "For teams working across multiple markets.",
-    features: ["All supplier sectors", "Full opportunity and contractor details", "Advanced filters and CSV export", "Up to three users"],
+    description: "For teams working across England.",
+    features: ["All nine English regions", "All supplier sectors", "Full opportunity and contractor details", "Advanced filters and CSV export", "Up to three users"],
   },
 };
 

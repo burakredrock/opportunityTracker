@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { connect } from "./mongodb";
 import { LEGAL_VERSION } from "./legal";
 import {
-  canChangeSector,
+  canChangeRegion,
   isPlan,
   isSector,
   plans,
@@ -19,7 +19,7 @@ import { billingMode, isInterval, hasCurrentSubscription, type Interval, type Bi
 import { companyEntitlement } from "./billing";
 import type { Sector } from "./opportunities";
 import { normalizeCompanyWebsite } from "./company-website";
-import { validateServiceAreas } from "./location-store";
+import { validateServiceAreas, validateSubscriptionRegion, subscriptionRegions } from "./location-store";
 import { readPricePreference } from "./preferences";
 
 const derive = promisify(scrypt);
@@ -53,7 +53,9 @@ type Company = {
   plan: Plan;
   billingInterval?: Interval;
   sector: Sector | null;
-  sectorChangedAt: Date | null;
+  sectorChangedAt?: Date | null;
+  subscriptionRegionId?: string | null;
+  regionChangedAt?: Date | null;
   status: "test_active" | "suspended";
   preferredMinGbp?: number | null;
   preferredMaxGbp?: number | null;
@@ -115,6 +117,8 @@ export type Account = {
   billingMode: ReturnType<typeof billingMode>;
   plan: Plan;
   sector: Sector | null;
+  subscriptionRegionId: string | null;
+  subscriptionRegionName: string | null;
 };
 export async function database() {
   return (await connect()).db(
@@ -225,12 +229,13 @@ export async function register(f: FormData) {
   if (!isPlan(plan)) return fail("Select a membership plan.");
   const sector = field(f, "sector");
   if (!isSector(sector)) return fail("Select your primary supplier sector.");
+  const region = plan === "starter" ? await selectedRegion(field(f,"subscriptionRegionId")) : null;
   let price: ReturnType<typeof readPricePreference>;
   try { price = readPricePreference(f); } catch (e) { return fail((e as Error).message); }
   const address = email(field(f, "email", 254));
   const id = randomUUID();
   const user = await makeUser(f, address, id);
-  if (plan === "professional") user.interests = [...new Set(f.getAll("interests").filter(isSector))];
+  user.interests = [...new Set(f.getAll("interests").filter(isSector))];
   const business = profile(f);
   const invited =
     plan === "professional"
@@ -254,7 +259,8 @@ export async function register(f: FormData) {
     billingInterval: isInterval(f.get("interval")) ? f.get("interval") as Interval : "month",
     sector,
     preferredMinGbp: price.min, preferredMaxGbp: price.max,
-    sectorChangedAt: plan === "starter" ? now : null,
+    subscriptionRegionId:region,
+    regionChangedAt:region?now:null,
     status: "test_active",
     revision: 0,
     members: [
@@ -355,9 +361,11 @@ export async function loadAccount(raw: string): Promise<Account | null> {
   } = record;
   const billing = await companyEntitlement(company._id);
   const plan = (hasCurrentSubscription(billing.data) && billing.data?.plan) || company.plan;
+  const region = company.subscriptionRegionId ? (await subscriptionRegions().catch(()=>[])).find(r=>r.id===company.subscriptionRegionId) : undefined;
   return {
     user, company, role: slot.role, plan, sector: company.sector,
-    entitled: billing.active && (plan === "professional" || (slot.role === "admin" && !!company.sector)),
+    subscriptionRegionId:region?.id??null, subscriptionRegionName:region?.name??null,
+    entitled: billing.active && (plan === "professional" || (slot.role === "admin" && !!region)),
     billing: billing.data, billingMode: billing.mode,
   };
 }
@@ -410,15 +418,21 @@ export async function claimInvitation(f: FormData) {
   }
   return user;
 }
+async function selectedRegion(id:string) {
+  try { return await validateSubscriptionRegion(id); } catch { return fail("Select a valid English region."); }
+}
+async function regionSelection(company:Company, id:string, enforce=true):Promise<Partial<Company>> {
+  const next=await selectedRegion(id);
+  const existing=company.subscriptionRegionId;
+  if(enforce && !canChangeRegion(existing,next,company.regionChangedAt)) return fail("The region can be changed once every 30 days.");
+  return {subscriptionRegionId:next,regionChangedAt:existing===next?(company.regionChangedAt??new Date()):new Date()};
+}
 export async function updateAccount(a: Account, f: FormData) {
   const action = field(f, "action");
   const { company, user } = a;
   const { users, sessions } = await collections();
   if (action === "personal") {
-    const interests =
-      a.plan === "professional"
-        ? [...new Set(f.getAll("interests").filter(isSector))]
-        : [];
+    const interests = [...new Set(f.getAll("interests").filter(isSector))];
     await users.updateOne(
       { _id: user._id, userId: user.userId },
       {
@@ -461,11 +475,9 @@ export async function updateAccount(a: Account, f: FormData) {
   if (action === "preferences") {
     const next = field(f, "sector");
     if (!isSector(next)) return fail("Select your primary supplier sector.");
-    if (a.plan === "starter" && !canChangeSector(company.sector,next,company.sectorChangedAt))
-      return fail("The sector can be changed once every 30 days.");
     let price: ReturnType<typeof readPricePreference>;
     try { price = readPricePreference(f); } catch (e) { return fail((e as Error).message); }
-    await changeCompany(company,{sector:next, sectorChangedAt:company.sector===next?company.sectorChangedAt:new Date(),
+    await changeCompany(company,{sector:next,
       preferredMinGbp:price.min, preferredMaxGbp:price.max});
   } else if (action === "profile") {
     const business=profile(f);
@@ -478,9 +490,7 @@ export async function updateAccount(a: Account, f: FormData) {
     if(f.has("sector")){
       const next=field(f,"sector");
       if(!isSector(next)) return fail("Select a supplier sector.");
-      if(a.plan==="starter"&&!canChangeSector(company.sector,next,company.sectorChangedAt))
-        return fail("The sector can be changed once every 30 days.");
-      if(company.sector!==next) sectorChange={sector:next,sectorChangedAt:new Date()};
+      if(company.sector!==next) sectorChange={sector:next};
     }
     await changeCompany(company,{...business,...areas,...sectorChange});
   }
@@ -490,20 +500,18 @@ export async function updateAccount(a: Account, f: FormData) {
     const plan=field(f,"plan"), interval=field(f,"interval");
     if(!isPlan(plan) || !isInterval(interval)) return fail("Select a valid membership and billing period.");
     if(plan==="starter") {
-      const nextSector=field(f,"sector") || company.sector;
-      if(!isSector(nextSector)) return fail("Choose your supplier sector.");
-      if(a.billing?.subscriptionId && !canChangeSector(company.sector,nextSector,company.sectorChangedAt))
-        return fail("The sector can be changed once every 30 days.");
-      await changeCompany(company,{plan,billingInterval:interval,sector:nextSector,
-        sectorChangedAt:company.sector===nextSector?company.sectorChangedAt:new Date()});
+      const region=await regionSelection(company,field(f,"subscriptionRegionId")||company.subscriptionRegionId||"",!!a.billing?.subscriptionId);
+      await changeCompany(company,{plan,billingInterval:interval,...region});
     } else {
       await changeCompany(company,{plan,billingInterval:interval});
     }
+  } else if (action === "region") {
+    if(a.plan!=="starter") return fail("Only Starter memberships select one region.");
+    await changeCompany(company,await regionSelection(company,field(f,"subscriptionRegionId")));
   } else if (action === "sector") {
     const next = field(f, "sector");
     if (!isSector(next)) return fail("Select a supplier sector.");
-    if (a.plan === "starter" && !canChangeSector(company.sector, next, company.sectorChangedAt)) return fail("The sector can be changed once every 30 days.");
-    await changeCompany(company, {sector:next,sectorChangedAt:company.sector===next?company.sectorChangedAt:new Date()});
+    await changeCompany(company, {sector:next});
   } else if (action === "plan") {
     if (billingMode() !== "preview") return fail("Manage your paid membership through Stripe.");
     const next = field(f, "plan"), interval = field(f,"interval");
@@ -513,16 +521,11 @@ export async function updateAccount(a: Account, f: FormData) {
         return fail(
           "Remove additional team members and invitations before switching to Starter.",
         );
-      const nextSector = field(f, "sector");
-      if (!isSector(nextSector)) return fail("Select a supplier sector.");
-      if (!canChangeSector(company.sector, nextSector, company.sectorChangedAt))
-        return fail("The sector can be changed once every 30 days.");
+      const region=await regionSelection(company,field(f,"subscriptionRegionId")||company.subscriptionRegionId||"");
       await changeCompany(company, {
         plan: next,
         ...(isInterval(interval)?{billingInterval:interval}:{}),
-        sector: nextSector,
-        sectorChangedAt:
-          company.sector === nextSector ? company.sectorChangedAt : new Date(),
+        ...region,
       });
     } else await changeCompany(company, { plan: next, ...(isInterval(interval)?{billingInterval:interval}:{}) });
   } else if (action === "invite") {

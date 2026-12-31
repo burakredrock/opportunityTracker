@@ -48,6 +48,7 @@ db.locations.insert_many([
     {"_id":"london-region","name":"Greater London","type":"region","ancestor_ids":["uk","england"],"search_names":["greater london","london"]},
     {"_id":"yorkshire","name":"Yorkshire and the Humber","type":"region","ancestor_ids":["uk","england"],"search_names":["yorkshire"]},
     {"_id":"leeds","name":"Leeds","type":"city","ancestor_ids":["uk","england","yorkshire"],"search_names":["leeds"]},
+    {"_id":"scotland", "name":"Scotland","type":"country","ancestor_ids":["uk"],"search_names":["scotland"]},
     {"_id":"camden","name":"Camden","type":"town","ancestor_ids":["uk","england","london-region"],"search_names":["camden"]},
     {"_id":"croydon","name":"Croydon","type":"town","ancestor_ids":["uk","england","london-region"],"search_names":["croydon"]},
 ])
@@ -153,7 +154,7 @@ try:
         for route, heading in [("/privacy-policy", "Privacy Policy"), ("/terms-and-conditions", "Terms &amp; Conditions"), ("/cookie-policy", "Cookie Policy")]:
             legal = api.get(route)
             assert legal.ok and heading in legal.text(), route
-            assert "30 December 2026" in legal.text()
+            assert "31 December 2026" in legal.text()
             assert "support@contract-pulse.co.uk" in legal.text() and "12246683" in legal.text()
             assert 'href="/privacy-policy"' in legal.text()
         assert "/terms-and-conditions" in api.get("/account-conditions").url
@@ -173,7 +174,7 @@ try:
         assert "£69.99" in pro_form and len(Markup(pro_form).controls("sector"))==1
 
         assert 'name="termsVersion"' in form_html and 'href="/terms-and-conditions"' in form_html
-        payload = {"plan":"starter","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-30-production-v1"}
+        payload = {"plan":"starter","subscriptionRegionId":"london-region","sector":"Heating, cooling and plumbing","companyName":"API test company","firstName":"API","lastName":"Admin","email":"api-admin@example.invalid","password":"api-password-only","terms":"yes","termsVersion":"2026-12-31-region-v1"}
         if billing_test:
             assert "/verify-email" in api.post("/api/auth/register",form={**payload,"interval":"year"}).url
             verified=verify(api,payload["email"],payload["password"])
@@ -194,7 +195,7 @@ try:
             stale=api.post("/api/billing/checkout",form={"plan":"starter","interval":"year"})
             assert "error=" in stale.url
             assert not db.billing.find_one({})
-            changed=api.post("/api/auth/account",form={"action":"billing_selection","plan":"starter","interval":"year","sector":payload["sector"]})
+            changed=api.post("/api/auth/account",form={"action":"billing_selection","plan":"starter","interval":"year","subscriptionRegionId":"london-region"})
             assert_order(changed,"starter","year","£379.99")
             assert "Change membership" in api.get("/dashboard?tab=subscription&change=1").text()
 
@@ -253,7 +254,7 @@ try:
             assert "emailSent=1" in api.post("/api/auth/account",form={"action":"invite","email":"billing-team@example.invalid"}).url
             team=pw.request.new_context(base_url=base)
             team_token=parse_qs(urlparse(email_link("billing-team@example.invalid","/join")).query)["token"][0]
-            assert "/verify-email" in team.post("/api/auth/join",form={"token":team_token,"firstName":"Bill","lastName":"Team","password":"team-password-123","terms":"yes","termsVersion":"2026-12-30-production-v1"}).url
+            assert "/verify-email" in team.post("/api/auth/join",form={"token":team_token,"firstName":"Bill","lastName":"Team","password":"team-password-123","terms":"yes","termsVersion":"2026-12-31-region-v1"}).url
             team_verified=verify(team,"billing-team@example.invalid","team-password-123")
             assert "/dashboard" in team_verified.url and "tab=subscription" not in team_verified.url
 
@@ -277,12 +278,12 @@ try:
             assert visible()==[]
             print("Stripe mocked integration: signup/paywall, exact annual amount, idempotent checkout, signed replay, invoice history, portal, upgrade, payment failure, cancel OK",flush=True)
             raise SystemExit(0)
-        for invalid in [{"terms":"no"}, {"termsVersion":"old"}]:
+        for invalid in [{"terms":"no"}, {"termsVersion":"old"}, {"subscriptionRegionId":""}, {"subscriptionRegionId":"uk"}, {"subscriptionRegionId":"camden"}]:
             rejected = api.post("/api/auth/register", form={**payload, **invalid})
             assert "error=" in rejected.url and not db.users.find_one({"_id":payload["email"]})
         r = api.post("/api/auth/register", form=payload)
         accepted = db.users.find_one({"_id":payload["email"]})
-        assert accepted["termsVersion"] == "2026-12-30-production-v1" and accepted["termsAcceptedAt"]
+        assert accepted["termsVersion"] == "2026-12-31-region-v1" and accepted["termsAcceptedAt"]
         assert "/verify-email?status=sent" in r.url, r.url
         assert "PRIVATE" not in json.dumps(api.get("/api/opportunities").json())
         assert api.get("/api/opportunities/export").status == 403
@@ -301,7 +302,7 @@ try:
         data = api.get("/api/opportunities").json()
         assert [bool(n.get("member")) for n in data["opportunities"]] == [True]
         assert api.get("/api/opportunities/export").status == 403
-        r = api.post("/api/auth/account",form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
+        r = api.post("/api/auth/account",form={"action":"plan","plan":"starter","subscriptionRegionId":"yorkshire"})
         assert "error=" in r.url, r.url
         pricing = api.get("/pricing").text()
         assert "Current plan" in pricing and "Switch to Professional" in pricing
@@ -310,15 +311,44 @@ try:
         assert "Supplier sector" in profile.text()
         for removed in ("Manage your sector","Save preferences","Minimum preferred sale","Maximum preferred sale"):
             assert removed not in profile.text()
-        locked_profile = api.post("/api/auth/account",form={"action":"profile","companyName":"Should not save","sector":"Cleaning and hygiene"})
-        assert "error=" in locked_profile.url and "30 days" in locked_profile.text()
+        changed_profile = api.post("/api/auth/account",form={"action":"profile","companyName":"API test company","sector":"Cleaning and hygiene"})
+        assert "success=1" in changed_profile.url
+        company_id=db.users.find_one({"_id":payload["email"]})["companyId"]
+        assert db.companies.find_one({"_id":company_id})["subscriptionRegionId"]=="london-region"
+        locked_region=api.post("/api/auth/account",form={"action":"region","subscriptionRegionId":"yorkshire"})
+        assert "error=" in locked_region.url and "30 days" in locked_region.text()
+        assert api.post("/api/saved",form={"id":"a"*32,"operation":"save"},headers={"Accept":"application/json"}).json()["saved"]
+        db.companies.update_one({"_id":company_id},{"$set":{"regionChangedAt":now-timedelta(days=31)}})
+        assert "success=1" in api.post("/api/auth/account",form={"action":"region","subscriptionRegionId":"yorkshire"}).url
+        assert [x["id"] for x in api.get("/api/opportunities").json()["opportunities"]]==["b"*32]
+        assert "PRIVATE COMPANY" not in api.get("/opportunities/"+"a"*32).text()
+        assert db.saved_opportunities.count_documents({"opportunity_id":"a"*32})==1
+        db.companies.update_one({"_id":company_id},{"$set":{"subscriptionRegionId":"london-region","regionChangedAt":now}})
+        assert api.post("/api/saved",form={"id":"a"*32,"operation":"remove"},headers={"Accept":"application/json"}).json()["saved"] is False
+        db.companies.update_one({"_id":company_id},{"$unset":{"subscriptionRegionId":"","regionChangedAt":""}})
+        assert api.get("/api/opportunities").json()["opportunities"]==[]
+        assert "tab=profile" in api.get("/dashboard").url
+        assert "success=1" in api.post("/api/auth/account",form={"action":"region","subscriptionRegionId":"london-region"}).url
         assert "API test company" in api.get("/dashboard?tab=profile").text()
         assert "Manage your sector" not in api.get("/dashboard?tab=subscription").text()
         assert "Personal information" not in api.get("/dashboard?tab=settings").text()
-        assert "Cleaning and hygiene" not in api.get("/opportunities?sort=highest&category=Cleaning%20and%20hygiene").text()
+        assert [n["id"] for n in api.get("/api/opportunities").json()["opportunities"]]==["a"*32]
         assert api.post("/api/saved",form={"id":"b"*32,"operation":"save"},headers={"Accept":"application/json"}).status == 400
         assert api.post("/api/saved",form={"id":"a"*32,"operation":"save"},headers={"Accept":"application/json"}).json()["saved"] is True
         assert api.post("/api/saved",form={"id":"a"*32,"operation":"remove"},headers={"Accept":"application/json"}).json()["saved"] is False
+        # Geography, not primary sector, controls all access paths.
+        extra=[{**docs[1],"_id":c*32,"work_location":loc} for c,loc in [
+            ("c",{"countries":["Scotland"]}),("d",{"countries":["United Kingdom"]}),
+            ("e",{"cities":["London","Leeds"]}),("f",{}),
+            ("9",{"cities":["London"]})]]
+        db.opportunities.insert_many(extra)
+        guest_check=pw.request.new_context(base_url=base)
+        assert {n["id"] for n in guest_check.get("/api/opportunities").json()["opportunities"]}=={c*32 for c in "abdef9"}
+        assert {n["id"] for n in api.get("/api/opportunities").json()["opportunities"]}=={c*32 for c in "adef9"}
+        assert api.post("/api/saved",form={"id":"c"*32,"operation":"save"},headers={"Accept":"application/json"}).status==400
+        assert "Opportunity unavailable" in api.get("/opportunities/"+"c"*32).text()
+        guest_check.dispose()
+        db.opportunities.delete_many({"_id":{"$in":[x["_id"] for x in extra]}})
         changed = api.post("/api/auth/account",form={"action":"plan","plan":"professional","interval":"month","returnTo":"pricing"})
         assert "/pricing?" in changed.url and "success=1" in changed.url
         assert api.get("/api/opportunities/export").status == 200
@@ -326,7 +356,7 @@ try:
         assert "emailSent=1" in r.headers["location"]
         invite = parse_qs(urlparse(email_link("api-team@example.invalid","/join")).query)["token"][0]
         invitee = pw.request.new_context(base_url=base)
-        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes","termsVersion":"2026-12-30-production-v1"})
+        r = invitee.post("/api/auth/join",form={"token":invite,"firstName":"API","lastName":"Member","password":"api-team-password","terms":"yes","termsVersion":"2026-12-31-region-v1"})
         assert "/verify-email" in r.url, r.url
         assert invitee.get("/api/opportunities/export").status == 403
         assert "/dashboard" in verify(invitee,"api-team@example.invalid","api-team-password").url
@@ -334,8 +364,8 @@ try:
         assert "/dashboard" in invitee.get("/pricing").url
         assert "/pricing" not in Markup(invitee.get("/dashboard").text()).links()
         assert "/dashboard?tab=subscription" not in Markup(invitee.get("/dashboard").text()).links()
-        r = invitee.post("/api/auth/account",form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
-        assert "error=" in r.url, r.url
+        r = invitee.post("/api/auth/account",form={"action":"plan","plan":"starter","subscriptionRegionId":"yorkshire"},max_redirects=0)
+        assert "error=" in r.headers["location"] and invitee.get("/api/opportunities/export").ok
         api.post("/api/auth/account",form={"action":"invite","email":"api-third@example.invalid"})
         r = api.post("/api/auth/account",form={"action":"invite","email":"api-fourth@example.invalid"})
         assert "error=" in r.url, r.url
@@ -469,6 +499,7 @@ try:
         page.get_by_label("Last name").fill("Admin")
         page.get_by_label("Work email").fill("demo@example.invalid")
         page.get_by_label("Password", exact=True).fill("test-password-only")
+        page.locator("select[name=subscriptionRegionId]").select_option("london-region")
         page.locator("select[name=sector]").select_option("Heating, cooling and plumbing")
         page.locator('input[name="terms"]').check()
         page.get_by_role("button", name="Create account").click()
@@ -573,41 +604,22 @@ try:
         assert js_page.evaluate("window.__saveTestMarker === true")
         js_page.goto(base+"/dashboard?tab=profile")
         js_page.get_by_label("Service areas").click()
-        uk_branch=js_page.locator('[data-location-branch="uk"]')
-        england_branch=uk_branch.locator(':scope > .location-tree-children > [data-location-branch="england"]')
-        assert england_branch.is_visible()
-        assert england_branch.locator(':scope > .location-tree-children > [data-location-branch="london-region"]').is_visible()
-        assert england_branch.get_by_role("checkbox",name="England",exact=True).is_visible()
-        js_page.get_by_label("Service areas").fill("London")
-        assert england_branch.locator('[data-location-branch="london-region"]').is_visible()
         region=js_page.get_by_role("checkbox",name="Greater London",exact=True)
-        camden=js_page.get_by_role("checkbox",name="Camden",exact=True)
-        croydon=js_page.get_by_role("checkbox",name="Croydon",exact=True)
+        region.wait_for()
+        assert not js_page.get_by_role("checkbox",name="England",exact=True).count()
+        assert not js_page.get_by_role("checkbox",name="Camden",exact=True).count()
         region.check()
-        assert camden.is_checked() and croydon.is_checked()
-        assert js_page.locator("input[name=serviceAreaIds]").input_value()=="london-region"
-        region.uncheck()
-        assert not camden.is_checked() and not croydon.is_checked()
-        camden.check()
-        assert js_page.get_by_role("button",name="Remove Camden").is_visible()
-        assert region.get_attribute("aria-checked")=="mixed"
-        region.click()
-        assert camden.is_checked() and croydon.is_checked()
-        assert not js_page.get_by_role("button",name="Remove Camden").is_visible()
-        camden.uncheck()
-        assert croydon.is_checked() and region.get_attribute("aria-checked")=="mixed"
-        camden.check()
         assert js_page.locator("input[name=serviceAreaIds]").input_value()=="london-region"
         js_page.get_by_role("button",name="Close location list").click()
         js_page.get_by_role("button",name="Save company profile").click()
         assert "success=1" in js_page.url
         js_page.goto(base+"/opportunities")
-        assert js_page.get_by_role("button",name="Remove Greater London").is_visible()
+        assert js_page.get_by_label("Work location").input_value()=="Greater London"
         assert js_page.locator("article.notice-card").count() == 1
         js_page.goto(base+"/dashboard?tab=opportunities")
-        assert js_page.get_by_role("button",name="Remove Greater London").is_visible()
+        assert js_page.get_by_label("Work location").input_value()=="Greater London"
         js_page.goto(base+"/dashboard")
-        assert "Latest opportunities in your service areas" in js_page.inner_text("body")
+        assert "Latest opportunities" in js_page.inner_text("body")
         js.close()
         # A new browser logged in to the same test account sees the saved record.
         other = browser.new_context(java_script_enabled=False)
@@ -647,8 +659,8 @@ try:
         team_page.get_by_role("button",name="Verify and continue").click()
         assert "/dashboard" in team_page.url, team_page.url
         assert team.request.get(base+"/api/opportunities/export").status == 200
-        denied = team.request.post(base+"/api/auth/account", form={"action":"plan","plan":"starter","sector":"Cleaning and hygiene"})
-        assert "error=" in denied.url
+        denied = team.request.post(base+"/api/auth/account", form={"action":"plan","plan":"starter","subscriptionRegionId":"yorkshire"},max_redirects=0)
+        assert "error=" in denied.headers["location"]
         page.goto(base+"/dashboard?tab=team")
         page.get_by_label("New team member email").fill("third@example.invalid")
         page.get_by_role("button",name="Send invitation").click()

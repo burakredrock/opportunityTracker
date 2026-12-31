@@ -1,7 +1,7 @@
 // Change the version when new account terms take effect. Existing accounts
 // retain their original acceptance record.
-export const LEGAL_VERSION = "2026-12-30-production-v1";
-export const LEGAL_DATE = "30 December 2026";
+export const LEGAL_VERSION = "2026-12-31-region-v1";
+export const LEGAL_DATE = "31 December 2026";
 
 // Public, owner-confirmed trading details; environment overrides allow future changes.
 export const legalOperator = {

@@ -29,7 +29,7 @@ test("billing is environment-isolated and live requires explicit approval",()=>{
   assert.equal(entitled({...active,paid:false},"test",now),false);
   assert.equal(entitled(active,"live",now),false);
   assert.equal(entitled(active,"test",now+10001),false);
-  assert.equal(canAccess({plan:"professional",sector:null,entitled:false},[]),false);
+  assert.equal(canAccess({plan:"professional",entitled:false},{kind:"wide",regionIds:["lon"]}),false);
 });
 test("webhook verification checks timestamp, raw body and signature",()=>{
   const body='{"id":"evt_mock"}',secret="whsec_mock",now=Date.now(),t=Math.floor(now/1000);

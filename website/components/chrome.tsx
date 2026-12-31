@@ -118,7 +118,7 @@ export function Footer({canManageBilling=true,operator}:{canManageBilling?:boole
           <div>
             <Wordmark />
             <p>
-              UK public contract intelligence for suppliers and business
+              Public contract intelligence covering England for suppliers and business
               development teams.
             </p>
             <span className="muted tiny">A service operated by {operator.name}</span>

@@ -14,7 +14,7 @@ export async function POST(r: Request) {
   const f = await r.formData();
   const action = String(f.get("action") || "");
   const tab =
-    ["profile","sector","preferences"].includes(action)
+    ["profile","sector","preferences","region"].includes(action)
       ? "profile"
       : ["plan","billing_selection"].includes(action)
         ? "subscription"

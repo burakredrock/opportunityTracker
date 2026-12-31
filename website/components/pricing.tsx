@@ -5,7 +5,7 @@ import { ArrowRight, Info, ShieldCheck } from "lucide-react";
 import { PeriodSwitch, PlanPrice, PlanFeatures, planDetails } from "./plan-summary";
 
 import type { Account } from "@/lib/accounts";
-import { SectorSelect } from "./auth-preview";
+import { RegionSelect } from "./region-select";
 
 export function Pricing({interval,account,error,success}: {interval: Interval;account:Account|null;error?:string;success?:string}) {
   const mode = billingMode();
@@ -34,7 +34,7 @@ export function Pricing({interval,account,error,success}: {interval: Interval;ac
               : <form method="post" action="/api/auth/account" className="auth-form change-plan-form">
                 <input type="hidden" name="action" value={mode==="preview"?"plan":"billing_selection"}/>
                 <input type="hidden" name="plan" value={plan}/><input type="hidden" name="interval" value={interval}/><input type="hidden" name="returnTo" value="pricing"/>
-                {plan==="starter" && <label>Supplier sector<SectorSelect selected={account.sector}/></label>}
+                {plan==="starter" && <label>Subscription region<RegionSelect selected={account.subscriptionRegionId}/></label>}
                 <button className="button primary full">{account.plan===plan && actualInterval===interval?"Continue to payment":"Switch to "+plans[plan].name} <ArrowRight size={17}/></button>
               </form>}
             <div className="detail-divider"/>

@@ -13,7 +13,7 @@ export async function POST(r:Request) {
   // Reject a stale or modified checkout form instead of changing the order unexpectedly.
   if(plan!==a.company.plan || interval!==(a.company.billingInterval||"month"))
     return redirectTo("/dashboard?tab=subscription&error="+encodeURIComponent("Your selection has changed. Review the current order and continue."));
-  if(plan==="starter"&&!a.company.sector) return redirectTo("/dashboard?tab=subscription&error="+encodeURIComponent("Select your Starter sector first."));
+  if(plan==="starter"&&!a.subscriptionRegionId) return redirectTo("/dashboard?tab=subscription&error="+encodeURIComponent("Select your Starter region first."));
   try { return redirectTo(await checkout(a,plan,interval)); }
   catch(e) { console.error("[checkout]",e instanceof Error?e.name:"error"); return redirectTo("/dashboard?tab=subscription&error="+encodeURIComponent("Checkout unavailable. If you already have a subscription, use Manage billing or Refresh billing. Check your Stripe configuration.")); }
 }

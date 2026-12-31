@@ -247,6 +247,7 @@ export function NoticeExplorer({
   tab,
   preferences,
   initialLocations = [],
+  fixedRegion,
 }: {
   onlySaved?: boolean;
   entitledOnly?: boolean;
@@ -256,13 +257,14 @@ export function NoticeExplorer({
   tab?: string;
   preferences?: Preferences;
   initialLocations?: LocationOption[];
+  fixedRegion?: string;
 }) {
   const { feed, loading, saved, savedError, toggleSaved, saving } = useFeed();
   const availableCategories = [...new Set((feed?.opportunities || []).flatMap(n => n.sectors))].sort();
   const [search, setSearch] = useState(initial.q || ""),
     [category, setCategory] = useState(availableCategories.includes(initial.category as PublicOpportunity["sectors"][number]) ? initial.category : "all"),
     [value, setValue] = useState(initial.value || preferences?.defaultValue || "all"),
-    [location, setLocation] = useState(initialLocations),
+    [location, setLocation] = useState(fixedRegion ? [] : initialLocations),
     [basis, setBasis] = useState(advanced ? initial.basis || "all" : "all"),
     [period, setPeriod] = useState(advanced ? initial.period || "all" : "all"),
     [sort, setSort] = useState(initial.sort || (preferences ? "recommended" : "latest")),
@@ -426,7 +428,7 @@ export function NoticeExplorer({
               <option value="unknown">No numeric estimate</option>
             </select>
           </label>
-          <LocationPicker label="Work location" name="location" selected={location} emptyValue="all" placeholder="All locations" onChange={v=>{setLocation(v);setPage(1)}}/>
+          {fixedRegion ? <label>Work location<input value={fixedRegion} readOnly/></label> : <LocationPicker label="Work location" name="location" selected={location} emptyValue="all" placeholder="All locations" onChange={v=>{setLocation(v);setPage(1)}}/>}
         </div>
         {advanced && (
           <div className="filter-row">

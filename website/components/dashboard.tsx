@@ -15,7 +15,8 @@ import { NoticeExplorer, FeedStatus } from "./notice-ui";
 import { BillingPanel } from "./billing-panel";
 import { DashboardOverview } from "./dashboard-overview";
 import { SectorSelect, NewPassword } from "./auth-preview";
-import { plans, sectorCooldown } from "@/lib/membership";
+import { RegionSelect } from "./region-select";
+import { plans, regionCooldown } from "@/lib/membership";
 import { preferencesFor } from "@/lib/preferences";
 import { digest, validToken, type Account } from "@/lib/accounts";
 const action = "/api/auth/account";
@@ -147,11 +148,11 @@ export async function Dashboard({
             </div>
           )}
           {!account.entitled && current.id!=="subscription" && <div className="notice-banner neutral">Opportunity details are locked. {admin && <Link href="/dashboard?tab=subscription">View membership</Link>}</div>}
-          {current.id === "overview" && <DashboardOverview member={account.entitled} preview={account.billingMode==="preview"} locations={locations.options} />}
+          {current.id === "overview" && <DashboardOverview member={account.entitled} preview={account.billingMode==="preview"} locations={pro?locations.options:[]} />}
           {["opportunities", "saved"].includes(current.id) && (
             <>
               <div className="notice-banner neutral">
-                {pro ? "All sectors" : `Your sector: ${c.sector}`}
+                {pro ? "All English regions · All sectors" : `Your region: ${account.subscriptionRegionName||"Not selected"} · All sectors`}
                 {pro && account.entitled && (
                   <a
                     className="button secondary"
@@ -165,6 +166,7 @@ export async function Dashboard({
                 key={JSON.stringify(initial)}
                 initial={initial}
                 initialLocations={locations.options}
+                fixedRegion={!pro?account.subscriptionRegionName||"Choose your region":undefined}
                 formAction="/dashboard"
                 tab={current.id}
                 onlySaved={current.id === "saved"}
@@ -176,6 +178,16 @@ export async function Dashboard({
           )}
           {current.id === "profile" && (
             <>
+            {admin&&!pro&&<section className="surface preview-form">
+              <h3>Subscription region</h3>
+              <form method="post" action={action} className="membership-stack">
+                <Hidden name="region"/>
+                <label>English region<RegionSelect selected={account.subscriptionRegionId}/></label>
+                <p className="tiny muted">You can change your subscription region once every 30 days. All sectors are available in your region.</p>
+                {account.subscriptionRegionId&&c.regionChangedAt&&<p className="tiny muted">Next region change: {new Date(new Date(c.regionChangedAt).getTime()+regionCooldown).toLocaleDateString("en-GB",{timeZone:"Europe/London"})}.</p>}
+                <button className="button primary">Save subscription region</button>
+              </form>
+            </section>}
             <section className="surface preview-form">
               <h3>Business information</h3>
               <form className="membership-stack" method="post" action={action}>
@@ -215,13 +227,13 @@ export async function Dashboard({
                   <LocationPicker key={JSON.stringify(locations.options)} label="Service areas" name="serviceAreaIds" initial={locations.options} disabled={!admin||!locations.available}/>
                   {!locations.available&&<p className="tiny muted">Location list unavailable. Your existing preferences are preserved.</p>}
                   {c.serviceAreaIds===undefined&&c.serviceAreas&&<p className="tiny muted">Previous service areas: {c.serviceAreas}. Confirm the locations above before saving.</p>}
-                  <p className="tiny muted">Used as the default work location filter in your dashboard and opportunities.</p>
+                  <p className="tiny muted">Default work location filter for Professional. Starter access is determined by the subscription region.</p>
                   <label>
                     Supplier sector
                     <SectorSelect selected={c.sector}/>
                   </label>
-                  {admin&&<p className="tiny muted">{pro?"All other sectors remain available.":"Starter sector changes are limited to once every 30 days."}</p>}
-                  {admin&&!pro&&c.sectorChangedAt&&<p className="tiny muted">Next sector change: {new Date(c.sectorChangedAt.getTime()+sectorCooldown).toLocaleDateString("en-GB",{timeZone:"Europe/London"})}. Keeping your current sector is allowed.</p>}
+                  {admin&&<p className="tiny muted">Used for recommendations. All sectors remain available in your membership area.</p>}
+
                   <label>
                     Preferred order size
                     <select name="orderSize" defaultValue={c.orderSize}>
@@ -339,7 +351,7 @@ export async function Dashboard({
                 No payment collected.
               </p>
               <p>
-                {pro ? "All sectors · Up to 3 users" : `One user · ${c.sector}`}
+                {pro ? "All English regions · Up to 3 users" : `One user · ${account.subscriptionRegionName||"Choose your region"}`}
               </p>
               {admin && (
                 <div className="membership-stack">

@@ -4,6 +4,8 @@ import { connect } from "./mongodb";
 import { withinDeadline } from "./deadline";
 import { getAccount } from "./session";
 import { canAccess } from "./membership";
+import { getLocationCatalog } from "./location-store";
+import { englandCoverage, workResolution } from "./region-access";
 import { isOpportunityId, hasUpcomingWork } from "./opportunities";
 
 export const GUEST_SAVED_COOKIE = "ot_guest_saved";
@@ -90,12 +92,14 @@ export async function changeSaved(
       const key = owner + ":" + id;
       if (save) {
         const exists = await db
-          .collection<{ _id: string; published: boolean; raw_notice?: unknown; card?: { sectors?: unknown; target?: unknown } }>("opportunities")
+          .collection<{ _id: string; published: boolean; raw_notice?: unknown; work_location?:unknown; card?: { sectors?: unknown; target?: unknown } }>("opportunities")
           .findOne(
             { _id: id, ...visibleOpportunityQuery() },
-            { projection: { _id: 1, "card.sectors":1,"card.target":1,"raw_notice.awards.id":1,"raw_notice.awards.suppliers.name":1,"raw_notice.awards.contractPeriod.startDate":1,"raw_notice.contracts.awardID":1,"raw_notice.contracts.period.startDate":1 }, maxTimeMS: 3000 },
+            { projection: { _id: 1, work_location:1, "card.sectors":1,"card.target":1,"raw_notice.awards.id":1,"raw_notice.awards.suppliers.name":1,"raw_notice.awards.contractPeriod.startDate":1,"raw_notice.contracts.awardID":1,"raw_notice.contracts.period.startDate":1 }, maxTimeMS: 3000 },
           );
-        if (!exists || !canAccess(account, exists.card?.sectors) || !hasUpcomingWork(exists.raw_notice,exists.card?.target)) throw new Error("Opportunity unavailable");
+        if (!exists || !hasUpcomingWork(exists.raw_notice,exists.card?.target)) throw new Error("Opportunity unavailable");
+        const catalogue=await getLocationCatalog(db);
+        if(!canAccess(account,englandCoverage(workResolution(exists.work_location,catalogue),catalogue,exists.work_location)))throw new Error("Opportunity unavailable");
         await bookmarks.updateOne(
           { _id: key },
           { $setOnInsert: { owner, opportunity_id: id, saved_at: new Date() } },

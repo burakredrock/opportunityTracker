@@ -29,14 +29,15 @@ def list_members(query="", state="all", page=1, mode="test", db=None):
     pages = max(1,(total+size-1)//size)
     page = min(pages,max(1,int(page)))
     rows=[]
-    for c in db.companies.find(criteria,{"name":1,"website":1,"registrationNumber":1,"postcode":1,"phone":1,"plan":1,"billingInterval":1,"sector":1,"status":1,"createdAt":1,"members.email":1,"members.role":1,"members.userId":1}).sort("createdAt",-1).skip((page-1)*size).limit(size):
+    for c in db.companies.find(criteria,{"name":1,"website":1,"registrationNumber":1,"postcode":1,"phone":1,"plan":1,"billingInterval":1,"sector":1,"subscriptionRegionId":1,"regionChangedAt":1,"status":1,"createdAt":1,"members.email":1,"members.role":1,"members.userId":1}).sort("createdAt",-1).skip((page-1)*size).limit(size):
         b = db.billing.find_one({"_id":mode+":"+c["_id"]},{"status":1,"plan":1,"interval":1,"paid":1,"periodEnd":1,"cancelAtEnd":1,"amount":1})
         users = {u["_id"]:u for u in db.users.find({"companyId":c["_id"]},{"firstName":1,"lastName":1,"emailVerifiedAt":1,"lastLoginAt":1,"createdAt":1})}
         members=[]
         for m in c.get("members",[]):
             u=users.get(m.get("email"),{}) if m.get("userId") else {}
             members.append(dict(email=m.get("email",""),role=m.get("role","member"),name=" ".join(filter(None,[u.get("firstName"),u.get("lastName")])),verified=bool(u.get("emailVerifiedAt")),last_login=stamp(u.get("lastLoginAt")),joined=stamp(u.get("createdAt")),pending=not bool(m.get("userId"))))
-        rows.append(dict(id=c["_id"],name=c.get("name",""),website=c.get("website",""),registration=c.get("registrationNumber",""),postcode=c.get("postcode",""),phone=c.get("phone",""),plan=c.get("plan",""),interval=c.get("billingInterval",""),sector=c.get("sector"),status=c.get("status"),created=stamp(c.get("createdAt")),members=members,
+        region = db.locations.find_one({"_id":c.get("subscriptionRegionId")},{"name":1}) if c.get("subscriptionRegionId") else None
+        rows.append(dict(subscription_region=region.get("name") if region else None,region_changed_at=stamp(c.get("regionChangedAt")),id=c["_id"],name=c.get("name",""),website=c.get("website",""),registration=c.get("registrationNumber",""),postcode=c.get("postcode",""),phone=c.get("phone",""),plan=c.get("plan",""),interval=c.get("billingInterval",""),sector=c.get("sector"),status=c.get("status"),created=stamp(c.get("createdAt")),members=members,
             billing=dict(status=b.get("status") or "not subscribed",plan=b.get("plan"),interval=b.get("interval"),paid=bool(b.get("paid")),amount=b.get("amount"),period_end=stamp(b.get("periodEnd")),cancel_at_end=bool(b.get("cancelAtEnd"))) if b else None))
     return dict(rows=rows,total=total,page=page,pages=pages,mode=mode)
 

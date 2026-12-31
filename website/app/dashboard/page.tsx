@@ -45,6 +45,7 @@ export default async function Page({
   const awaitingCheckout = account.role==="admin" && account.billingMode!=="preview" && !hasCurrentSubscription(account.billing);
   if (awaitingCheckout && (initial.tab==="subscription" || !initial.tab))
     return <CheckoutSummary account={account} initial={initial}/>;
+  if(account.role==="admin"&&account.plan==="starter"&&!account.subscriptionRegionId&&!awaitingCheckout&&initial.tab!=="profile"&&initial.tab!=="subscription")redirect("/dashboard?tab=profile");
   const h = await headers();
   const host = h.get("host") || "localhost:3000";
   const protocol = h.get("x-forwarded-proto") === "https" ? "https" : "http";

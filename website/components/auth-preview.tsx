@@ -4,6 +4,7 @@ import { SECTORS, type Sector } from "@/lib/opportunities";
 import { isPlan, type Plan } from "@/lib/membership";
 import { billingMode, isInterval, type Interval } from "@/lib/billing-model";
 import { PlanRecap, SignupSteps } from "./plan-summary";
+import { RegionSelect } from "./region-select";
 import { LEGAL_VERSION } from "@/lib/legal";
 
 export function SectorSelect({
@@ -129,10 +130,11 @@ function Registration({plan, interval, error}: {plan:Plan; interval:Interval; er
           </div>
           <div className="form-group registration-divider">
             <h2>Opportunity preferences</h2>
+            {plan==="starter"&&<><label>Subscription region<RegionSelect/></label><p className="tiny muted">Full details across all sectors in one English region. You may change it once every 30 days.</p></>}
             <label>Primary supplier sector<SectorSelect/></label>
-            <p className="tiny muted">{plan==="starter"?"Full details in one sector. You may change it once every 30 days.":"Your primary sector appears first. Professional still includes every sector."}</p>
+            <p className="tiny muted">Your primary sector appears first. All sectors remain available within your membership area.</p>
             <PreferencePrices/>
-            {plan==="professional"&&<details className="optional-fields"><summary>Other sector interests (optional)</summary>
+            {<details className="optional-fields"><summary>Other sector interests (optional)</summary>
             {SECTORS.map(s=><label key={s} className="membership-check"><input type="checkbox" name="interests" value={s}/>{s}</label>)}</details>}
           </div>
           {plan==="professional"&&<details className="optional-fields registration-divider">

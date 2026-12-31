@@ -1,6 +1,7 @@
 import type { Db } from "mongodb";
 import { connect } from "./mongodb";
 import { locationIndex, locationOption, normalizeLocation, MAX_SERVICE_AREAS, type LocationRecord, type LocationOption } from "./location-matching";
+import { englandRegions } from "./region-access";
 type Index=ReturnType<typeof locationIndex>;
 let cache:{expires:number;promise:Promise<Index>}|undefined;
 export async function getLocationCatalog(db?:Db):Promise<Index>{
@@ -38,10 +39,16 @@ export async function loadLocationSelection(company?:CompanyLocations,raw?:strin
  try{
   const index=await getLocationCatalog();
   const ids=raw===undefined?[...companyLocationIds(company,index),...(company?.serviceAreaExcludedIds||[]).map(id=>"!"+id)]:selectionTokens(raw).flatMap(id=>index.byId.has(id.replace(/^!/,""))?[id]:idsForName(id,index));
-  const selected=options([...new Set(ids)],index);
+  const regions=englandRegions(index);
+  const regionIds=new Set(regions.map(r=>r._id));
+  const selected=options([...new Set(ids.flatMap(token=>{
+   if(token.startsWith("!"))return [];
+   const row=index.byId.get(token);
+   return row?regions.filter(r=>r._id===row._id||row.ancestor_ids.includes(r._id)).map(r=>r._id):[];
+  }))].filter(id=>regionIds.has(id)),index);
   return {options:selected,available:true};
  }catch{
-  return {options:(raw===undefined?[...(company?.serviceAreaIds||[]),...(company?.serviceAreaExcludedIds||[]).map(id=>"!"+id)]:selectionTokens(raw)).map(token=>({id:token.replace(/^!/,""),name:token.replace(/^!/,""),excluded:token.startsWith("!"),context:"Location catalogue unavailable"})),available:false};
+  return {options:[],available:false};
  }
 }
 export async function validateServiceAreas(raw:string){
@@ -49,13 +56,23 @@ export async function validateServiceAreas(raw:string){
  const submitted=raw?raw.split(","):[];
  const tokens=selectionTokens(raw);
  const selected=options(tokens,index);
- if(submitted.length!==tokens.length||selected.length!==tokens.length||new Set(selected.map(x=>x.id)).size!==selected.length||
+ const allowed=new Set(englandRegions(index).map(r=>r._id));
+ if(selected.some(x=>x.excluded||!allowed.has(x.id))||submitted.length!==tokens.length||selected.length!==tokens.length||new Set(selected.map(x=>x.id)).size!==selected.length||
    selected.some(x=>x.excluded&&!selected.some(p=>!p.excluded&&x.ancestorIds?.includes(p.id))))throw new Error("Select valid service areas from the location list.");
  return {serviceAreaIds:selected.filter(x=>!x.excluded).map(x=>x.id),serviceAreaExcludedIds:selected.filter(x=>x.excluded).map(x=>x.id),serviceAreas:selected.map(x=>(x.excluded?"Except ":"")+x.name).join(", ")};
 }
+export async function subscriptionRegions(){
+ const index=await getLocationCatalog();
+ return englandRegions(index).map(r=>locationOption(r,index));
+}
+export async function validateSubscriptionRegion(id:string){
+ const regions=await subscriptionRegions();
+ if(!regions.some(r=>r.id===id))throw new Error("Select one English region.");
+ return id;
+}
 export async function searchLocations(query:string){
  const index=await getLocationCatalog(),q=normalizeLocation(query.slice(0,100));
- const matches=index.records.flatMap(r=>{
+ const matches=englandRegions(index).flatMap(r=>{
   const names=[normalizeLocation(r.name),...r.search_names.map(normalizeLocation)];
   const score=q?names.some(n=>n===q)?0:names.some(n=>n.startsWith(q))?1:names.some(n=>n.includes(q))?2:99:["country_group","country","region"].includes(r.type)?0:99;
   return score===99?[]:[{r,score}];
@@ -65,5 +82,5 @@ export async function searchLocations(query:string){
 
 export async function locationTree(){
  const index=await getLocationCatalog();
- return index.records.map(r=>({...locationOption(r,index),searchNames:r.search_names}));
+ return englandRegions(index).map(r=>({...locationOption(r,index),searchNames:r.search_names}));
 }

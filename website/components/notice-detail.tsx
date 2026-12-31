@@ -83,7 +83,7 @@ export function NoticeDetail({
           <div className="empty-state">
             <FileText size={30} />
             <h2>Opportunity unavailable</h2>
-            <p>It may have been removed from publication.</p>
+            <p>It may be outside your membership region or no longer published.</p>
             <Link className="button secondary" href="/opportunities">
               Browse opportunities
             </Link>
@@ -226,8 +226,8 @@ export function NoticeDetail({
                   <div className="detail-divider" />
                   <p className="muted">
                     {signedIn
-                      ? "This opportunity is outside your Starter sector. Professional unlocks all sectors."
-                      : "Sign in with a membership covering this sector to see the full details."}
+                      ? "This opportunity is not available with your current membership. Professional unlocks all English regions."
+                      : "Sign in with a membership covering this region to see the full details."}
                   </p>
                   <Link
                     className="button primary full"

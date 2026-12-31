@@ -44,7 +44,7 @@ export function preferencesFor(account: {
   if (!account?.entitled) return undefined;
   return {
     primary: account.sector,
-    interests: account.plan === "professional" ? (account.user.interests || []).filter(s=>SECTORS.includes(s)) : [],
+    interests: (account.user.interests || []).filter(s=>SECTORS.includes(s)),
     defaultValue: orderSizeFilter(account.company.orderSize),
     min: account.company.preferredMinGbp ?? null,
     max: account.company.preferredMaxGbp ?? null,

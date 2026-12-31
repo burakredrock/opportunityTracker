@@ -4,7 +4,7 @@ import type { Account } from "@/lib/accounts";
 import { isInterval, money, prices, type Interval } from "@/lib/billing-model";
 import { plans, type Plan } from "@/lib/membership";
 import { PlanFeatures, PlanPrice, PeriodSwitch, SignupSteps, planDetails } from "./plan-summary";
-import { SectorSelect } from "./auth-preview";
+import { RegionSelect } from "./region-select";
 
 const base="/dashboard?tab=subscription";
 const changeHref=base+"&change=1";
@@ -13,7 +13,7 @@ export function CheckoutSummary({account,initial}: {account:Account;initial:Reco
   const plan=company.plan;
   const interval=isInterval(company.billingInterval)?company.billingInterval:"month";
   const price=prices[plan][interval];
-  const missingSector=plan==="starter"&&!company.sector;
+  const missingRegion=plan==="starter"&&!account.subscriptionRegionId;
   if(initial.change==="1" && mode!=="unconfigured") return <ChangeSelection account={account} initial={initial}/>;
   return <div className="container checkout-page">
     <SignupSteps current="payment"/>
@@ -33,8 +33,8 @@ export function CheckoutSummary({account,initial}: {account:Account;initial:Reco
         <p className="muted">{planDetails[plan].description}</p>
         <div className="checkout-period">{interval==="year"?"Annual billing":"Monthly billing"}</div>
         <PlanFeatures plan={plan}/>
-        {plan==="starter"&&<div className="checkout-sector"><span>Selected sector</span><strong>{company.sector||"Not selected"}</strong></div>}
-        {missingSector&&<Link className="summary-change" href={changeHref}>Choose your sector</Link>}
+        {plan==="starter"&&<div className="checkout-sector"><span>Selected region</span><strong>{account.subscriptionRegionName||"Not selected"}</strong></div>}
+        {missingRegion&&<Link className="summary-change" href={changeHref}>Choose your region</Link>}
       </div>
       <div className="checkout-total">
         <h2>Payment summary</h2>
@@ -43,7 +43,7 @@ export function CheckoutSummary({account,initial}: {account:Account;initial:Reco
         <div className="order-total"><span>Total today</span><strong>{money(price)}</strong></div>
         <p className="muted tiny">No VAT charged. Renews at {money(price)} / {interval==="year"?"year":"month"} until canceled.</p>
         {mode==="test"&&<p className="checkout-test">Test mode · No real money will be charged.</p>}
-        {mode!=="unconfigured"&&!missingSector&&initial.checkout!=="returned"&&<form method="post" action="/api/billing/checkout">
+        {mode!=="unconfigured"&&!missingRegion&&initial.checkout!=="returned"&&<form method="post" action="/api/billing/checkout">
           <input type="hidden" name="plan" value={plan}/>
           <input type="hidden" name="interval" value={interval}/>
           <button className="button primary full checkout-pay" type="submit"><LockKeyhole size={17}/> Continue to secure payment <ArrowRight size={17}/></button>
@@ -74,7 +74,7 @@ function ChangeSelection({account,initial}: {account:Account;initial:Record<stri
           <input type="hidden" name="action" value="billing_selection"/>
           <input type="hidden" name="plan" value={plan}/>
           <input type="hidden" name="interval" value={interval}/>
-          {plan==="starter"&&<label>Supplier sector<SectorSelect selected={account.company.sector}/></label>}
+          {plan==="starter"&&<label>Subscription region<RegionSelect selected={account.subscriptionRegionId}/></label>}
           <button type="submit" className={"button full "+(plan==="professional"?"primary":"secondary")}>{plan===account.company.plan&&interval===selected?"Keep":"Select"} {plans[plan].name} <ArrowRight size={17}/></button>
         </form>
       </article>)}

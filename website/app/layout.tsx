@@ -14,11 +14,11 @@ export const runtime = "nodejs";
 export const metadata: Metadata = {
   referrer: "same-origin",
   title: {
-    default: "Contract-Pulse — UK contract intelligence",
+    default: "Contract-Pulse — England contract intelligence",
     template: "%s | Contract-Pulse",
   },
   description:
-    "Discover recently awarded UK public contracts and explore the companies behind them.",
+    "Discover recently awarded public contracts covering England and explore the companies behind them.",
 };
 export default async function RootLayout({
   children,

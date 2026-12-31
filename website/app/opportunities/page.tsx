@@ -24,11 +24,11 @@ export default async function Page({
       <div className="page-heading">
         <div>
           <div className="eyebrow">
-            <FileSearch size={16} /> UK CONTRACT INTELLIGENCE
+            <FileSearch size={16} /> ENGLAND CONTRACT INTELLIGENCE
           </div>
           <h1>Explore opportunities</h1>
           <p>
-            Find potential sales identified from awarded UK public contracts.
+            Find potential sales identified from awarded public contracts with work in England.
           </p>
         </div>
         <FeedStatus />
@@ -41,8 +41,8 @@ export default async function Page({
           </strong>{" "}
           {account
             ? account.plan === "starter"
-              ? "Only opportunities in your selected sector are displayed."
-              : "Full details are available across all sectors."
+              ? "Only opportunities in your subscription region and nationwide or unspecified work are displayed."
+              : "Full details are available across all English regions and sectors."
             : "Contractor and project details are protected."}{" "}
           Estimates indicate potential sales and do not guarantee orders.
         </span>
@@ -51,6 +51,7 @@ export default async function Page({
         key={JSON.stringify(initial)}
         initial={initial}
         initialLocations={locations.options}
+        fixedRegion={account?.plan==="starter"?account.subscriptionRegionName||"Choose your region":undefined}
         entitledOnly={!!account}
         advanced={account?.plan === "professional" && account.entitled}
         preferences={preferencesFor(account)}

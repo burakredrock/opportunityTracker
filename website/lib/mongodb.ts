@@ -1,6 +1,6 @@
 import { publicCustomerSummary } from "./public-customer-summary";
 import { getLocationCatalog } from "./location-store";
-import { resolveWorkLocation, type LocationResolution } from "./location-matching";
+import { englandCoverage, workResolution } from "./region-access";
 import { recordEvent } from "./system-events";
 import { visibleOpportunityQuery } from "./lifecycle";
 import { canAccess, type Access } from "./membership";
@@ -55,13 +55,13 @@ export async function connect() {
   return globalMongo.opportunityMongo;
 }
 async function getPublicFeed(account: Access | null): Promise<Feed> {
-  if (account && (account.entitled === false || (account.plan === "starter" && !account.sector))) return { opportunities: [], fetchedAt: new Date().toISOString() };
+  if (account && (account.entitled === false || (account.plan === "starter" && !account.subscriptionRegionId))) return { opportunities: [], fetchedAt: new Date().toISOString() };
   const db = (await connect()).db(
     process.env.MONGODB_DATABASE || "opportunity_tracker",
   );
   const docs = await db
     .collection("opportunities")
-    .find({ ...visibleOpportunityQuery(), ...(account?.plan === "starter" && account.sector ? {"card.sectors": account.sector} : {}) }, {
+    .find(visibleOpportunityQuery(), {
       projection: {
         _id: 1,
         published: 1,
@@ -93,21 +93,24 @@ async function getPublicFeed(account: Access | null): Promise<Feed> {
       maxTimeMS: 5000,
     })
     .toArray();
-  const catalogue=await getLocationCatalog(db).catch(()=>null);
+  const catalogue=await getLocationCatalog(db);
   return {
     opportunities: docs
-      .filter(doc => hasUpcomingWork(doc.raw_notice, doc.card?.target) && (!account || canAccess(account, doc.card?.sectors)))
+      .filter(doc => hasUpcomingWork(doc.raw_notice, doc.card?.target))
       .map((doc) => {
-        const stored=doc.work_location?.resolution as LocationResolution|undefined;
-        const resolution=stored?.version===1&&Array.isArray(stored.labels)&&Array.isArray(stored.match_ids)?stored:catalogue?resolveWorkLocation(doc.work_location,catalogue):undefined;
-        const paths=catalogue&&resolution&&Array.isArray(resolution.location_ids)?resolution.location_ids.flatMap(id=>{
+        const resolution=workResolution(doc.work_location,catalogue);
+        const coverage=englandCoverage(resolution,catalogue,doc.work_location);
+        if(coverage.kind==="outside" || (account && !canAccess(account,coverage)))return null;
+        const paths=resolution.location_ids.flatMap(id=>{
           const row=catalogue.byId.get(id);
           return row?[[...row.ancestor_ids,row._id]]:[];
-        }):undefined;
-        return toPublicOpportunity(doc, !!account,resolution,paths);
+        });
+        const n=toPublicOpportunity(doc, !!account,resolution,paths);
+        // Region filters include wide and uncertain work, without changing
+        // the stored evidence or pretending the work is in every region.
+        return n?{...n,locations:coverage.kind==="unknown"?[...new Set([...n.locations,"Work location not confirmed"])]:n.locations,locationMatchIds:[...new Set([...(n.locationMatchIds||[]),...coverage.regionIds])]}:null;
       })
-      .map(n => n && account?.plan === "starter" && account.sector ? { ...n, sectors: [account.sector], title: account.sector + " opportunity" } : n)
-      .filter((n): n is PublicOpportunity => n !== null),
+      .filter((n): n is PublicOpportunity & {locationMatchIds:string[]} => n !== null),
     fetchedAt: new Date().toISOString(),
   };
 }
@@ -147,10 +150,10 @@ export async function readPublicCustomerSummary(id:string):Promise<string>{
   try{
     return await withinDeadline((async()=>{
       const db=(await connect()).db(process.env.MONGODB_DATABASE||"opportunity_tracker");
-      const doc=await db.collection<{_id:string;raw_notice?:unknown;card?:{target?:unknown}}>("opportunities").findOne(
+      const doc=await db.collection<{_id:string;raw_notice?:unknown;work_location?:unknown;card?:{target?:unknown}}>("opportunities").findOne(
         {_id:id,...visibleOpportunityQuery()},
         {projection:{
-          "card.customer_summary":1,"card.target":1,"contractor_contact.company_name":1,
+          "card.customer_summary":1,"card.target":1,"contractor_contact.company_name":1,work_location:1,
           "raw_notice.buyer.name":1,"raw_notice.parties.name":1,"raw_notice.parties.roles":1,
           "raw_notice.awards.suppliers.name":1,"raw_notice.tender.title":1,
           "raw_notice.awards.id":1,"raw_notice.awards.contractPeriod.startDate":1,
@@ -158,7 +161,10 @@ export async function readPublicCustomerSummary(id:string):Promise<string>{
           "raw_notice.id":1,"raw_notice.ocid":1,notice_id:1,ocid:1,
         },maxTimeMS:5000},
       );
-      return doc && hasUpcomingWork(doc.raw_notice,doc.card?.target) ? publicCustomerSummary(doc) : "";
+      if(!doc || !hasUpcomingWork(doc.raw_notice,doc.card?.target))return "";
+      const catalogue=await getLocationCatalog(db);
+      if(englandCoverage(workResolution(doc.work_location,catalogue),catalogue,doc.work_location).kind==="outside")return "";
+      return publicCustomerSummary(doc);
     })(),6000);
   }catch{
     return "";

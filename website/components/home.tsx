@@ -38,7 +38,7 @@ export function Home({canManageBilling=true,member=false}:{canManageBilling?:boo
         <div className="container hero-grid">
           <div className="hero-copy">
             <div className="eyebrow on-dark">
-              <span className="signal-dot" /> UK CONTRACT INTELLIGENCE
+              <span className="signal-dot" /> ENGLAND CONTRACT INTELLIGENCE
             </div>
             <h1>
               Find your next
@@ -46,8 +46,8 @@ export function Home({canManageBilling=true,member=false}:{canManageBilling?:boo
               <em>contract awards.</em>
             </h1>
             <p>
-              Discover businesses that have just won public contracts across the
-              UK. Understand the work ahead and identify where your products or
+              Discover businesses that have just won public contracts across
+              England. Understand the work ahead and identify where your products or
               services could fit.
             </p>
             <div className="hero-actions">
@@ -169,7 +169,7 @@ export function Home({canManageBilling=true,member=false}:{canManageBilling?:boo
             <div className="eyebrow">LIVE DATA</div>
             <h2>Latest sales opportunities</h2>
             <p>
-              Explore potential purchases identified from recently awarded UK
+              Explore potential purchases identified from recently awarded
               contracts.
             </p>
           </div>
@@ -299,7 +299,7 @@ export function Home({canManageBilling=true,member=false}:{canManageBilling?:boo
             <h2>Put new business on your radar.</h2>
             <p>
               Get a first look at the platform and the membership plans we are
-              preparing for UK suppliers.
+              preparing for suppliers working in England.
             </p>
           </div>
           <div className="callout-actions">
