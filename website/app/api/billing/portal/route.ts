@@ -5,6 +5,6 @@ export async function POST(r:Request) {
   if(!sameOrigin(r)) return new Response("Forbidden",{status:403});
   const a=await getAccount();
   if(!a || a.role!=="admin") return new Response("Forbidden",{status:403});
-  try { return redirectTo(await portal(a)); }
+  try { const form=await r.formData().catch(()=>null); return redirectTo(await portal(a,form?.get("action")==="cancel")); }
   catch(e) { console.error("[billing portal]",e instanceof Error?e.name:"error"); return redirectTo("/dashboard?tab=subscription&error="+encodeURIComponent("Billing portal unavailable. Please retry or check Stripe configuration.")); }
 }

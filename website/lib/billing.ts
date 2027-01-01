@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { connect } from "./mongodb";
-import { billingMode, entitled, identifyPrice, prices, sku, type BillingState, type Interval } from "./billing-model";
+import { billingMode, entitled, identifyPrice, hasCurrentSubscription, isManualTestAccess, prices, sku, type BillingState, type Interval } from "./billing-model";
 import { stripe, stripeId, stripeUrl, StripeError } from "./stripe";
 import type { Plan } from "./membership";
 import type { Account } from "./accounts";
@@ -181,11 +181,18 @@ async function portalConfiguration() {
   await cfg.updateOne({_id:key} as any,{$set:{configurationId:created.id}},{upsert:true});
   return created.id;
 }
-export async function portal(a:Account) {
+export async function portal(a:Account, cancel=false) {
   return locked(a.company._id,async(state)=>{
+    if(isManualTestAccess(state)) throw new Error("Temporary access has no Stripe subscription.");
     if(!state.customerId) throw new Error("Start a subscription first.");
+    const subscriptionId=stripeId(state.subscriptionId,"sub");
+    if(cancel && (!subscriptionId || !hasCurrentSubscription(state) || state.cancelAtEnd || state.status==="review_required"))
+      throw new Error("No renewable subscription to cancel.");
     const configuration=await portalConfiguration();
-    const session=await stripe("billing_portal/sessions",{customer:state.customerId,configuration,return_url:appOrigin()+"/api/billing/return"});
+    const returnUrl=appOrigin()+"/api/billing/return";
+    const session=await stripe("billing_portal/sessions",{customer:state.customerId,configuration,return_url:returnUrl,
+      ...(cancel?{"flow_data[type]":"subscription_cancel","flow_data[subscription_cancel][subscription]":subscriptionId!,
+        "flow_data[after_completion][type]":"redirect","flow_data[after_completion][redirect][return_url]":returnUrl}:{})});
     return stripeUrl(session.url,["billing.stripe.com"]);
   });
 }

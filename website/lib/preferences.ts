@@ -8,6 +8,13 @@ export type Preferences = {
   defaultValue?: string;
 };
 
+// An explicit query (including "all") overrides the saved company sector.
+// Do not depend on the current feed: a valid sector may have zero results.
+export function initialSectorFilter(category: string | undefined, preferences?: Preferences): string {
+  const chosen = category ?? preferences?.primary;
+  return SECTORS.includes(chosen as Sector) ? chosen! : "all";
+}
+
 export function orderSizeFilter(size?: string): string | undefined {
   return ({"Under £10k":"0:10000","£10k–£50k":"10000:50000","£50k–£250k":"50000:250000","£250k+":"250000:Infinity"} as Record<string,string>)[size || ""];
 }

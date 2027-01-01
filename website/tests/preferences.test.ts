@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { priorityScore, readPricePreference, preferencesFor, orderSizeFilter } from "../lib/preferences";
+import { priorityScore, readPricePreference, preferencesFor, orderSizeFilter, initialSectorFilter } from "../lib/preferences";
 import { SECTORS, type PublicOpportunity } from "../lib/opportunities";
 const prefs={primary:SECTORS[0],interests:[SECTORS[1]],min:2000,max:5000};
 const item=(sectors:PublicOpportunity["sectors"],minGbp:number|null,maxGbp:number|null)=>({sectors,minGbp,maxGbp} as PublicOpportunity);
@@ -27,4 +27,13 @@ test("saved order size maps to the initial sale value filter",()=>{
   assert.equal(orderSizeFilter("£250k+"),"250000:Infinity");
   assert.equal(orderSizeFilter(""),undefined);
   assert.equal(preferencesFor({plan:"starter",sector:SECTORS[0],company:{orderSize:"Under £10k"},user:{interests:[]},entitled:true})?.defaultValue,"0:10000");
+});
+
+test("initial sector follows company preference unless explicitly overridden",()=>{
+  assert.equal(initialSectorFilter(undefined,prefs),SECTORS[0]);
+  assert.equal(initialSectorFilter("all",prefs),"all");
+  assert.equal(initialSectorFilter(SECTORS[1],prefs),SECTORS[1]);
+  assert.equal(initialSectorFilter("invalid",prefs),"all");
+  assert.equal(initialSectorFilter(undefined),"all");
+  assert.equal(initialSectorFilter(undefined,{...prefs,primary:null}),"all");
 });

@@ -148,6 +148,11 @@ try:
         def links(self):
             return [attrs.get("href") for tag,attrs in self.nodes if tag=="a"]
     with sync_playwright() as pw:
+        def selected_sector(html):
+            select=re.search(r'<select[^>]*name="category"[^>]*>(.*?)</select>',html,re.S)
+            assert select, "sector filter missing"
+            option=re.search(r'<option[^>]*selected[^>]*>(.*?)</option>',select.group(1),re.S)
+            return option.group(1) if option else None
         # API integration runs independently of the browser executable.
         api = pw.request.new_context(base_url=base)
         # Legal pages are public; old account-conditions URL remains valid.
@@ -158,6 +163,9 @@ try:
             assert "support@contract-pulse.co.uk" in legal.text() and "12246683" in legal.text()
             assert 'href="/privacy-policy"' in legal.text()
         assert "/terms-and-conditions" in api.get("/account-conditions").url
+        home=api.get("/").text()
+        assert "Test memberships, registration and sign-in are available" not in home
+        assert "complete secure checkout through Stripe" in home
         cookie_html = api.get("/cookie-policy").text()
         assert "ot_session" in cookie_html and "ot_guest_saved" in cookie_html
         pricing=api.get("/pricing?interval=year")
@@ -241,6 +249,21 @@ try:
             assert db.billing_invoices.count_documents({})==1
             paid_page=api.get("/dashboard?tab=subscription").text()
             assert "TEST-1" in paid_page and "Manage billing" in paid_page and "Continue to secure payment" not in paid_page
+            assert "Cancel membership" in paid_page
+            cancel=api.post("/api/billing/portal",form={"action":"cancel"},max_redirects=0)
+            assert cancel.headers["location"].startswith("https://billing.stripe.com/")
+            cancel_call=[c for c in stripe_read()["calls"] if c["path"]=="billing_portal/sessions"][-1]
+            assert cancel_call["params"]["flow_data[type]"]=="subscription_cancel"
+            assert cancel_call["params"]["flow_data[subscription_cancel][subscription]"]=="sub_mock"
+            assert stripe_read()["subscription"]["status"]=="active"
+            # Owner-granted test access is not an actual Stripe subscription.
+            company_id=db.users.find_one({"_id":payload["email"]})["companyId"]
+            billing_id="test:"+company_id
+            db.billing.update_one({"_id":billing_id},{"$set":{"subscriptionId":"manual-test-access:"+company_id,"manualTestAccess":True}})
+            test_page=api.get("/dashboard?tab=subscription").text()
+            assert "Temporary test access" in test_page and 'name="action" value="cancel"' not in test_page
+            assert "error=" in api.post("/api/billing/portal",form={"action":"cancel"}).url
+            db.billing.update_one({"_id":billing_id},{"$set":{"subscriptionId":"sub_mock"},"$unset":{"manualTestAccess":""}})
             assert "error=" in api.post("/api/auth/account",form={"action":"billing_selection","plan":"professional","interval":"month"}).url
 
             portal=api.post("/api/billing/portal",max_redirects=0)
@@ -273,6 +296,7 @@ try:
             s=stripe_read();s["subscription"]["status"]="active";s["subscription"]["cancel_at_period_end"]=True;stripe_write(s)
             assert event("customer.subscription.updated","evt_cancel_later").ok
             assert visible()==[True,True]
+            assert 'name="action" value="cancel"' not in api.get("/dashboard?tab=subscription").text()
             s=stripe_read();s["subscription"]["status"]="canceled";stripe_write(s)
             assert event("customer.subscription.deleted","evt_cancel").ok
             assert visible()==[]
@@ -301,6 +325,12 @@ try:
         assert db.users.find_one({"_id":payload["email"]})["passwordHash"] != payload["password"]
         data = api.get("/api/opportunities").json()
         assert [bool(n.get("member")) for n in data["opportunities"]] == [True]
+        assert selected_sector(api.get("/opportunities").text())==payload["sector"]
+        assert selected_sector(api.get("/dashboard?tab=opportunities").text())==payload["sector"]
+        assert selected_sector(api.get("/opportunities?category=all").text())=="All sectors"
+        assert selected_sector(api.get("/opportunities?category=Cleaning%20and%20hygiene").text())=="Cleaning and hygiene"
+        home_links=Markup(api.get("/").text()).links()
+        assert "/opportunities/"+"a"*32 in home_links and "/opportunities/"+"b"*32 not in home_links
         assert api.get("/api/opportunities/export").status == 403
         r = api.post("/api/auth/account",form={"action":"plan","plan":"starter","subscriptionRegionId":"yorkshire"})
         assert "error=" in r.url, r.url
@@ -407,6 +437,16 @@ try:
         assert company["sector"]==payload["sector"] and company["preferredMinGbp"]==2000 and company["preferredMaxGbp"]==5000
         assert account_user.get("lastLoginAt")
         assert 'Recommended for you' in pro.get("/opportunities").text()
+        assert selected_sector(pro.get("/opportunities").text())==payload["sector"]
+        assert "success=1" in pro.post("/api/auth/account",form={"action":"profile","companyName":"API test company","sector":payload["sector"],"serviceAreaIds":"london-region"}).url
+        for route in ("/opportunities","/dashboard?tab=opportunities"):
+            html=pro.get(route).text()
+            assert selected_sector(html)==payload["sector"]
+            assert any(attrs.get("value")=="london-region" for _,attrs in Markup(html).controls("location"))
+        html=pro.get("/opportunities?category=all&location=yorkshire").text()
+        assert selected_sector(html)=="All sectors"
+        assert any(attrs.get("value")=="yorkshire" for _,attrs in Markup(html).controls("location"))
+        assert any(attrs.get("value")=="all" for _,attrs in Markup(pro.get("/opportunities?category=all&location=all").text()).controls("location"))
         assert "success=1" in pro.post("/api/auth/account",form={"action":"preferences","sector":"Cleaning and hygiene","preferredMinGbp":"10000","preferredMaxGbp":"35000"}).url
         assert db.companies.find_one({"_id":company["_id"]})["sector"]=="Cleaning and hygiene"
         assert "success=1" in pro.post("/api/auth/account",form={"action":"profile","companyName":"Updated professional company","sector":payload["sector"]}).url
@@ -530,7 +570,13 @@ try:
         page.goto(base+"/opportunities")
         assert page.get_by_label("Estimated sale (GBP)").input_value() == "0:10000"
         assert page.locator("article.notice-card").count() == 1
-        assert "Cleaning and hygiene" not in page.get_by_label("Supplier sector").inner_text()
+        assert page.get_by_label("Supplier sector").input_value()=="Heating, cooling and plumbing"
+        page.get_by_label("Supplier sector").select_option("Cleaning and hygiene")
+        page.get_by_role("button",name="Apply filters").click()
+        assert page.locator("article.notice-card").count()==0
+        page.get_by_role("link",name="Reset").click()
+        assert page.get_by_label("Supplier sector").input_value()=="all"
+        assert page.locator("article.notice-card").count()==1
         assert "Price confidence" not in page.inner_text("body")
         assert all("confidence" not in n for n in member_data["opportunities"])
         page.locator("article.notice-card").first.get_by_role("button", name="Save opportunity").click()

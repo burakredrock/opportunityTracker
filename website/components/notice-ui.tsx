@@ -22,12 +22,13 @@ import {
   dateTimeLabel,
   formatRange,
   PERIODS,
+  SECTORS,
   type PublicOpportunity,
 } from "@/lib/opportunities";
 import { LocationPicker } from "./location-picker";
 import type { LocationOption } from "@/lib/location-matching";
 import { locationTokens,matchesLocationOptions } from "@/lib/location-selection";
-import { priorityScore, type Preferences } from "@/lib/preferences";
+import { initialSectorFilter, priorityScore, type Preferences } from "@/lib/preferences";
 import { useFeed } from "./feed-provider";
 
 export function BasisBadge({ basis }: { basis: PublicOpportunity["basis"] }) {
@@ -260,9 +261,9 @@ export function NoticeExplorer({
   fixedRegion?: string;
 }) {
   const { feed, loading, saved, savedError, toggleSaved, saving } = useFeed();
-  const availableCategories = [...new Set((feed?.opportunities || []).flatMap(n => n.sectors))].sort();
+  const availableCategories = [...SECTORS].sort();
   const [search, setSearch] = useState(initial.q || ""),
-    [category, setCategory] = useState(availableCategories.includes(initial.category as PublicOpportunity["sectors"][number]) ? initial.category : "all"),
+    [category, setCategory] = useState(initialSectorFilter(initial.category,preferences)),
     [value, setValue] = useState(initial.value || preferences?.defaultValue || "all"),
     [location, setLocation] = useState(fixedRegion ? [] : initialLocations),
     [basis, setBasis] = useState(advanced ? initial.basis || "all" : "all"),
@@ -271,7 +272,7 @@ export function NoticeExplorer({
     [page, setPage] = useState(Math.max(1, Number(initial.page) || 1));
   const href = (p: number, reset = false) => {
     const params = new URLSearchParams(tab ? { tab } : {});
-    if (reset) {params.set("value","all");params.set("location","all");}
+    if (reset) {params.set("category","all");params.set("value","all");params.set("location","all");}
     if (!reset) {
       for (const [k, v] of Object.entries({
         q: search,

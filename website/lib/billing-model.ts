@@ -16,6 +16,7 @@ export type BillingState = {
   mode: "test" | "live";
   customerId?: string;
   subscriptionId?: string;
+  manualTestAccess?: boolean;
   status?: string;
   plan?: Plan;
   interval?: Interval;
@@ -30,6 +31,10 @@ export type BillingState = {
   checkoutSession?: string;
   checkoutPrice?: string;
 };
+// Temporary owner-authorized QA entries have no real Stripe subscription.
+export function isManualTestAccess(state: BillingState | null | undefined) {
+  return !!state?.subscriptionId?.startsWith("manual-test-access:");
+}
 // A non-terminal subscription is managed by Stripe, never by a new checkout.
 export function hasCurrentSubscription(state: BillingState | null | undefined) {
   return !!state && (state.status === "review_required" ||

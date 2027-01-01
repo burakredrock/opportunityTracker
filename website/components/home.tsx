@@ -335,7 +335,7 @@ export function Home({canManageBilling=true,member=false}:{canManageBilling?:boo
             ],
             [
               "Can I buy a subscription today?",
-              "Test memberships, registration and sign-in are available. Payments and email alerts will be connected in a later release.",
+              "Yes. Choose Starter or Professional, create your account and verify your email, then complete secure checkout through Stripe. You can manage or cancel your membership from your dashboard.",
             ],
           ].map(([q, a]) => (
             <details key={q}>

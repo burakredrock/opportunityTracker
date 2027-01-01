@@ -47,7 +47,7 @@ export function DashboardOverview({ member = true, preview = true, locations = [
           </div>
           <div className="dashboard-subheading">
             <h3>{locations.length?"Latest opportunities in your service areas":"Latest opportunities"}</h3>
-            <Link href="/dashboard?tab=opportunities&location=all">
+            <Link href="/dashboard?tab=opportunities&category=all&location=all&value=all">
               View all <ArrowRight size={16} />
             </Link>
           </div>
