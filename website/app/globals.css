@@ -2583,3 +2583,24 @@ textarea {
 .analytics-settings p a{display:inline;text-decoration:underline}
 .analytics-settings-link{display:block;border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;cursor:pointer}
 .analytics-settings-link:disabled{cursor:default;text-decoration:none}
+
+/* Keep native filter controls, with consistent inset chevrons on all screen sizes. */
+.filter-row select,
+.sort-label select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 6l4 4 4-4' stroke='%2350665c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px 16px;
+}
+@media (forced-colors: active) {
+  .filter-row select,
+  .sort-label select {
+    -webkit-appearance: auto;
+    appearance: auto;
+    padding-right: 12px;
+    background-image: none;
+  }
+}
